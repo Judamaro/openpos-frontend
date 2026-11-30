@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ActivatedRoute, RouterOutlet } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LanguageSelectorComponent } from '@core/i18n/language-selector.component';
 import { ThemeToggleComponent } from '@core/theme/theme-toggle.component';
@@ -16,7 +16,7 @@ import { ThemeToggleComponent } from '@core/theme/theme-toggle.component';
         <app-language-selector />
         <app-theme-toggle />
       </div>
-      <main class="auth__card">
+      <main class="auth__card" [class.auth__card--wide]="wide">
         <div class="auth__brand">
           <i class="pi pi-shop" aria-hidden="true"></i> {{ 'app.name' | transloco }}
         </div>
@@ -53,6 +53,9 @@ import { ThemeToggleComponent } from '@core/theme/theme-toggle.component';
       padding: 1.5rem;
       box-shadow: 0 4px 24px rgb(0 0 0 / 8%);
     }
+    .auth__card--wide {
+      width: min(100%, 48rem);
+    }
     .auth__brand {
       display: flex;
       align-items: center;
@@ -64,4 +67,7 @@ import { ThemeToggleComponent } from '@core/theme/theme-toggle.component';
     }
   `,
 })
-export class AuthLayoutComponent {}
+export class AuthLayoutComponent {
+  /** Routes can opt into a wider card (`data: { wide: true }`), e.g. the setup wizard. */
+  protected readonly wide = inject(ActivatedRoute).snapshot.data['wide'] === true;
+}

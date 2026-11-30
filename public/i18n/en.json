@@ -1,5 +1,7 @@
 {
-  "app": { "name": "OpenPOS" },
+  "app": {
+    "name": "OpenPOS"
+  },
   "common": {
     "save": "Save",
     "cancel": "Cancel",
@@ -16,7 +18,10 @@
     "dark": "Dark",
     "system": "System"
   },
-  "lang": { "es": "Español", "en": "English" },
+  "lang": {
+    "es": "Español",
+    "en": "English"
+  },
   "nav": {
     "dashboard": "Home",
     "pos": "Point of sale",
@@ -42,11 +47,169 @@
     "admin": "Administration"
   },
   "errors": {
-    "generic": { "title": "Something went wrong" },
-    "network": { "title": "No connection", "detail": "The server could not be reached." },
+    "generic": {
+      "title": "Something went wrong"
+    },
+    "network": {
+      "title": "No connection",
+      "detail": "The server could not be reached."
+    },
     "maintenance": {
       "title": "Maintenance",
       "detail": "The system is under maintenance. Try again in a few minutes."
+    }
+  },
+  "forms": {
+    "errors": {
+      "required": "Required field",
+      "minlength": "At least {{n}} characters",
+      "maxlength": "At most {{n}} characters",
+      "email": "Invalid email address",
+      "pattern": "Invalid format",
+      "mismatch": "Values do not match",
+      "invalid": "Invalid value"
+    }
+  },
+  "apiErrors": {
+    "INVALID_TAX_ID": "The tax id is not valid for the selected country.",
+    "PASSWORD_TOO_SHORT": "The password is too short.",
+    "PASSWORD_COMPROMISED": "This password appears in known data breaches; choose another one.",
+    "PASSWORD_CONTAINS_USERNAME": "The password cannot contain the username.",
+    "VALIDATION_FAILED": "Invalid value."
+  },
+  "auth": {
+    "fields": {
+      "username": "Username",
+      "password": "Password"
+    },
+    "password": {
+      "hint": "At least {{n}} characters. Avoid common passwords or ones containing your username."
+    },
+    "errors": {
+      "invalidCredentials": "Wrong username or credentials, or the account is temporarily locked."
+    },
+    "login": {
+      "title": "Sign in",
+      "submit": "Sign in",
+      "usePin": "Sign in with PIN",
+      "pair": "Pair this terminal"
+    },
+    "pin": {
+      "title": "Choose your user",
+      "pickUser": "Tap your name to sign in with your PIN.",
+      "enterPin": "Enter your PIN",
+      "noCashiers": "There are no cashiers available at this branch.",
+      "changeUser": "Change user",
+      "usePassword": "Sign in with password",
+      "entered": "{{n}} digits entered",
+      "keypad": "Numeric keypad",
+      "delete": "Delete",
+      "enter": "Confirm",
+      "locked": "Too many attempts. Try again in {{seconds}} s or sign in with your password.",
+      "lockedUseWord": "PIN temporarily locked on this terminal. Sign in with your password.",
+      "notAllowed": "This browser is not paired as a terminal; PIN sign-in is not allowed. Sign in with your password or pair the terminal."
+    },
+    "changePassword": {
+      "title": "Change password",
+      "required": "You must change your password before continuing.",
+      "current": "Current password",
+      "new": "New password",
+      "confirm": "Confirm password",
+      "submit": "Change password",
+      "wrongCurrent": "The current password is not correct.",
+      "done": "Password updated"
+    },
+    "pair": {
+      "title": "Pair terminal",
+      "intro": "Enter the 8-character code an administrator generated under Administration, Registers.",
+      "code": "Pairing code",
+      "name": "Name of this terminal",
+      "submit": "Pair",
+      "back": "Back to sign in"
+    },
+    "menu": {
+      "switchCashier": "Switch cashier"
+    }
+  },
+  "terminal": {
+    "revoked": {
+      "title": "Terminal revoked",
+      "detail": "This device was revoked by an administrator. Pair it again to use PIN sign-in."
+    }
+  },
+  "override": {
+    "title": "Supervisor authorization",
+    "intro": "A supervisor must authorize this action:",
+    "supervisor": "Supervisor username",
+    "pin": "Supervisor PIN",
+    "authorize": "Authorize",
+    "invalid": "The supervisor could not authorize this action (wrong username, PIN or permission).",
+    "locked": "Too many failed attempts. Try again later."
+  },
+  "setup": {
+    "title": "Initial setup",
+    "intro": "Set up your business, the administrator account and the first register.",
+    "steps": {
+      "business": "Business",
+      "admin": "Administrator",
+      "branch": "Branch and register",
+      "summary": "Summary"
+    },
+    "next": "Next",
+    "back": "Back",
+    "submit": "Finish setup",
+    "yes": "Yes",
+    "no": "No",
+    "business": {
+      "legalName": "Legal name",
+      "tradeName": "Trade name",
+      "taxId": "Tax id",
+      "country": "Country",
+      "currency": "Base currency",
+      "timezone": "Time zone",
+      "locale": "Language and region",
+      "address": "Address",
+      "city": "City",
+      "rounding": "Rounding mode",
+      "cashRounding": "Cash rounding (optional)",
+      "cashRoundingHint": "Multiple cash totals are rounded to, e.g. 50 for COP.",
+      "pricesIncludeTax": "Prices include tax"
+    },
+    "rounding": {
+      "HALF_UP": "Half up",
+      "HALF_EVEN": "Half even (banker's)"
+    },
+    "admin": {
+      "fullName": "Full name",
+      "email": "Email (optional)",
+      "pin": "Quick-login PIN (optional)",
+      "pinHint": "4 to 6 digits. Only used on paired terminals.",
+      "pinTrivial": "This PIN is easy to guess (repeated or sequential). Consider a less predictable one."
+    },
+    "branch": {
+      "intro": "Optional: leave empty to use default names.",
+      "name": "Branch name",
+      "namePlaceholder": "Main branch",
+      "address": "Address",
+      "phone": "Phone"
+    },
+    "register": {
+      "name": "Register name",
+      "namePlaceholder": "Register 1",
+      "ticketPrefix": "Ticket prefix",
+      "ticketPrefixHint": "Letters or digits, up to 10 characters."
+    },
+    "summary": {
+      "terminalNotice": "This browser will be paired as Terminal 1 of the first register and you will be able to sign in with a PIN."
+    },
+    "done": {
+      "title": "Setup completed",
+      "terminalNotice": "This browser is now paired as Terminal 1. To use another device, generate a pairing code under Administration.",
+      "loginFailed": "Setup finished, but automatic sign-in failed. Sign in with your username and password."
+    },
+    "errors": {
+      "currencies": "Could not load the currency list.",
+      "alreadyCompleted": "Setup was already completed. Please sign in."
     }
   }
 }

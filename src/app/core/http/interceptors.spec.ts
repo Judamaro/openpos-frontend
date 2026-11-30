@@ -176,19 +176,17 @@ describe('http interceptors', () => {
   it('maps other errors to a toast with title/detail and exposes the ApiError, unless skipped', () => {
     let error: unknown;
     api.post('/customers', {}).subscribe({ error: (e) => (error = e) });
-    ctrl
-      .expectOne('/api/v1/customers')
-      .flush(
-        {
-          status: 409,
-          code: 'DUPLICATE',
-          title: 'Duplicado',
-          detail: 'Ya existe',
-          existing_id: 'c1',
-          errors: [{ field: 'tax_id', code: 'DUP', message: 'm' }],
-        },
-        { status: 409, statusText: 'Conflict' },
-      );
+    ctrl.expectOne('/api/v1/customers').flush(
+      {
+        status: 409,
+        code: 'DUPLICATE',
+        title: 'Duplicado',
+        detail: 'Ya existe',
+        existing_id: 'c1',
+        errors: [{ field: 'tax_id', code: 'DUP', message: 'm' }],
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
     expect(toast.add).toHaveBeenCalledWith(
       expect.objectContaining({ severity: 'error', summary: 'Duplicado', detail: 'Ya existe' }),
     );
@@ -201,6 +199,20 @@ describe('http interceptors', () => {
     ctrl
       .expectOne('/api/v1/y')
       .flush({ status: 412, code: 'PRECONDITION_FAILED' }, { status: 412, statusText: 'x' });
+    expect(toast.add).not.toHaveBeenCalled();
+  });
+
+  it('redirects to /auth/change-password on 403 PASSWORD_CHANGE_REQUIRED without a toast', () => {
+    let error: unknown;
+    api.get('/sales').subscribe({ error: (e) => (error = e) });
+    ctrl
+      .expectOne('/api/v1/sales')
+      .flush(
+        { status: 403, code: 'FORBIDDEN', detail: 'PASSWORD_CHANGE_REQUIRED' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    expect(error).toBeInstanceOf(ApiError);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/auth/change-password');
     expect(toast.add).not.toHaveBeenCalled();
   });
 });

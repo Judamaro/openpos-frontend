@@ -1,15 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterOutlet } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { MenuItem } from 'primeng/api';
+import { AvatarModule } from 'primeng/avatar';
 import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { MenuModule } from 'primeng/menu';
 import { map } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
+import { SessionService } from '@core/auth/session.service';
+import { TerminalStore } from '@core/terminal/terminal.store';
 import { LanguageSelectorComponent } from '@core/i18n/language-selector.component';
 import { ThemeToggleComponent } from '@core/theme/theme-toggle.component';
 import { NAV_ITEMS } from './nav-items';
@@ -20,6 +30,7 @@ import { NAV_ITEMS } from './nav-items';
   imports: [
     RouterOutlet,
     TranslocoPipe,
+    AvatarModule,
     ButtonModule,
     DrawerModule,
     MenuModule,
@@ -46,15 +57,23 @@ import { NAV_ITEMS } from './nav-items';
       <app-language-selector />
       <app-theme-toggle />
       @if (auth.user(); as user) {
-        <span class="topbar__user">{{ user.full_name }}</span>
-        <p-button
-          icon="pi pi-sign-out"
-          [text]="true"
-          severity="secondary"
-          [rounded]="true"
-          [ariaLabel]="'common.logout' | transloco"
-          (onClick)="auth.logoutAndRedirect()"
-        />
+        <button
+          type="button"
+          class="topbar__account"
+          aria-haspopup="menu"
+          data-testid="user-menu"
+          (click)="userMenu.toggle($event)"
+        >
+          <p-avatar [label]="initials()" shape="circle" size="normal" />
+          <span class="topbar__user">
+            <strong>{{ user.full_name }}</strong>
+            @if (session.branchName(); as branch) {
+              <small>{{ branch }}</small>
+            }
+          </span>
+          <i class="pi pi-chevron-down" aria-hidden="true"></i>
+        </button>
+        <p-menu #userMenu [model]="userItems()" [popup]="true" appendTo="body" />
       }
     </header>
 
@@ -99,13 +118,37 @@ import { NAV_ITEMS } from './nav-items';
     .topbar__spacer {
       flex: 1;
     }
+    .topbar__account {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.25rem 0.5rem;
+      background: transparent;
+      border: 0;
+      border-radius: var(--p-content-border-radius);
+      color: var(--p-text-color);
+      cursor: pointer;
+    }
+    .topbar__account:hover,
+    .topbar__account:focus-visible {
+      background: var(--p-surface-100);
+    }
+    :host-context(.app-dark) .topbar__account:hover,
+    :host-context(.app-dark) .topbar__account:focus-visible {
+      background: var(--p-surface-800);
+    }
     .topbar__user {
       display: none;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.2;
+    }
+    .topbar__user small {
       color: var(--p-text-muted-color);
     }
     @media (min-width: 768px) {
       .topbar__user {
-        display: inline;
+        display: flex;
       }
     }
     .body {
@@ -142,6 +185,8 @@ import { NAV_ITEMS } from './nav-items';
 })
 export class ShellLayoutComponent {
   protected readonly auth = inject(AuthStore);
+  protected readonly session = inject(SessionService);
+  private readonly terminal = inject(TerminalStore);
   private readonly i18n = inject(TranslocoService);
   private readonly breakpoints = inject(BreakpointObserver);
 
@@ -155,6 +200,37 @@ export class ShellLayoutComponent {
   private readonly lang = toSignal(this.i18n.langChanges$, {
     initialValue: this.i18n.getActiveLang(),
   });
+
+  protected readonly initials = computed(() =>
+    (this.auth.user()?.full_name ?? '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0].toUpperCase())
+      .join(''),
+  );
+
+  /** User menu: switch cashier (paired terminal only; the cash session is untouched) and sign out. */
+  protected readonly userItems = computed<MenuItem[]>(() => {
+    this.lang();
+    const items: MenuItem[] = [];
+    if (this.terminal.isPaired())
+      items.push({
+        label: this.i18n.translate('auth.menu.switchCashier'),
+        icon: 'pi pi-users',
+        command: () => void this.session.switchCashier(),
+      });
+    items.push({
+      label: this.i18n.translate('common.logout'),
+      icon: 'pi pi-sign-out',
+      command: () => void this.session.signOut(),
+    });
+    return items;
+  });
+
+  constructor() {
+    effect(() => this.session.loadBranchName(this.auth.branchId()));
+  }
 
   /** Entries the current user may see (permission-filtered), translated. */
   protected readonly menu = computed<MenuItem[]>(() => {

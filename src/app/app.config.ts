@@ -13,6 +13,9 @@ import { MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 import { routes } from './app.routes';
 import { HTTP_INTERCEPTORS_CHAIN } from '@core/http';
+import { SessionService } from '@core/auth/session.service';
+import { HeartbeatService } from '@core/terminal/heartbeat.service';
+import { IdleLockService } from '@core/terminal/idle-lock.service';
 import { LanguageService } from '@core/i18n/language.service';
 import { TranslocoHttpLoader } from '@core/i18n/transloco-loader';
 import { DARK_MODE_CLASS, OpenPosPreset } from '@core/theme/openpos-preset';
@@ -46,6 +49,10 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => {
       inject(ThemeService); // applies the persisted theme before first paint
       inject(LanguageService).init();
+      inject(HeartbeatService);
+      inject(IdleLockService);
+      // Restore the session from the stored refresh token before the router runs the guards.
+      return inject(SessionService).restore();
     }),
   ],
 };

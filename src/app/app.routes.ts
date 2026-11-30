@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Routes } from '@angular/router';
-import { authGuard, setupGuard } from '@core/auth/guards';
+import {
+  authGuard,
+  mustChangePasswordGuard,
+  setupGuard,
+  setupPendingGuard,
+} from '@core/auth/guards';
 import { AuthLayoutComponent } from '@core/layout/auth-layout.component';
 import { PosLayoutComponent } from '@core/layout/pos-layout.component';
 import { ShellLayoutComponent } from '@core/layout/shell-layout.component';
@@ -9,6 +14,8 @@ export const routes: Routes = [
   {
     path: 'setup',
     component: AuthLayoutComponent,
+    canActivate: [setupPendingGuard],
+    data: { wide: true },
     children: [
       {
         path: '',
@@ -30,7 +37,7 @@ export const routes: Routes = [
   {
     path: 'pos',
     component: PosLayoutComponent,
-    canActivate: [authGuard],
+    canActivate: [setupGuard, authGuard, mustChangePasswordGuard],
     children: [
       {
         path: '',
@@ -41,7 +48,7 @@ export const routes: Routes = [
   {
     path: '',
     component: ShellLayoutComponent,
-    canActivate: [authGuard],
+    canActivate: [setupGuard, authGuard, mustChangePasswordGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       {

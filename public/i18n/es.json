@@ -1,5 +1,7 @@
 {
-  "app": { "name": "OpenPOS" },
+  "app": {
+    "name": "OpenPOS"
+  },
   "common": {
     "save": "Guardar",
     "cancel": "Cancelar",
@@ -16,7 +18,10 @@
     "dark": "Oscuro",
     "system": "Sistema"
   },
-  "lang": { "es": "Español", "en": "English" },
+  "lang": {
+    "es": "Español",
+    "en": "English"
+  },
   "nav": {
     "dashboard": "Inicio",
     "pos": "Punto de venta",
@@ -42,11 +47,169 @@
     "admin": "Administración"
   },
   "errors": {
-    "generic": { "title": "Ocurrió un error" },
-    "network": { "title": "Sin conexión", "detail": "No se pudo contactar con el servidor." },
+    "generic": {
+      "title": "Ocurrió un error"
+    },
+    "network": {
+      "title": "Sin conexión",
+      "detail": "No se pudo contactar con el servidor."
+    },
     "maintenance": {
       "title": "Mantenimiento",
       "detail": "El sistema está en mantenimiento. Intenta de nuevo en unos minutos."
+    }
+  },
+  "forms": {
+    "errors": {
+      "required": "Campo obligatorio",
+      "minlength": "Mínimo {{n}} caracteres",
+      "maxlength": "Máximo {{n}} caracteres",
+      "email": "Correo electrónico no válido",
+      "pattern": "Formato no válido",
+      "mismatch": "Los valores no coinciden",
+      "invalid": "Valor no válido"
+    }
+  },
+  "apiErrors": {
+    "INVALID_TAX_ID": "El NIT / identificación tributaria no es válido para el país elegido.",
+    "PASSWORD_TOO_SHORT": "La contraseña es demasiado corta.",
+    "PASSWORD_COMPROMISED": "Esta contraseña aparece en filtraciones conocidas; elige otra.",
+    "PASSWORD_CONTAINS_USERNAME": "La contraseña no puede contener el nombre de usuario.",
+    "VALIDATION_FAILED": "Valor no válido."
+  },
+  "auth": {
+    "fields": {
+      "username": "Usuario",
+      "password": "Contraseña"
+    },
+    "password": {
+      "hint": "Mínimo {{n}} caracteres. Evita contraseñas comunes o que contengan tu usuario."
+    },
+    "errors": {
+      "invalidCredentials": "Usuario o credenciales incorrectos, o la cuenta está bloqueada temporalmente."
+    },
+    "login": {
+      "title": "Iniciar sesión",
+      "submit": "Entrar",
+      "usePin": "Entrar con PIN",
+      "pair": "Emparejar esta terminal"
+    },
+    "pin": {
+      "title": "Selecciona tu usuario",
+      "pickUser": "Toca tu nombre para ingresar con tu PIN.",
+      "enterPin": "Ingresa tu PIN",
+      "noCashiers": "No hay cajeros disponibles en esta sucursal.",
+      "changeUser": "Cambiar de usuario",
+      "usePassword": "Entrar con contraseña",
+      "entered": "{{n}} dígitos ingresados",
+      "keypad": "Teclado numérico",
+      "delete": "Borrar",
+      "enter": "Confirmar",
+      "locked": "Demasiados intentos. Intenta de nuevo en {{seconds}} s o entra con tu contraseña.",
+      "lockedUseWord": "PIN bloqueado temporalmente en esta terminal. Entra con tu contraseña.",
+      "notAllowed": "Este navegador no está emparejado como terminal; el PIN no está permitido. Entra con tu contraseña o empareja la terminal."
+    },
+    "changePassword": {
+      "title": "Cambiar contraseña",
+      "required": "Debes cambiar tu contraseña antes de continuar.",
+      "current": "Contraseña actual",
+      "new": "Nueva contraseña",
+      "confirm": "Confirmar contraseña",
+      "submit": "Cambiar contraseña",
+      "wrongCurrent": "La contraseña actual no es correcta.",
+      "done": "Contraseña actualizada"
+    },
+    "pair": {
+      "title": "Emparejar terminal",
+      "intro": "Ingresa el código de 8 caracteres que generó un administrador en Administración, Cajas.",
+      "code": "Código de emparejamiento",
+      "name": "Nombre de esta terminal",
+      "submit": "Emparejar",
+      "back": "Volver al inicio de sesión"
+    },
+    "menu": {
+      "switchCashier": "Cambiar cajero"
+    }
+  },
+  "terminal": {
+    "revoked": {
+      "title": "Terminal revocada",
+      "detail": "Este dispositivo fue revocado por un administrador. Vuelve a emparejarlo para usar el PIN."
+    }
+  },
+  "override": {
+    "title": "Autorización de supervisor",
+    "intro": "Se requiere la autorización de un supervisor para:",
+    "supervisor": "Usuario del supervisor",
+    "pin": "PIN del supervisor",
+    "authorize": "Autorizar",
+    "invalid": "El supervisor no pudo autorizar esta acción (usuario, PIN o permiso incorrectos).",
+    "locked": "Demasiados intentos fallidos. Intenta de nuevo más tarde."
+  },
+  "setup": {
+    "title": "Configuración inicial",
+    "intro": "Configura tu negocio, la cuenta de administrador y la primera caja.",
+    "steps": {
+      "business": "Negocio",
+      "admin": "Administrador",
+      "branch": "Sucursal y caja",
+      "summary": "Resumen"
+    },
+    "next": "Siguiente",
+    "back": "Atrás",
+    "submit": "Finalizar configuración",
+    "yes": "Sí",
+    "no": "No",
+    "business": {
+      "legalName": "Razón social",
+      "tradeName": "Nombre comercial",
+      "taxId": "NIT / identificación tributaria",
+      "country": "País",
+      "currency": "Moneda base",
+      "timezone": "Zona horaria",
+      "locale": "Idioma y región",
+      "address": "Dirección",
+      "city": "Ciudad",
+      "rounding": "Modo de redondeo",
+      "cashRounding": "Redondeo de efectivo (opcional)",
+      "cashRoundingHint": "Múltiplo al que se redondea el efectivo, p. ej. 50 en COP.",
+      "pricesIncludeTax": "Los precios incluyen impuestos"
+    },
+    "rounding": {
+      "HALF_UP": "Mitad hacia arriba",
+      "HALF_EVEN": "Mitad al par (bancario)"
+    },
+    "admin": {
+      "fullName": "Nombre completo",
+      "email": "Correo electrónico (opcional)",
+      "pin": "PIN de acceso rápido (opcional)",
+      "pinHint": "4 a 6 dígitos. Se usa solo en terminales emparejadas.",
+      "pinTrivial": "Este PIN es fácil de adivinar (repetido o secuencial). Considera uno menos predecible."
+    },
+    "branch": {
+      "intro": "Opcional: si lo dejas vacío se usarán nombres por defecto.",
+      "name": "Nombre de la sucursal",
+      "namePlaceholder": "Sucursal principal",
+      "address": "Dirección",
+      "phone": "Teléfono"
+    },
+    "register": {
+      "name": "Nombre de la caja",
+      "namePlaceholder": "Caja 1",
+      "ticketPrefix": "Prefijo de ticket",
+      "ticketPrefixHint": "Letras o números, hasta 10 caracteres."
+    },
+    "summary": {
+      "terminalNotice": "Este navegador quedará emparejado como la Terminal 1 de la primera caja y podrás ingresar con PIN."
+    },
+    "done": {
+      "title": "Instalación completada",
+      "terminalNotice": "Este navegador quedó emparejado como Terminal 1. Para usar otro dispositivo, genera un código de emparejamiento en Administración.",
+      "loginFailed": "La instalación terminó, pero no se pudo iniciar sesión automáticamente. Ingresa con tu usuario y contraseña."
+    },
+    "errors": {
+      "currencies": "No se pudo cargar la lista de monedas.",
+      "alreadyCompleted": "La instalación ya fue completada. Inicia sesión."
     }
   }
 }

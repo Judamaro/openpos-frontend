@@ -18,13 +18,14 @@ npm start          # ng serve with proxy.conf.json: /api and /health -> http://l
 
 Open http://localhost:4200.
 
-| Script            | What it does                                              |
-| ----------------- | --------------------------------------------------------- |
-| `npm start`       | Dev server with API proxy                                 |
-| `npm run build`   | Production build into `dist/openpos-frontend/browser`     |
-| `npm test`        | Vitest unit tests, non-interactive (`ng test --watch=false`) |
-| `npm run lint`    | ESLint (angular-eslint, import boundaries)                |
-| `npm run format`  | Prettier write (`format:check` for CI)                    |
+| Script           | What it does                                                 |
+| ---------------- | ------------------------------------------------------------ |
+| `npm start`      | Dev server with API proxy                                    |
+| `npm run build`  | Production build into `dist/openpos-frontend/browser`        |
+| `npm test`       | Vitest unit tests, non-interactive (`ng test --watch=false`) |
+| `npm run e2e`    | Playwright E2E (needs the backend, see below)                |
+| `npm run lint`   | ESLint (angular-eslint, import boundaries)                   |
+| `npm run format` | Prettier write (`format:check` for CI)                       |
 
 ## Architecture (feature-first)
 
@@ -76,3 +77,31 @@ docker compose up --build        # http://localhost:${WEB_PORT:-4200}
 ## CI
 
 `.github/workflows/ci.yml`: `npm ci`, lint, test, build.
+
+## End-to-end tests (Playwright)
+
+The E2E suite (`e2e/`) drives a real browser against the dev server and the real backend. It needs the OpenPOS
+backend running on `http://localhost:8080` with a **clean database** (the first test performs the first-run setup
+wizard and pairs the browser as Terminal 1; later tests sign in with the PIN created there). Start the backend with
+its own Docker compose (`docker compose -f <backend>/deploy/docker-compose.yml up -d`) using a fresh volume, then:
+
+```bash
+npx playwright install chromium   # once
+npm run e2e                       # starts `npm start` automatically (or reuses a running one)
+npx playwright test --list        # list the tests without running them
+```
+
+Set `E2E_BASE_URL` to test an already deployed frontend (the `webServer` is still started unless `CI` is unset and
+port 4200 is busy). Reset the backend volume between runs: the setup test only succeeds on a fresh installation.
+
+## Session, terminal and override conventions
+
+- Session: `SessionService` (login, PIN login, logout, switch cashier, restore). The refresh token is restored in an
+  app initializer before the router runs the guards. Guards: `setupGuard`, `authGuard`, `mustChangePasswordGuard`,
+  `guestGuard`, `pairedGuard`, `permissionGuard('perm')`.
+- Terminal: paired browsers lock after `IDLE_LOCK_MINUTES` of inactivity and send a heartbeat every 60 s
+  (`core/config/session.config.ts`).
+- Supervisor override: wrap mutations in `withOverride(...)` (see `core/override/override.service.ts`); create the
+  `Idempotency-Key` outside the callback so the retry reuses it.
+- Server validation errors: `applyApiErrors(form, apiError)` from `@shared/forms/form-error-mapper`, rendered with
+  `<app-field-error [control]="...">`.

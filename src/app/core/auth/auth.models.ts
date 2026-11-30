@@ -25,3 +25,20 @@ export interface AuthTokens {
   register_id: string | null;
   must_change_password: boolean;
 }
+
+/** Item of `GET /terminals/current/cashiers`. */
+export interface Cashier {
+  id: string;
+  username: string;
+  full_name: string;
+  avatar_url: string | null;
+}
+
+/** Response of `GET /me/permissions`. */
+export interface MyPermissions {
+  branch_id: string | null;
+  permissions: string[];
+  limits: AuthLimits;
+  perm_version: number;
+  must_change_password: boolean;
+}

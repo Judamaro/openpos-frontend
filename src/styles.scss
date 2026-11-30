@@ -21,3 +21,30 @@
     background: var(--p-surface-950);
   }
 }
+
+@layer app {
+  .form-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .auth-title {
+    margin: 0 0 1rem;
+    font-size: 1.35rem;
+  }
+  .auth-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    justify-content: center;
+    margin-top: 1.25rem;
+    a {
+      color: var(--p-primary-color);
+    }
+  }
+}

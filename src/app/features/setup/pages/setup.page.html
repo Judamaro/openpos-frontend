@@ -1,0 +1,391 @@
+<h1 class="auth-title">{{ 'setup.title' | transloco }}</h1>
+<p class="hint">{{ 'setup.intro' | transloco }}</p>
+
+<p-stepper [(value)]="step" [linear]="false">
+  <p-step-list>
+    <p-step [value]="1"
+      ><span class="step-label">{{ 'setup.steps.business' | transloco }}</span></p-step
+    >
+    <p-step [value]="2"
+      ><span class="step-label">{{ 'setup.steps.admin' | transloco }}</span></p-step
+    >
+    <p-step [value]="3"
+      ><span class="step-label">{{ 'setup.steps.branch' | transloco }}</span></p-step
+    >
+    <p-step [value]="4"
+      ><span class="step-label">{{ 'setup.steps.summary' | transloco }}</span></p-step
+    >
+  </p-step-list>
+  <p-step-panels>
+    <!-- 1. Business -->
+    <p-step-panel [value]="1">
+      <ng-template #content>
+        <p-fluid>
+          <form
+            [formGroup]="form.controls.business"
+            class="grid"
+            novalidate
+            (ngSubmit)="next('business')"
+          >
+            <div class="form-field span-2">
+              <label for="legal_name">{{ 'setup.business.legalName' | transloco }} *</label>
+              <input
+                pInputText
+                id="legal_name"
+                formControlName="legal_name"
+                data-testid="legal-name"
+              />
+              <app-field-error [control]="form.controls.business.controls.legal_name" />
+            </div>
+            <div class="form-field">
+              <label for="trade_name">{{ 'setup.business.tradeName' | transloco }}</label>
+              <input pInputText id="trade_name" formControlName="trade_name" />
+            </div>
+            <div class="form-field">
+              <label for="tax_id">{{ 'setup.business.taxId' | transloco }} *</label>
+              <input pInputText id="tax_id" formControlName="tax_id" data-testid="tax-id" />
+              <app-field-error [control]="form.controls.business.controls.tax_id" />
+            </div>
+            <div class="form-field">
+              <label for="country_code">{{ 'setup.business.country' | transloco }} *</label>
+              <p-select
+                inputId="country_code"
+                formControlName="country_code"
+                [options]="countries()"
+                optionLabel="label"
+                optionValue="code"
+                [filter]="true"
+                appendTo="body"
+              />
+              <app-field-error [control]="form.controls.business.controls.country_code" />
+            </div>
+            <div class="form-field">
+              <label for="base_currency">{{ 'setup.business.currency' | transloco }} *</label>
+              <p-select
+                inputId="base_currency"
+                formControlName="base_currency"
+                [options]="currencyOptions()"
+                optionLabel="label"
+                optionValue="code"
+                [filter]="true"
+                appendTo="body"
+              />
+              <app-field-error [control]="form.controls.business.controls.base_currency" />
+            </div>
+            <div class="form-field">
+              <label for="timezone">{{ 'setup.business.timezone' | transloco }} *</label>
+              <p-select
+                inputId="timezone"
+                formControlName="timezone"
+                [options]="zones"
+                [filter]="true"
+                appendTo="body"
+              />
+              <app-field-error [control]="form.controls.business.controls.timezone" />
+            </div>
+            <div class="form-field">
+              <label for="locale">{{ 'setup.business.locale' | transloco }}</label>
+              <p-select
+                inputId="locale"
+                formControlName="locale"
+                [options]="locales"
+                optionLabel="label"
+                optionValue="value"
+                appendTo="body"
+              />
+            </div>
+            <div class="form-field">
+              <label for="address">{{ 'setup.business.address' | transloco }}</label>
+              <input pInputText id="address" formControlName="address" />
+            </div>
+            <div class="form-field">
+              <label for="city">{{ 'setup.business.city' | transloco }}</label>
+              <input pInputText id="city" formControlName="city" />
+            </div>
+            <div class="form-field">
+              <label for="rounding_mode">{{ 'setup.business.rounding' | transloco }}</label>
+              <p-select
+                inputId="rounding_mode"
+                formControlName="rounding_mode"
+                [options]="roundingModes"
+                optionValue="value"
+                appendTo="body"
+              >
+                <ng-template #selectedItem let-item>{{ item.key | transloco }}</ng-template>
+                <ng-template #item let-item>{{ item.key | transloco }}</ng-template>
+              </p-select>
+            </div>
+            <div class="form-field">
+              <label for="cash_rounding_increment">{{
+                'setup.business.cashRounding' | transloco
+              }}</label>
+              <p-inputnumber
+                inputId="cash_rounding_increment"
+                formControlName="cash_rounding_increment"
+                mode="decimal"
+                [min]="0"
+                [minFractionDigits]="0"
+                [maxFractionDigits]="4"
+              />
+              <small class="hint">{{ 'setup.business.cashRoundingHint' | transloco }}</small>
+              <app-field-error
+                [control]="form.controls.business.controls.cash_rounding_increment"
+              />
+            </div>
+            <div class="form-field span-2">
+              <div class="switch-row">
+                <p-toggleswitch inputId="prices_include_tax" formControlName="prices_include_tax" />
+                <label for="prices_include_tax">{{
+                  'setup.business.pricesIncludeTax' | transloco
+                }}</label>
+              </div>
+            </div>
+          </form>
+        </p-fluid>
+        <div class="actions">
+          <span></span>
+          <p-button
+            [label]="'setup.next' | transloco"
+            icon="pi pi-arrow-right"
+            iconPos="right"
+            (onClick)="next('business')"
+            data-testid="next-1"
+          />
+        </div>
+      </ng-template>
+    </p-step-panel>
+
+    <!-- 2. Administrator -->
+    <p-step-panel [value]="2">
+      <ng-template #content>
+        <p-fluid>
+          <form
+            [formGroup]="form.controls.admin"
+            class="grid"
+            novalidate
+            (ngSubmit)="next('admin')"
+          >
+            <div class="form-field">
+              <label for="username">{{ 'auth.fields.username' | transloco }} *</label>
+              <input
+                pInputText
+                id="username"
+                formControlName="username"
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
+                data-testid="admin-username"
+              />
+              <app-field-error [control]="form.controls.admin.controls.username" />
+            </div>
+            <div class="form-field">
+              <label for="full_name">{{ 'setup.admin.fullName' | transloco }} *</label>
+              <input
+                pInputText
+                id="full_name"
+                formControlName="full_name"
+                autocomplete="name"
+                data-testid="admin-fullname"
+              />
+              <app-field-error [control]="form.controls.admin.controls.full_name" />
+            </div>
+            <div class="form-field span-2">
+              <label for="email">{{ 'setup.admin.email' | transloco }}</label>
+              <input
+                pInputText
+                id="email"
+                type="email"
+                formControlName="email"
+                autocomplete="email"
+              />
+              <app-field-error [control]="form.controls.admin.controls.email" />
+            </div>
+            <div class="form-field">
+              <label for="password">{{ 'auth.fields.password' | transloco }} *</label>
+              <p-password
+                inputId="password"
+                formControlName="password"
+                [feedback]="false"
+                [toggleMask]="true"
+                autocomplete="new-password"
+              />
+              <small class="hint">{{ 'auth.password.hint' | transloco: { n: min } }}</small>
+              <app-field-error [control]="form.controls.admin.controls.password" />
+            </div>
+            <div class="form-field">
+              <label for="confirm">{{ 'auth.changePassword.confirm' | transloco }} *</label>
+              <p-password
+                inputId="confirm"
+                formControlName="confirm"
+                [feedback]="false"
+                [toggleMask]="true"
+                autocomplete="new-password"
+              />
+              <app-field-error [control]="form.controls.admin.controls.confirm" />
+            </div>
+            <div class="form-field span-2">
+              <label for="pin">{{ 'setup.admin.pin' | transloco }}</label>
+              <input
+                pInputText
+                id="pin"
+                formControlName="pin"
+                inputmode="numeric"
+                maxlength="6"
+                autocomplete="off"
+              />
+              <small class="hint">{{ 'setup.admin.pinHint' | transloco }}</small>
+              @if (trivialPin()) {
+                <small class="warn-pin" role="status">{{
+                  'setup.admin.pinTrivial' | transloco
+                }}</small>
+              }
+              <app-field-error [control]="form.controls.admin.controls.pin" />
+            </div>
+          </form>
+        </p-fluid>
+        <div class="actions">
+          <p-button
+            [label]="'setup.back' | transloco"
+            icon="pi pi-arrow-left"
+            severity="secondary"
+            [outlined]="true"
+            (onClick)="back()"
+          />
+          <p-button
+            [label]="'setup.next' | transloco"
+            icon="pi pi-arrow-right"
+            iconPos="right"
+            (onClick)="next('admin')"
+            data-testid="next-2"
+          />
+        </div>
+      </ng-template>
+    </p-step-panel>
+
+    <!-- 3. Branch / register -->
+    <p-step-panel [value]="3">
+      <ng-template #content>
+        <p class="hint">{{ 'setup.branch.intro' | transloco }}</p>
+        <p-fluid>
+          <div class="grid">
+            <div class="form-field span-2" [formGroup]="form.controls.branch">
+              <label for="branch_name">{{ 'setup.branch.name' | transloco }}</label>
+              <input
+                pInputText
+                id="branch_name"
+                formControlName="name"
+                [placeholder]="'setup.branch.namePlaceholder' | transloco"
+              />
+              <app-field-error [control]="form.controls.branch.controls.name" />
+            </div>
+            <div class="form-field" [formGroup]="form.controls.branch">
+              <label for="branch_address">{{ 'setup.branch.address' | transloco }}</label>
+              <input pInputText id="branch_address" formControlName="address" />
+            </div>
+            <div class="form-field" [formGroup]="form.controls.branch">
+              <label for="branch_phone">{{ 'setup.branch.phone' | transloco }}</label>
+              <input pInputText id="branch_phone" formControlName="phone" inputmode="tel" />
+            </div>
+            <div class="form-field" [formGroup]="form.controls.register">
+              <label for="register_name">{{ 'setup.register.name' | transloco }}</label>
+              <input
+                pInputText
+                id="register_name"
+                formControlName="name"
+                [placeholder]="'setup.register.namePlaceholder' | transloco"
+              />
+              <app-field-error [control]="form.controls.register.controls.name" />
+            </div>
+            <div class="form-field" [formGroup]="form.controls.register">
+              <label for="ticket_prefix">{{ 'setup.register.ticketPrefix' | transloco }}</label>
+              <input
+                pInputText
+                id="ticket_prefix"
+                formControlName="ticket_prefix"
+                maxlength="10"
+                autocapitalize="characters"
+              />
+              <small class="hint">{{ 'setup.register.ticketPrefixHint' | transloco }}</small>
+              <app-field-error [control]="form.controls.register.controls.ticket_prefix" />
+            </div>
+          </div>
+        </p-fluid>
+        <div class="actions">
+          <p-button
+            [label]="'setup.back' | transloco"
+            icon="pi pi-arrow-left"
+            severity="secondary"
+            [outlined]="true"
+            (onClick)="back()"
+          />
+          <p-button
+            [label]="'setup.next' | transloco"
+            icon="pi pi-arrow-right"
+            iconPos="right"
+            (onClick)="goToSummary()"
+            data-testid="next-3"
+          />
+        </div>
+      </ng-template>
+    </p-step-panel>
+
+    <!-- 4. Summary -->
+    <p-step-panel [value]="4">
+      <ng-template #content>
+        @let v = form.getRawValue();
+        <h2 class="summary-title">{{ 'setup.steps.business' | transloco }}</h2>
+        <dl class="summary">
+          <dt>{{ 'setup.business.legalName' | transloco }}</dt>
+          <dd>{{ v.business.legal_name }}</dd>
+          <dt>{{ 'setup.business.taxId' | transloco }}</dt>
+          <dd>{{ v.business.tax_id }}</dd>
+          <dt>{{ 'setup.business.country' | transloco }}</dt>
+          <dd>{{ countryLabel(v.business.country_code) }}</dd>
+          <dt>{{ 'setup.business.currency' | transloco }}</dt>
+          <dd>{{ v.business.base_currency }}</dd>
+          <dt>{{ 'setup.business.timezone' | transloco }}</dt>
+          <dd>{{ v.business.timezone }} · {{ v.business.locale }}</dd>
+          <dt>{{ 'setup.business.pricesIncludeTax' | transloco }}</dt>
+          <dd>{{ (v.business.prices_include_tax ? 'setup.yes' : 'setup.no') | transloco }}</dd>
+        </dl>
+        <h2 class="summary-title">{{ 'setup.steps.admin' | transloco }}</h2>
+        <dl class="summary">
+          <dt>{{ 'auth.fields.username' | transloco }}</dt>
+          <dd>{{ v.admin.username }}</dd>
+          <dt>{{ 'setup.admin.fullName' | transloco }}</dt>
+          <dd>{{ v.admin.full_name }}</dd>
+          <dt>{{ 'setup.admin.pin' | transloco }}</dt>
+          <dd>{{ (v.admin.pin ? 'setup.yes' : 'setup.no') | transloco }}</dd>
+        </dl>
+        <h2 class="summary-title">{{ 'setup.steps.branch' | transloco }}</h2>
+        <dl class="summary">
+          <dt>{{ 'setup.branch.name' | transloco }}</dt>
+          <dd>{{ v.branch.name || ('setup.branch.namePlaceholder' | transloco) }}</dd>
+          <dt>{{ 'setup.register.name' | transloco }}</dt>
+          <dd>{{ v.register.name || ('setup.register.namePlaceholder' | transloco) }}</dd>
+        </dl>
+        <p-message severity="info">{{ 'setup.summary.terminalNotice' | transloco }}</p-message>
+        @if (error()) {
+          <p-message severity="error" data-testid="setup-error">{{ error()! }}</p-message>
+        }
+        <div class="actions">
+          <p-button
+            [label]="'setup.back' | transloco"
+            icon="pi pi-arrow-left"
+            severity="secondary"
+            [outlined]="true"
+            [disabled]="busy()"
+            (onClick)="back()"
+          />
+          <p-button
+            [label]="'setup.submit' | transloco"
+            icon="pi pi-check"
+            [loading]="busy()"
+            (onClick)="submit()"
+            data-testid="setup-submit"
+          />
+        </div>
+      </ng-template>
+    </p-step-panel>
+  </p-step-panels>
+</p-stepper>

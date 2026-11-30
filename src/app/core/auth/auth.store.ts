@@ -4,7 +4,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, finalize, shareReplay, tap } from 'rxjs';
 import { SKIP_AUTH, SKIP_ERROR_TOAST } from '@core/api/api-context';
-import { AuthLimits, AuthTokens, AuthUser } from './auth.models';
+import { TerminalStore } from '@core/terminal/terminal.store';
+import { AuthLimits, AuthTokens, AuthUser, MyPermissions } from './auth.models';
 
 const STORAGE_KEY = 'openpos.auth';
 
@@ -28,12 +29,13 @@ function writeRefreshToken(token: string | null): void {
 
 /**
  * Session state. Access token lives in memory only; the refresh token is persisted in `localStorage['openpos.auth']`.
- * Skeleton for F0: F1 adds login flows (password / PIN), `/me/permissions` reload and guards.
+ * Login flows live in `SessionService`.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthStore {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly terminal = inject(TerminalStore);
 
   readonly accessToken = signal<string | null>(null);
   readonly refreshToken = signal<string | null>(readRefreshToken());
@@ -101,10 +103,27 @@ export class AuthStore {
     return request$;
   }
 
-  /** Clears the session and goes to the login screen. */
+  /** Re-reads effective permissions/limits (after TOKEN_STALE or a role change) via `GET /me/permissions`. */
+  reloadPermissions(): Observable<MyPermissions> {
+    const branch = this.branchId();
+    return this.http
+      .get<MyPermissions>('/me/permissions', {
+        params: branch ? { branch_id: branch } : {},
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      })
+      .pipe(
+        tap((p) => {
+          this.permissions.set(new Set(p.permissions));
+          this.limits.set(p.limits);
+          this.mustChangePassword.set(p.must_change_password);
+        }),
+      );
+  }
+
+  /** Clears the session and goes to the sign-in screen (PIN on a paired terminal, password otherwise). */
   logoutAndRedirect(): void {
     this.clearSession();
-    void this.router.navigateByUrl('/auth/login');
+    void this.router.navigateByUrl(this.terminal.isPaired() ? '/auth/pin' : '/auth/login');
   }
 
   private noAuthContext() {

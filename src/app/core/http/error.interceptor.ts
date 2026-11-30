@@ -26,6 +26,11 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         if (!router.url.startsWith('/setup')) void router.navigateByUrl('/setup');
         return throwError(() => apiError);
       }
+      if (err.status === 403 && apiError.problem.detail === 'PASSWORD_CHANGE_REQUIRED') {
+        if (!router.url.startsWith('/auth/change-password'))
+          void router.navigateByUrl('/auth/change-password');
+        return throwError(() => apiError);
+      }
       if (err.status === 503) {
         toast.add({
           severity: 'warn',
