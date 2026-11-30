@@ -64,7 +64,50 @@ export const NAV_ITEMS: readonly NavItem[] = [
       },
     ],
   },
-  { key: 'nav.inventory', icon: 'pi pi-box', route: '/inventory', permission: 'inventory.read' },
+  {
+    key: 'nav.inventory',
+    icon: 'pi pi-box',
+    route: '/inventory',
+    permission: null,
+    children: [
+      {
+        key: 'nav.inventoryStock',
+        icon: 'pi pi-box',
+        route: '/inventory/stock',
+        permission: 'inventory.read',
+      },
+      {
+        key: 'nav.inventoryAdjustments',
+        icon: 'pi pi-sliders-h',
+        route: '/inventory/adjustments',
+        permission: 'inventory.read',
+      },
+      {
+        key: 'nav.inventoryInitial',
+        icon: 'pi pi-upload',
+        route: '/inventory/initial-stock',
+        permission: 'inventory.adjust',
+      },
+      {
+        key: 'nav.inventoryAlerts',
+        icon: 'pi pi-bell',
+        route: '/inventory/alerts',
+        permission: 'inventory.read',
+      },
+      {
+        key: 'nav.inventoryDiscrepancies',
+        icon: 'pi pi-exclamation-triangle',
+        route: '/inventory/discrepancies',
+        permission: 'inventory.read',
+      },
+      {
+        key: 'nav.inventorySettings',
+        icon: 'pi pi-cog',
+        route: '/inventory/settings',
+        permission: 'inventory.settings.update',
+      },
+    ],
+  },
   { key: 'nav.customers', icon: 'pi pi-users', route: '/customers', permission: 'customers.read' },
   {
     key: 'nav.reports',

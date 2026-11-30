@@ -44,7 +44,13 @@
     "catalogProducts": "Products",
     "catalogCategories": "Categories",
     "catalogTaxes": "Taxes",
-    "catalogImport": "Import"
+    "catalogImport": "Import",
+    "inventoryStock": "Stock",
+    "inventoryAdjustments": "Adjustments",
+    "inventoryInitial": "Initial stock",
+    "inventoryAlerts": "Alerts",
+    "inventoryDiscrepancies": "Discrepancies",
+    "inventorySettings": "Settings"
   },
   "features": {
     "setup": "Initial setup",
@@ -116,7 +122,19 @@
     "INVALID_ENCODING": "The file must be UTF-8 encoded.",
     "MISSING_HEADER": "The file lacks the expected header row (sku, name, …). Download the template.",
     "JOB_ALREADY_APPLIED": "This import was already applied.",
-    "JOB_NOT_VALIDATED": "The import is not validated yet."
+    "JOB_NOT_VALIDATED": "The import is not validated yet.",
+    "REASON_REQUIRED": "The adjustment reason or its note is missing (at least 10 characters when the reason requires one).",
+    "INSUFFICIENT_STOCK": "There is not enough stock to complete the operation.",
+    "INITIAL_STOCK_NOT_ALLOWED": "A product already has movements: initial stock only applies to products without movements.",
+    "NOT_TRACKED": "A product in the adjustment does not track stock.",
+    "ADJUSTMENT_APPROVAL_REQUIRED": "The adjustment exceeds the allowed value and needs a supervisor's approval.",
+    "VARIANT_INACTIVE": "A product in the adjustment was deleted.",
+    "SKU_NOT_FOUND": "The SKU does not exist.",
+    "INVALID_QUANTITY": "Invalid quantity (must be non-zero, up to 3 decimals).",
+    "DUPLICATE_SKU": "The SKU is repeated in the file.",
+    "LINE_LIMIT_EXCEEDED": "The file exceeds the 10,000-row limit.",
+    "FILE_REQUIRED": "Select a CSV file.",
+    "reason_direction_mismatch": "The quantity sign does not match the chosen reason."
   },
   "auth": {
     "fields": {
@@ -723,6 +741,192 @@
         "COMPLETED": "Completed",
         "FAILED": "Failed"
       }
+    }
+  },
+  "shared": {
+    "variantPicker": {
+      "placeholder": "Search by SKU or name…",
+      "none": "No results"
+    }
+  },
+  "inventory": {
+    "branch": "Branch",
+    "direction": {
+      "IN": "This reason only allows entries (+).",
+      "OUT": "This reason only allows exits (−).",
+      "BOTH": "Allows entries and exits."
+    },
+    "movementType": {
+      "INITIAL": "Initial",
+      "SALE": "Sale",
+      "SALE_VOID": "Sale void",
+      "RETURN": "Return",
+      "ADJUSTMENT_IN": "Adjustment in",
+      "ADJUSTMENT_OUT": "Adjustment out",
+      "COUNT_ADJUST": "Count adjustment",
+      "TRANSFER_OUT": "Transfer out",
+      "TRANSFER_IN": "Transfer in",
+      "PURCHASE_RECEIPT": "Purchase receipt",
+      "MODIFIER_CONSUMPTION": "Modifier consumption"
+    },
+    "source": {
+      "ADJUSTMENT": "Adjustment",
+      "SALE": "Sale",
+      "INITIAL_IMPORT": "Initial load"
+    },
+    "errors": {
+      "insufficientItem": "requested {{requested}}, available {{available}}",
+      "approvalRequired": "The adjustment is worth {{value}}, above the approval threshold ({{threshold}}). A supervisor's approval is required."
+    },
+    "stock": {
+      "title": "Stock",
+      "subtitle": "Stock per product in the branch, movement ledger and thresholds.",
+      "search": "Search by SKU or name",
+      "lowOnly": "Low stock only",
+      "sku": "SKU",
+      "name": "Product",
+      "onHand": "On hand",
+      "reserved": "Reserved",
+      "available": "Available",
+      "avgCost": "Avg cost",
+      "threshold": "Threshold",
+      "low": "Low",
+      "overrideHint": "Branch-specific threshold",
+      "movements": "View movements",
+      "editThreshold": "Edit threshold",
+      "empty": "No stock to show.",
+      "emptyHint": "Only products with movements are listed. Load initial stock or record an adjustment."
+    },
+    "movements": {
+      "date": "Date",
+      "type": "Type",
+      "quantity": "Quantity",
+      "unitCost": "Unit cost",
+      "balance": "Balance",
+      "source": "Source",
+      "reason": "Reason",
+      "user": "User",
+      "offline": "Offline",
+      "empty": "No movements."
+    },
+    "threshold": {
+      "title": "Low-stock threshold",
+      "value": "Threshold in this branch",
+      "useDefault": "Use the product's",
+      "hint": "Leave empty to use the product's threshold. 0 turns alerts off."
+    },
+    "adjustments": {
+      "title": "Stock adjustments",
+      "subtitle": "Manual entries and exits with a reason and audit trail.",
+      "new": "New adjustment",
+      "newSubtitle": "Save an adjustment as a draft or publish it right away.",
+      "back": "Back",
+      "detail": "Adjustment",
+      "code": "Code",
+      "date": "Date",
+      "postedAt": "Posted",
+      "reason": "Reason",
+      "reasonPlaceholder": "Select a reason",
+      "note": "Note",
+      "noteRequired": "Required for this reason (at least {{n}} characters).",
+      "lines": "Products",
+      "quantity": "Quantity",
+      "unitCost": "Unit cost",
+      "avgCost": "Average cost",
+      "totalValue": "Total value",
+      "estimate": "Estimated value",
+      "estimateNote": "{{n}} line(s) without a cost will use the average cost; the final value may be higher.",
+      "saveDraft": "Save draft",
+      "publish": "Publish",
+      "reverse": "Reverse",
+      "reversed": "Adjustment reversed",
+      "reverses": "Reverses",
+      "reverseConfirm": "An inverse adjustment will be created and this one marked as reversed. This cannot be undone.",
+      "reverseNote": "Note (optional)",
+      "postConfirm": "Publish adjustment {{code}}? It will move stock.",
+      "published": "Adjustment posted",
+      "draftSaved": "Draft saved",
+      "allStatuses": "All statuses",
+      "empty": "No adjustments.",
+      "status": {
+        "DRAFT": "Draft",
+        "POSTED": "Posted",
+        "REVERSED": "Reversed"
+      },
+      "issues": {
+        "reason_required": "Select a reason.",
+        "note_required": "This reason requires a note of at least {{n}} characters.",
+        "lines_required": "Add at least one product.",
+        "quantity_invalid": "Quantity above zero, up to 3 decimals.",
+        "direction_mismatch": "The sign does not match the reason.",
+        "cost_invalid": "Invalid cost.",
+        "duplicate": "The product is already in the list."
+      }
+    },
+    "initial": {
+      "title": "Initial stock load",
+      "subtitle": "Load opening stock from a CSV. All or nothing.",
+      "template": "Download template",
+      "columns": "Columns",
+      "colSku": "product SKU (required)",
+      "colQuantity": "opening quantity, above zero (required)",
+      "colCost": "unit cost (optional; empty = catalog cost)",
+      "rules": "Up to {{rows}} rows and {{mb}} MB, UTF-8, comma or semicolon separated. Only products without previous movements.",
+      "file": "CSV file",
+      "upload": "Upload",
+      "done": "{{applied}} of {{rows}} rows applied.",
+      "viewStock": "View stock",
+      "row": "Row",
+      "column": "Column",
+      "problem": "Problem",
+      "fileIssue": {
+        "NOT_CSV": "The file must have a .csv extension.",
+        "FILE_TOO_LARGE": "The file exceeds the {{mb}} MB limit.",
+        "EMPTY": "The file is empty."
+      }
+    },
+    "alerts": {
+      "title": "Stock alerts",
+      "subtitle": "Products that crossed their threshold and reorder suggestions.",
+      "view": {
+        "alerts": "Alerts",
+        "reorder": "Suggested reorder"
+      },
+      "status": {
+        "ACTIVE": "Active",
+        "CLEARED": "Cleared",
+        "DISMISSED": "Dismissed"
+      },
+      "onHandAtTrigger": "On hand at trigger",
+      "triggeredAt": "Triggered",
+      "dismiss": "Dismiss",
+      "empty": "No alerts.",
+      "avgDailySales": "Avg daily sales",
+      "daysOfCover": "Days of cover",
+      "suggested": "Suggested qty",
+      "exportCsv": "Export CSV",
+      "reorderEmpty": "Nothing to reorder."
+    },
+    "discrepancies": {
+      "title": "Stock discrepancies",
+      "subtitle": "Shortages left by offline sales.",
+      "short": "Shortage",
+      "sale": "Sale",
+      "resolve": "Resolve",
+      "resolved": "Discrepancy resolved",
+      "note": "Note",
+      "noteHint": "Optional: explain how it was resolved (for example, a stock adjustment).",
+      "empty": "No discrepancies.",
+      "status": {
+        "OPEN": "Open",
+        "RESOLVED": "Resolved"
+      }
+    },
+    "settings": {
+      "title": "Inventory settings",
+      "subtitle": "Adjustment approval rules.",
+      "approvalThreshold": "Value above which an adjustment needs approval",
+      "approvalHint": "Compared with the adjustment value (sum of quantity × cost). Users without the approve permission need a supervisor's authorization."
     }
   }
 }

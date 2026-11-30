@@ -44,7 +44,13 @@
     "catalogProducts": "Productos",
     "catalogCategories": "Categorías",
     "catalogTaxes": "Impuestos",
-    "catalogImport": "Importar"
+    "catalogImport": "Importar",
+    "inventoryStock": "Existencias",
+    "inventoryAdjustments": "Ajustes",
+    "inventoryInitial": "Carga inicial",
+    "inventoryAlerts": "Alertas",
+    "inventoryDiscrepancies": "Discrepancias",
+    "inventorySettings": "Configuración"
   },
   "features": {
     "setup": "Configuración inicial",
@@ -116,7 +122,19 @@
     "INVALID_ENCODING": "El archivo debe estar codificado en UTF-8.",
     "MISSING_HEADER": "El archivo no tiene la fila de encabezado esperada (sku, name, …). Descarga la plantilla.",
     "JOB_ALREADY_APPLIED": "Esta importación ya fue aplicada.",
-    "JOB_NOT_VALIDATED": "La importación aún no está validada."
+    "JOB_NOT_VALIDATED": "La importación aún no está validada.",
+    "REASON_REQUIRED": "Falta el motivo del ajuste o su nota (mínimo 10 caracteres cuando el motivo la exige).",
+    "INSUFFICIENT_STOCK": "No hay existencias suficientes para completar la operación.",
+    "INITIAL_STOCK_NOT_ALLOWED": "Un producto ya tiene movimientos: la carga inicial solo aplica a productos sin movimientos.",
+    "NOT_TRACKED": "Un producto del ajuste no controla existencias.",
+    "ADJUSTMENT_APPROVAL_REQUIRED": "El ajuste supera el valor permitido y requiere la autorización de un supervisor.",
+    "VARIANT_INACTIVE": "Un producto del ajuste fue eliminado.",
+    "SKU_NOT_FOUND": "El SKU no existe.",
+    "INVALID_QUANTITY": "Cantidad no válida (debe ser distinta de cero, con máximo 3 decimales).",
+    "DUPLICATE_SKU": "El SKU está repetido en el archivo.",
+    "LINE_LIMIT_EXCEEDED": "El archivo supera el máximo de 10.000 filas.",
+    "FILE_REQUIRED": "Selecciona un archivo CSV.",
+    "reason_direction_mismatch": "El signo de la cantidad no corresponde al motivo elegido."
   },
   "auth": {
     "fields": {
@@ -723,6 +741,192 @@
         "COMPLETED": "Completado",
         "FAILED": "Fallido"
       }
+    }
+  },
+  "shared": {
+    "variantPicker": {
+      "placeholder": "Buscar por SKU o nombre…",
+      "none": "Sin resultados"
+    }
+  },
+  "inventory": {
+    "branch": "Sucursal",
+    "direction": {
+      "IN": "Este motivo solo admite entradas (+).",
+      "OUT": "Este motivo solo admite salidas (−).",
+      "BOTH": "Admite entradas y salidas."
+    },
+    "movementType": {
+      "INITIAL": "Carga inicial",
+      "SALE": "Venta",
+      "SALE_VOID": "Anulación de venta",
+      "RETURN": "Devolución",
+      "ADJUSTMENT_IN": "Ajuste (entrada)",
+      "ADJUSTMENT_OUT": "Ajuste (salida)",
+      "COUNT_ADJUST": "Ajuste por conteo",
+      "TRANSFER_OUT": "Traslado (salida)",
+      "TRANSFER_IN": "Traslado (entrada)",
+      "PURCHASE_RECEIPT": "Recepción de compra",
+      "MODIFIER_CONSUMPTION": "Consumo de modificadores"
+    },
+    "source": {
+      "ADJUSTMENT": "Ajuste",
+      "SALE": "Venta",
+      "INITIAL_IMPORT": "Carga inicial"
+    },
+    "errors": {
+      "insufficientItem": "pedido {{requested}}, disponible {{available}}",
+      "approvalRequired": "El ajuste vale {{value}} y supera el umbral de aprobación ({{threshold}}). Requiere autorización de un supervisor."
+    },
+    "stock": {
+      "title": "Existencias",
+      "subtitle": "Existencias por producto en la sucursal, kardex y umbrales.",
+      "search": "Buscar por SKU o nombre",
+      "lowOnly": "Solo stock bajo",
+      "sku": "SKU",
+      "name": "Producto",
+      "onHand": "Existencia",
+      "reserved": "Reservado",
+      "available": "Disponible",
+      "avgCost": "Costo promedio",
+      "threshold": "Umbral",
+      "low": "Bajo",
+      "overrideHint": "Umbral propio de esta sucursal",
+      "movements": "Ver movimientos",
+      "editThreshold": "Editar umbral",
+      "empty": "No hay existencias para mostrar.",
+      "emptyHint": "Solo aparecen los productos que ya tienen movimientos. Carga el stock inicial o registra un ajuste."
+    },
+    "movements": {
+      "date": "Fecha",
+      "type": "Tipo",
+      "quantity": "Cantidad",
+      "unitCost": "Costo unitario",
+      "balance": "Saldo",
+      "source": "Origen",
+      "reason": "Motivo",
+      "user": "Usuario",
+      "offline": "Offline",
+      "empty": "Sin movimientos."
+    },
+    "threshold": {
+      "title": "Umbral de stock bajo",
+      "value": "Umbral en esta sucursal",
+      "useDefault": "Usar el del producto",
+      "hint": "Déjalo vacío para usar el umbral del producto. Con 0 se desactivan las alertas."
+    },
+    "adjustments": {
+      "title": "Ajustes de inventario",
+      "subtitle": "Entradas y salidas manuales con motivo y trazabilidad.",
+      "new": "Nuevo ajuste",
+      "newSubtitle": "Registra un ajuste como borrador o publícalo de inmediato.",
+      "back": "Volver",
+      "detail": "Ajuste",
+      "code": "Código",
+      "date": "Fecha",
+      "postedAt": "Publicado",
+      "reason": "Motivo",
+      "reasonPlaceholder": "Selecciona un motivo",
+      "note": "Nota",
+      "noteRequired": "Obligatoria para este motivo (mínimo {{n}} caracteres).",
+      "lines": "Productos",
+      "quantity": "Cantidad",
+      "unitCost": "Costo unitario",
+      "avgCost": "Costo promedio",
+      "totalValue": "Valor total",
+      "estimate": "Valor estimado",
+      "estimateNote": "{{n}} línea(s) sin costo usarán el costo promedio; el valor final puede ser mayor.",
+      "saveDraft": "Guardar borrador",
+      "publish": "Publicar",
+      "reverse": "Revertir",
+      "reversed": "Ajuste revertido",
+      "reverses": "Revierte a",
+      "reverseConfirm": "Se creará un ajuste inverso y este quedará como revertido. Esta acción no se puede deshacer.",
+      "reverseNote": "Nota (opcional)",
+      "postConfirm": "¿Publicar el ajuste {{code}}? Moverá las existencias.",
+      "published": "Ajuste publicado",
+      "draftSaved": "Borrador guardado",
+      "allStatuses": "Todos los estados",
+      "empty": "No hay ajustes.",
+      "status": {
+        "DRAFT": "Borrador",
+        "POSTED": "Publicado",
+        "REVERSED": "Revertido"
+      },
+      "issues": {
+        "reason_required": "Selecciona un motivo.",
+        "note_required": "Este motivo exige una nota de al menos {{n}} caracteres.",
+        "lines_required": "Agrega al menos un producto.",
+        "quantity_invalid": "Cantidad mayor que cero, máximo 3 decimales.",
+        "direction_mismatch": "El signo no corresponde al motivo.",
+        "cost_invalid": "Costo no válido.",
+        "duplicate": "El producto ya está en la lista."
+      }
+    },
+    "initial": {
+      "title": "Carga inicial de stock",
+      "subtitle": "Carga las existencias de apertura desde un CSV. Todo o nada.",
+      "template": "Descargar plantilla",
+      "columns": "Columnas",
+      "colSku": "SKU del producto (obligatorio)",
+      "colQuantity": "cantidad inicial, mayor que cero (obligatorio)",
+      "colCost": "costo unitario (opcional; vacío = costo del catálogo)",
+      "rules": "Máximo {{rows}} filas y {{mb}} MB, codificación UTF-8, separador coma o punto y coma. Solo productos sin movimientos previos.",
+      "file": "Archivo CSV",
+      "upload": "Cargar",
+      "done": "{{applied}} de {{rows}} filas aplicadas.",
+      "viewStock": "Ver existencias",
+      "row": "Fila",
+      "column": "Columna",
+      "problem": "Problema",
+      "fileIssue": {
+        "NOT_CSV": "El archivo debe tener extensión .csv.",
+        "FILE_TOO_LARGE": "El archivo supera el máximo de {{mb}} MB.",
+        "EMPTY": "El archivo está vacío."
+      }
+    },
+    "alerts": {
+      "title": "Alertas de stock",
+      "subtitle": "Productos que cruzaron su umbral y sugerencias de reposición.",
+      "view": {
+        "alerts": "Alertas",
+        "reorder": "Reposición sugerida"
+      },
+      "status": {
+        "ACTIVE": "Activa",
+        "CLEARED": "Resuelta",
+        "DISMISSED": "Descartada"
+      },
+      "onHandAtTrigger": "Existencia al disparar",
+      "triggeredAt": "Disparada",
+      "dismiss": "Descartar",
+      "empty": "No hay alertas.",
+      "avgDailySales": "Venta diaria prom.",
+      "daysOfCover": "Días de cobertura",
+      "suggested": "Cantidad sugerida",
+      "exportCsv": "Exportar CSV",
+      "reorderEmpty": "Nada por reponer."
+    },
+    "discrepancies": {
+      "title": "Discrepancias de stock",
+      "subtitle": "Faltantes que dejaron las ventas offline.",
+      "short": "Faltante",
+      "sale": "Venta",
+      "resolve": "Resolver",
+      "resolved": "Discrepancia resuelta",
+      "note": "Nota",
+      "noteHint": "Opcional: explica cómo se resolvió (por ejemplo, ajuste de inventario).",
+      "empty": "No hay discrepancias.",
+      "status": {
+        "OPEN": "Abierta",
+        "RESOLVED": "Resuelta"
+      }
+    },
+    "settings": {
+      "title": "Configuración de inventario",
+      "subtitle": "Reglas de aprobación de ajustes.",
+      "approvalThreshold": "Valor desde el cual un ajuste requiere aprobación",
+      "approvalHint": "Se compara con el valor del ajuste (suma de cantidad × costo). Quien no tenga el permiso de aprobar necesitará la autorización de un supervisor."
     }
   }
 }
