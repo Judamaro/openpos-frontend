@@ -37,7 +37,7 @@ import {
   COUNTRY_DEFAULTS,
   LOCALES,
   timeZones,
-} from '../data/setup-options';
+} from '@shared/util/geo-options';
 import { SetupApi } from '../data/setup.api';
 
 export const MIN_PASSWORD_LENGTH = 10;

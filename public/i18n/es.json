@@ -10,7 +10,16 @@
     "comingSoon": "Esta sección se implementará en una próxima fase.",
     "language": "Idioma",
     "menu": "Menú",
-    "logout": "Cerrar sesión"
+    "logout": "Cerrar sesión",
+    "confirm": "Confirmar",
+    "accept": "Aceptar",
+    "create": "Crear",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "remove": "Quitar",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "loadMore": "Cargar más"
   },
   "theme": {
     "label": "Tema",
@@ -75,7 +84,21 @@
     "PASSWORD_TOO_SHORT": "La contraseña es demasiado corta.",
     "PASSWORD_COMPROMISED": "Esta contraseña aparece en filtraciones conocidas; elige otra.",
     "PASSWORD_CONTAINS_USERNAME": "La contraseña no puede contener el nombre de usuario.",
-    "VALIDATION_FAILED": "Valor no válido."
+    "VALIDATION_FAILED": "Valor no válido.",
+    "CURRENCY_LOCKED": "La moneda base no puede cambiar después de la primera venta.",
+    "LOGO_TOO_LARGE": "El logo no puede superar {{max}} MB.",
+    "LOGO_INVALID_TYPE": "El logo debe ser PNG, JPG o SVG.",
+    "LAST_ADMIN": "Debe quedar al menos un administrador activo.",
+    "SYSTEM_ROLE_IMMUTABLE": "Este rol de sistema no se puede modificar ni eliminar.",
+    "USERNAME_TAKEN": "Ese nombre de usuario ya está en uso.",
+    "EMAIL_TAKEN": "Ese correo ya está en uso.",
+    "CODE_TAKEN": "Ese código ya está en uso.",
+    "VERSION_MISMATCH": "El registro cambió mientras lo editabas. Se recargó la versión actual.",
+    "INVALID_STATE": "La operación no es válida en el estado actual (por ejemplo, un registro con movimientos no se puede eliminar; desactívalo).",
+    "FORBIDDEN": "No tienes permiso para esta acción.",
+    "NOT_FOUND": "No se encontró el registro.",
+    "ACCOUNT_LOCKED": "La cuenta está bloqueada temporalmente.",
+    "PRECONDITION_REQUIRED": "Falta la versión del registro; recarga la página."
   },
   "auth": {
     "fields": {
@@ -210,6 +233,270 @@
     "errors": {
       "currencies": "No se pudo cargar la lista de monedas.",
       "alreadyCompleted": "La instalación ya fue completada. Inicia sesión."
+    }
+  },
+  "admin": {
+    "common": {
+      "readOnly": "Tienes acceso de solo lectura a esta sección.",
+      "saved": "Cambios guardados",
+      "noChanges": "No hay cambios por guardar.",
+      "stale": "Otra persona modificó este registro. Se recargó la versión actual; revisa y vuelve a aplicar tus cambios.",
+      "loadError": "No se pudo cargar la información.",
+      "statusLabel": "Estado",
+      "status": {
+        "ACTIVE": "Activo",
+        "INACTIVE": "Inactivo"
+      }
+    },
+    "home": {
+      "title": "Administración",
+      "subtitle": "Configura el negocio, las personas y los equipos.",
+      "comingSoon": "Próximamente"
+    },
+    "sections": {
+      "business": {
+        "title": "Negocio",
+        "description": "Datos fiscales, moneda, zona horaria y logo."
+      },
+      "users": {
+        "title": "Usuarios",
+        "description": "Cuentas, roles, PIN y contraseñas."
+      },
+      "roles": {
+        "title": "Roles y permisos",
+        "description": "Matriz de permisos y límites por rol."
+      },
+      "branches": {
+        "title": "Sucursales y cajas",
+        "description": "Cajas, terminales, emparejamiento y reglas de caja."
+      },
+      "paymentMethods": {
+        "title": "Medios de pago",
+        "description": "Efectivo, tarjeta, transferencias y más."
+      },
+      "security": {
+        "title": "Seguridad",
+        "description": "Política de contraseñas y bloqueo de cuentas."
+      },
+      "printing": {
+        "title": "Impresoras y plantillas",
+        "description": "Impresoras y plantillas de recibo."
+      },
+      "apiKeys": {
+        "title": "Claves de API",
+        "description": "Integraciones y cuentas de servicio."
+      },
+      "audit": {
+        "title": "Auditoría",
+        "description": "Registro de acciones y verificación."
+      },
+      "backups": {
+        "title": "Respaldos",
+        "description": "Copias de seguridad y restauración."
+      }
+    },
+    "business": {
+      "title": "Negocio",
+      "subtitle": "Datos del negocio usados en recibos, impuestos y reportes.",
+      "legalName": "Razón social",
+      "tradeName": "Nombre comercial",
+      "taxId": "NIT / identificación tributaria",
+      "country": "País",
+      "address": "Dirección",
+      "city": "Ciudad",
+      "currency": "Moneda base",
+      "currencyLocked": "La moneda base está bloqueada porque ya hay ventas registradas.",
+      "timezone": "Zona horaria",
+      "locale": "Idioma y formato regional",
+      "roundingMode": "Modo de redondeo",
+      "cashRounding": "Redondeo de efectivo",
+      "cashRoundingHint": "Múltiplo al que se redondea el total en efectivo (vacío = sin redondeo).",
+      "pricesIncludeTax": "Los precios incluyen impuestos",
+      "pricesIncludeTaxHint": "Afecta solo las ventas nuevas; las ya registradas no cambian.",
+      "requireDiscountReason": "Exigir motivo en los descuentos",
+      "logo": "Logo",
+      "logoColor": "Color",
+      "logoMono": "Monocromo (térmica)",
+      "logoHint": "PNG, JPG o SVG de hasta 1 MB. Se genera automáticamente una versión monocromo para impresoras térmicas.",
+      "uploadLogo": "Subir logo",
+      "logoSaved": "Logo actualizado"
+    },
+    "users": {
+      "title": "Usuarios",
+      "subtitle": "Personas y cuentas con acceso al sistema.",
+      "create": "Nuevo usuario",
+      "search": "Buscar por usuario o nombre",
+      "statusFilter": "Filtrar por estado",
+      "statusLabel": "Estado",
+      "empty": "No hay usuarios que coincidan.",
+      "status": {
+        "ALL": "Todos",
+        "ACTIVE": "Activo",
+        "LOCKED": "Bloqueado",
+        "DISABLED": "Deshabilitado"
+      },
+      "username": "Usuario",
+      "fullName": "Nombre completo",
+      "email": "Correo electrónico",
+      "password": "Contraseña",
+      "passwordHint": "Mínimo según la política de seguridad. Puedes generar una y copiarla.",
+      "generate": "Generar",
+      "togglePassword": "Mostrar u ocultar contraseña",
+      "pin": "PIN (opcional)",
+      "pinHint": "4 a 6 dígitos, único en la sucursal. Permite entrar en cajas emparejadas.",
+      "pinTrivial": "Este PIN es fácil de adivinar (secuencias o repetidos). Considera uno distinto.",
+      "mustChange": "Debe cambiar la contraseña al primer ingreso",
+      "mustChangeBadge": "Debe cambiar la contraseña",
+      "roles": "Roles",
+      "role": "Rol",
+      "branchScope": "Alcance (sucursal)",
+      "addRole": "Agregar rol",
+      "noRoles": "Sin roles asignados.",
+      "rolesUnavailable": "No tienes permiso para listar roles; no se pueden asignar desde aquí.",
+      "saveRoles": "Guardar roles",
+      "created": "Usuario creado",
+      "lastLogin": "Último ingreso",
+      "profile": "Perfil",
+      "security": "Seguridad de la cuenta",
+      "disable": "Deshabilitar",
+      "enable": "Habilitar",
+      "disableConfirm": "¿Deshabilitar a {{name}}? No podrá iniciar sesión.",
+      "disabled": "Usuario deshabilitado",
+      "enabled": "Usuario habilitado",
+      "unlock": "Desbloquear",
+      "unlocked": "Cuenta desbloqueada",
+      "resetPassword": "Restablecer contraseña",
+      "resetPasswordConfirm": "¿Restablecer la contraseña de {{name}}? Se cerrarán sus sesiones y deberá cambiarla al ingresar.",
+      "temporaryPassword": "Contraseña temporal",
+      "temporaryPasswordHint": "Cópiala ahora: no se volverá a mostrar. El usuario deberá cambiarla al ingresar.",
+      "newPin": "Nuevo PIN",
+      "setPin": "Asignar PIN",
+      "clearPin": "Quitar PIN",
+      "pinSet": "PIN actualizado",
+      "pinCleared": "PIN eliminado"
+    },
+    "roles": {
+      "title": "Roles y permisos",
+      "subtitle": "Define qué puede hacer cada rol.",
+      "create": "Nuevo rol",
+      "edit": "Rol",
+      "empty": "No hay roles.",
+      "name": "Nombre",
+      "code": "Código",
+      "permissions": "Permisos",
+      "userCount": "Usuarios",
+      "system": "Sistema",
+      "cloneFrom": "Clonar desde",
+      "cloneNone": "Empezar vacío",
+      "cloneNote": "El rol copiará los permisos del rol elegido; podrás ajustarlos después de crearlo.",
+      "maxDiscount": "Descuento máximo",
+      "maxVoid": "Monto máximo de anulación",
+      "unlimited": "Sin límite",
+      "unlimitedHint": "Déjalo vacío para no limitar.",
+      "adminImmutable": "El rol administrador no se puede modificar.",
+      "sensitive": "Permiso sensible",
+      "sensitiveHint": "Permiso sensible: puede autorizarse con la clave de un supervisor.",
+      "deleteConfirm": "¿Eliminar el rol {{name}}?",
+      "deleted": "Rol eliminado",
+      "modules": {
+        "users": "Usuarios y roles",
+        "catalog": "Catálogo",
+        "integrations": "Integraciones",
+        "system": "Sistema",
+        "settings": "Configuración",
+        "sales": "Ventas",
+        "cash": "Caja",
+        "inventory": "Inventario",
+        "customers": "Clientes",
+        "purchasing": "Compras",
+        "reports": "Reportes",
+        "fiscal": "Fiscal",
+        "marketing": "Mercadeo"
+      }
+    },
+    "branches": {
+      "title": "Sucursales y cajas",
+      "subtitle": "Estructura del negocio, terminales emparejadas y reglas de caja.",
+      "empty": "No hay sucursales.",
+      "main": "Principal",
+      "noRegisters": "Esta sucursal no tiene cajas.",
+      "ticketPrefix": "Prefijo de ticket",
+      "nextTicket": "Siguiente número",
+      "cash": {
+        "open": "Reglas de caja",
+        "title": "Reglas de caja",
+        "allowShared": "Permitir sesión compartida",
+        "allowSharedHint": "Varios cajeros pueden usar la misma sesión de caja abierta.",
+        "sharedWarning": "Con la sesión compartida desactivada (valor por defecto), cambiar de cajero en esta caja no es posible sin cerrar la sesión de caja.",
+        "blindClose": "Cierre ciego",
+        "blindCloseHint": "El cajero declara el efectivo sin ver el esperado.",
+        "openingThreshold": "Umbral de diferencia en apertura",
+        "closingTolerance": "Tolerancia de cierre",
+        "withdrawalThreshold": "Umbral de aprobación de retiros",
+        "withdrawalHint": "Retiros por encima de este monto requieren aprobación (vacío = sin umbral)."
+      },
+      "pairing": {
+        "generate": "Generar código de emparejamiento",
+        "title": "Código de emparejamiento",
+        "regenerate": "Generar otro",
+        "expiresIn": "Vence en",
+        "expired": "El código venció. Genera otro.",
+        "step1": "En el dispositivo nuevo, abre el navegador.",
+        "step2": "Ve a",
+        "step3": "Escribe el código y un nombre para la terminal."
+      },
+      "terminal": {
+        "name": "Terminal",
+        "platform": "Plataforma",
+        "version": "Versión",
+        "lastSeen": "Última conexión",
+        "status": "Estado",
+        "ACTIVE": "Activa",
+        "REVOKED": "Revocada",
+        "revoke": "Revocar",
+        "revokeConfirm": "¿Revocar la terminal {{name}}? Se cerrarán sus sesiones y deberá emparejarse de nuevo.",
+        "revoked": "Terminal revocada",
+        "empty": "Sin terminales emparejadas."
+      }
+    },
+    "payments": {
+      "title": "Medios de pago",
+      "subtitle": "Formas de pago disponibles en el punto de venta.",
+      "create": "Nuevo medio de pago",
+      "edit": "Editar medio de pago",
+      "empty": "No hay medios de pago.",
+      "code": "Código",
+      "name": "Nombre",
+      "kind": "Tipo",
+      "sortOrder": "Orden",
+      "flags": "Opciones",
+      "active": "Activo",
+      "requiresReference": "Requiere referencia",
+      "requiresReferenceShort": "Referencia",
+      "opensDrawer": "Abre el cajón",
+      "opensDrawerShort": "Cajón",
+      "allBranches": "Disponible en todas las sucursales",
+      "branches": "Sucursales",
+      "deleteConfirm": "¿Eliminar {{name}}? Si ya tiene pagos registrados, desactívalo en su lugar.",
+      "kinds": {
+        "CASH": "Efectivo",
+        "CARD": "Tarjeta",
+        "TRANSFER": "Transferencia",
+        "VOUCHER": "Bono",
+        "STORE_CREDIT": "Saldo a favor",
+        "OTHER": "Otro"
+      }
+    },
+    "security": {
+      "title": "Seguridad",
+      "subtitle": "Política de contraseñas y bloqueo de cuentas.",
+      "minLength": "Longitud mínima de contraseña",
+      "minLengthHint": "Se aplica a contraseñas nuevas o restablecidas.",
+      "lockoutThreshold": "Intentos fallidos para bloquear",
+      "lockoutWindow": "Ventana de conteo",
+      "lockoutDuration": "Duración del bloqueo",
+      "require2fa": "Exigir 2FA a administradores",
+      "require2faHint": "Disponible en una fase posterior."
     }
   }
 }

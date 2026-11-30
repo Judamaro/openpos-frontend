@@ -16,7 +16,20 @@ export default defineConfig({
     locale: 'es-CO',
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    // The wizard installs the system on a clean database; everything else needs that installation first.
+    {
+      name: 'setup',
+      testMatch: /setup-and-login\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'chromium',
+      testIgnore: /setup-and-login\.spec\.ts/,
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Chrome'] },
+    },
+  ],
   webServer: {
     command: 'npm start',
     url: 'http://localhost:4200',

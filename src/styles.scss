@@ -48,3 +48,67 @@
     }
   }
 }
+
+@layer app {
+  /* Tables that become stacked cards below md: cells carry `data-label`. */
+  .stack-table {
+    @media (max-width: 767px) {
+      .p-datatable-thead {
+        display: none;
+      }
+      .p-datatable-tbody > tr {
+        display: block;
+        margin-bottom: 0.75rem;
+        border: 1px solid var(--p-content-border-color);
+        border-radius: var(--p-content-border-radius);
+      }
+      .p-datatable-tbody > tr > td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        border: 0;
+        text-align: right;
+        &::before {
+          content: attr(data-label);
+          font-weight: 600;
+          color: var(--p-text-muted-color);
+          text-align: left;
+        }
+        &:empty {
+          display: none;
+        }
+      }
+    }
+  }
+  .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    justify-content: flex-end;
+  }
+  .panel {
+    background: var(--p-content-background);
+    border: 1px solid var(--p-content-border-color);
+    border-radius: var(--p-content-border-radius);
+    padding: 1rem;
+  }
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    @media (min-width: 768px) {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  .field-hint {
+    color: var(--p-text-muted-color);
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 1rem;
+  }
+}

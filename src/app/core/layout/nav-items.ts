@@ -6,7 +6,19 @@ export interface NavItem {
   route: string;
   /** Permission required to see the entry (null = always). Filtered with `AuthStore.hasPermission`. */
   permission: string | null;
+  /** Alternative to `permission`: visible when the user has ANY of these. */
+  anyPermission?: readonly string[];
 }
+
+/** Permissions that grant access to at least one /admin section. */
+export const ADMIN_PERMISSIONS: readonly string[] = [
+  'settings.business.read',
+  'users.read',
+  'roles.read',
+  'settings.branches.manage',
+  'settings.payments.manage',
+  'settings.security.manage',
+];
 
 export const NAV_ITEMS: readonly NavItem[] = [
   {
@@ -27,5 +39,11 @@ export const NAV_ITEMS: readonly NavItem[] = [
     route: '/reports',
     permission: 'reports.sales.read',
   },
-  { key: 'nav.admin', icon: 'pi pi-cog', route: '/admin', permission: 'settings.business.read' },
+  {
+    key: 'nav.admin',
+    icon: 'pi pi-cog',
+    route: '/admin',
+    permission: null,
+    anyPermission: ADMIN_PERMISSIONS,
+  },
 ];

@@ -99,3 +99,31 @@ export function hasServerError(c: AbstractControl): boolean {
   if (c instanceof FormArray) return c.controls.some(hasServerError);
   return false;
 }
+
+/**
+ * Pins a field-less backend error code to a control (`{ INVALID_TAX_ID: 'tax_id' }`), so the message (taken from
+ * `apiErrors.<code>`) shows under the field. Returns true when the code was mapped.
+ */
+export function applyCodeError(
+  form: FormGroup,
+  error: ApiError,
+  codeFields: Record<string, string>,
+): boolean {
+  const path = error.code ? codeFields[error.code] : undefined;
+  const control = path ? form.get(path) : null;
+  if (!control) return false;
+  control.markAsTouched();
+  control.setErrors({
+    ...(control.errors ?? {}),
+    server: error.message,
+    serverCode: error.code,
+  });
+  const sub: Subscription = control.valueChanges.subscribe(() => {
+    if (control.errors?.['server']) {
+      const { server: _s, serverCode: _c, ...rest } = control.errors;
+      control.setErrors(Object.keys(rest).length ? rest : null);
+    }
+    sub.unsubscribe();
+  });
+  return true;
+}

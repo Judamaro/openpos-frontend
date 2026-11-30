@@ -235,7 +235,11 @@ export class ShellLayoutComponent {
   /** Entries the current user may see (permission-filtered), translated. */
   protected readonly menu = computed<MenuItem[]>(() => {
     this.lang();
-    return NAV_ITEMS.filter((i) => this.auth.hasPermission(i.permission)).map((i) => ({
+    return NAV_ITEMS.filter((i) =>
+      i.anyPermission
+        ? this.auth.hasAnyPermission(i.anyPermission)
+        : this.auth.hasPermission(i.permission),
+    ).map((i) => ({
       label: this.i18n.translate(i.key),
       icon: i.icon,
       routerLink: i.route,

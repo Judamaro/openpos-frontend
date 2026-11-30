@@ -10,7 +10,16 @@
     "comingSoon": "This section will be implemented in an upcoming phase.",
     "language": "Language",
     "menu": "Menu",
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "confirm": "Confirm",
+    "accept": "Accept",
+    "create": "Create",
+    "edit": "Edit",
+    "delete": "Delete",
+    "remove": "Remove",
+    "copy": "Copy",
+    "copied": "Copied",
+    "loadMore": "Load more"
   },
   "theme": {
     "label": "Theme",
@@ -75,7 +84,21 @@
     "PASSWORD_TOO_SHORT": "The password is too short.",
     "PASSWORD_COMPROMISED": "This password appears in known data breaches; choose another one.",
     "PASSWORD_CONTAINS_USERNAME": "The password cannot contain the username.",
-    "VALIDATION_FAILED": "Invalid value."
+    "VALIDATION_FAILED": "Invalid value.",
+    "CURRENCY_LOCKED": "The base currency cannot change after the first sale.",
+    "LOGO_TOO_LARGE": "The logo cannot exceed {{max}} MB.",
+    "LOGO_INVALID_TYPE": "The logo must be PNG, JPG or SVG.",
+    "LAST_ADMIN": "At least one active administrator must remain.",
+    "SYSTEM_ROLE_IMMUTABLE": "This system role cannot be modified or deleted.",
+    "USERNAME_TAKEN": "That username is already in use.",
+    "EMAIL_TAKEN": "That email is already in use.",
+    "CODE_TAKEN": "That code is already in use.",
+    "VERSION_MISMATCH": "The record changed while you were editing it. The current version was reloaded.",
+    "INVALID_STATE": "The operation is not valid in the current state (for example, a record with history cannot be deleted; deactivate it).",
+    "FORBIDDEN": "You do not have permission for this action.",
+    "NOT_FOUND": "Record not found.",
+    "ACCOUNT_LOCKED": "The account is temporarily locked.",
+    "PRECONDITION_REQUIRED": "The record version is missing; reload the page."
   },
   "auth": {
     "fields": {
@@ -210,6 +233,270 @@
     "errors": {
       "currencies": "Could not load the currency list.",
       "alreadyCompleted": "Setup was already completed. Please sign in."
+    }
+  },
+  "admin": {
+    "common": {
+      "readOnly": "You have read-only access to this section.",
+      "saved": "Changes saved",
+      "noChanges": "There are no changes to save.",
+      "stale": "Someone else modified this record. The current version was reloaded; review and re-apply your changes.",
+      "loadError": "The information could not be loaded.",
+      "statusLabel": "Status",
+      "status": {
+        "ACTIVE": "Active",
+        "INACTIVE": "Inactive"
+      }
+    },
+    "home": {
+      "title": "Administration",
+      "subtitle": "Configure the business, people and devices.",
+      "comingSoon": "Coming soon"
+    },
+    "sections": {
+      "business": {
+        "title": "Business",
+        "description": "Tax data, currency, time zone and logo."
+      },
+      "users": {
+        "title": "Users",
+        "description": "Accounts, roles, PINs and passwords."
+      },
+      "roles": {
+        "title": "Roles and permissions",
+        "description": "Permission matrix and limits per role."
+      },
+      "branches": {
+        "title": "Branches and registers",
+        "description": "Registers, terminals, pairing and cash rules."
+      },
+      "paymentMethods": {
+        "title": "Payment methods",
+        "description": "Cash, card, transfers and more."
+      },
+      "security": {
+        "title": "Security",
+        "description": "Password policy and account lockout."
+      },
+      "printing": {
+        "title": "Printers and templates",
+        "description": "Printers and receipt templates."
+      },
+      "apiKeys": {
+        "title": "API keys",
+        "description": "Integrations and service accounts."
+      },
+      "audit": {
+        "title": "Audit",
+        "description": "Action log and verification."
+      },
+      "backups": {
+        "title": "Backups",
+        "description": "Backups and restore."
+      }
+    },
+    "business": {
+      "title": "Business",
+      "subtitle": "Business data used on receipts, taxes and reports.",
+      "legalName": "Legal name",
+      "tradeName": "Trade name",
+      "taxId": "Tax ID",
+      "country": "Country",
+      "address": "Address",
+      "city": "City",
+      "currency": "Base currency",
+      "currencyLocked": "The base currency is locked because sales have already been recorded.",
+      "timezone": "Time zone",
+      "locale": "Language and regional format",
+      "roundingMode": "Rounding mode",
+      "cashRounding": "Cash rounding",
+      "cashRoundingHint": "Multiple the cash total is rounded to (empty = no rounding).",
+      "pricesIncludeTax": "Prices include tax",
+      "pricesIncludeTaxHint": "Affects new sales only; recorded sales do not change.",
+      "requireDiscountReason": "Require a reason for discounts",
+      "logo": "Logo",
+      "logoColor": "Color",
+      "logoMono": "Monochrome (thermal)",
+      "logoHint": "PNG, JPG or SVG up to 1 MB. A monochrome version for thermal printers is generated automatically.",
+      "uploadLogo": "Upload logo",
+      "logoSaved": "Logo updated"
+    },
+    "users": {
+      "title": "Users",
+      "subtitle": "People and accounts with access to the system.",
+      "create": "New user",
+      "search": "Search by username or name",
+      "statusFilter": "Filter by status",
+      "statusLabel": "Status",
+      "empty": "No matching users.",
+      "status": {
+        "ALL": "All",
+        "ACTIVE": "Active",
+        "LOCKED": "Locked",
+        "DISABLED": "Disabled"
+      },
+      "username": "Username",
+      "fullName": "Full name",
+      "email": "Email",
+      "password": "Password",
+      "passwordHint": "Minimum per the security policy. You can generate one and copy it.",
+      "generate": "Generate",
+      "togglePassword": "Show or hide password",
+      "pin": "PIN (optional)",
+      "pinHint": "4 to 6 digits, unique within the branch. Allows sign-in on paired registers.",
+      "pinTrivial": "This PIN is easy to guess (sequences or repeats). Consider a different one.",
+      "mustChange": "Must change the password at first sign-in",
+      "mustChangeBadge": "Must change password",
+      "roles": "Roles",
+      "role": "Role",
+      "branchScope": "Scope (branch)",
+      "addRole": "Add role",
+      "noRoles": "No roles assigned.",
+      "rolesUnavailable": "You do not have permission to list roles; they cannot be assigned from here.",
+      "saveRoles": "Save roles",
+      "created": "User created",
+      "lastLogin": "Last sign-in",
+      "profile": "Profile",
+      "security": "Account security",
+      "disable": "Disable",
+      "enable": "Enable",
+      "disableConfirm": "Disable {{name}}? They will not be able to sign in.",
+      "disabled": "User disabled",
+      "enabled": "User enabled",
+      "unlock": "Unlock",
+      "unlocked": "Account unlocked",
+      "resetPassword": "Reset password",
+      "resetPasswordConfirm": "Reset the password of {{name}}? Their sessions will be closed and they must change it on sign-in.",
+      "temporaryPassword": "Temporary password",
+      "temporaryPasswordHint": "Copy it now: it will not be shown again. The user must change it on sign-in.",
+      "newPin": "New PIN",
+      "setPin": "Set PIN",
+      "clearPin": "Remove PIN",
+      "pinSet": "PIN updated",
+      "pinCleared": "PIN removed"
+    },
+    "roles": {
+      "title": "Roles and permissions",
+      "subtitle": "Define what each role can do.",
+      "create": "New role",
+      "edit": "Role",
+      "empty": "No roles.",
+      "name": "Name",
+      "code": "Code",
+      "permissions": "Permissions",
+      "userCount": "Users",
+      "system": "System",
+      "cloneFrom": "Clone from",
+      "cloneNone": "Start empty",
+      "cloneNote": "The role will copy the permissions of the chosen role; you can adjust them after creating it.",
+      "maxDiscount": "Maximum discount",
+      "maxVoid": "Maximum void amount",
+      "unlimited": "Unlimited",
+      "unlimitedHint": "Leave empty for no limit.",
+      "adminImmutable": "The administrator role cannot be modified.",
+      "sensitive": "Sensitive permission",
+      "sensitiveHint": "Sensitive permission: can be authorized with a supervisor's PIN.",
+      "deleteConfirm": "Delete the role {{name}}?",
+      "deleted": "Role deleted",
+      "modules": {
+        "users": "Users and roles",
+        "catalog": "Catalog",
+        "integrations": "Integrations",
+        "system": "System",
+        "settings": "Settings",
+        "sales": "Sales",
+        "cash": "Cash",
+        "inventory": "Inventory",
+        "customers": "Customers",
+        "purchasing": "Purchasing",
+        "reports": "Reports",
+        "fiscal": "Fiscal",
+        "marketing": "Marketing"
+      }
+    },
+    "branches": {
+      "title": "Branches and registers",
+      "subtitle": "Business structure, paired terminals and cash rules.",
+      "empty": "No branches.",
+      "main": "Main",
+      "noRegisters": "This branch has no registers.",
+      "ticketPrefix": "Ticket prefix",
+      "nextTicket": "Next number",
+      "cash": {
+        "open": "Cash rules",
+        "title": "Cash rules",
+        "allowShared": "Allow shared session",
+        "allowSharedHint": "Several cashiers can use the same open cash session.",
+        "sharedWarning": "With shared sessions off (the default), switching cashiers on this register is not possible without closing the cash session.",
+        "blindClose": "Blind close",
+        "blindCloseHint": "The cashier declares cash without seeing the expected amount.",
+        "openingThreshold": "Opening difference threshold",
+        "closingTolerance": "Closing tolerance",
+        "withdrawalThreshold": "Withdrawal approval threshold",
+        "withdrawalHint": "Withdrawals above this amount require approval (empty = no threshold)."
+      },
+      "pairing": {
+        "generate": "Generate pairing code",
+        "title": "Pairing code",
+        "regenerate": "Generate another",
+        "expiresIn": "Expires in",
+        "expired": "The code expired. Generate another one.",
+        "step1": "On the new device, open the browser.",
+        "step2": "Go to",
+        "step3": "Enter the code and a name for the terminal."
+      },
+      "terminal": {
+        "name": "Terminal",
+        "platform": "Platform",
+        "version": "Version",
+        "lastSeen": "Last seen",
+        "status": "Status",
+        "ACTIVE": "Active",
+        "REVOKED": "Revoked",
+        "revoke": "Revoke",
+        "revokeConfirm": "Revoke the terminal {{name}}? Its sessions will be closed and it must be paired again.",
+        "revoked": "Terminal revoked",
+        "empty": "No paired terminals."
+      }
+    },
+    "payments": {
+      "title": "Payment methods",
+      "subtitle": "Payment options available at the point of sale.",
+      "create": "New payment method",
+      "edit": "Edit payment method",
+      "empty": "No payment methods.",
+      "code": "Code",
+      "name": "Name",
+      "kind": "Type",
+      "sortOrder": "Order",
+      "flags": "Options",
+      "active": "Active",
+      "requiresReference": "Requires reference",
+      "requiresReferenceShort": "Reference",
+      "opensDrawer": "Opens the drawer",
+      "opensDrawerShort": "Drawer",
+      "allBranches": "Available in all branches",
+      "branches": "Branches",
+      "deleteConfirm": "Delete {{name}}? If it already has recorded payments, deactivate it instead.",
+      "kinds": {
+        "CASH": "Cash",
+        "CARD": "Card",
+        "TRANSFER": "Transfer",
+        "VOUCHER": "Voucher",
+        "STORE_CREDIT": "Store credit",
+        "OTHER": "Other"
+      }
+    },
+    "security": {
+      "title": "Security",
+      "subtitle": "Password policy and account lockout.",
+      "minLength": "Minimum password length",
+      "minLengthHint": "Applies to new or reset passwords.",
+      "lockoutThreshold": "Failed attempts to lock",
+      "lockoutWindow": "Counting window",
+      "lockoutDuration": "Lockout duration",
+      "require2fa": "Require 2FA for administrators",
+      "require2faHint": "Available in a later phase."
     }
   }
 }
