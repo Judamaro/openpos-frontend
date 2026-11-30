@@ -199,7 +199,11 @@ export class CashSettingsDialogComponent {
             blind_close: v.blind_close,
             opening_difference_threshold: v.opening_difference_threshold ?? '0.0000',
             closing_tolerance: v.closing_tolerance ?? '0.0000',
-            withdrawal_approval_threshold: v.withdrawal_approval_threshold,
+            // Patchable<decimal?> without [MoneyString] on the backend: it must travel as a JSON number.
+            withdrawal_approval_threshold:
+              v.withdrawal_approval_threshold === null || v.withdrawal_approval_threshold === ''
+                ? null
+                : Number(v.withdrawal_approval_threshold),
           },
           this.settings.version ?? 0,
         ),

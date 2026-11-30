@@ -220,4 +220,10 @@ export interface RegisterCashSettings {
   version: number;
 }
 
-export type RegisterCashSettingsRequest = Omit<RegisterCashSettings, 'register_id' | 'version'>;
+export type RegisterCashSettingsRequest = Omit<
+  RegisterCashSettings,
+  'register_id' | 'version' | 'withdrawal_approval_threshold'
+> & {
+  /** JSON number: the backend binds `Patchable<decimal?>` without a string converter. `null` = no approval. */
+  withdrawal_approval_threshold: number | null;
+};
