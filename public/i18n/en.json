@@ -134,7 +134,18 @@
     "DUPLICATE_SKU": "The SKU is repeated in the file.",
     "LINE_LIMIT_EXCEEDED": "The file exceeds the 10,000-row limit.",
     "FILE_REQUIRED": "Select a CSV file.",
-    "reason_direction_mismatch": "The quantity sign does not match the chosen reason."
+    "reason_direction_mismatch": "The quantity sign does not match the chosen reason.",
+    "SESSION_ALREADY_OPEN": "This register already has an open session.",
+    "SESSION_NOT_OPEN": "The cash session is not open.",
+    "SESSION_NOT_CLOSING": "The cash session is not closing; start the closing first.",
+    "NOT_DECLARED": "Declare the count before closing the register.",
+    "OPEN_SALES_PENDING": "There are open or parked sales: discard or transfer them before closing.",
+    "PENDING_PAYMENTS": "The session has pending payments.",
+    "INSUFFICIENT_CASH": "The withdrawal exceeds the cash in the drawer.",
+    "CASH_MOVEMENT_APPROVAL_REQUIRED": "The withdrawal is above the threshold: a supervisor must authorize it.",
+    "DIFFERENCE_APPROVAL_REQUIRED": "The difference exceeds the tolerance: a supervisor must authorize it.",
+    "BREAKDOWN_MISMATCH": "The denomination count does not match the declared total.",
+    "OPENING_NOTE_REQUIRED": "The float differs from the suggested one: explain it in the note."
   },
   "auth": {
     "fields": {
@@ -927,6 +938,143 @@
       "subtitle": "Adjustment approval rules.",
       "approvalThreshold": "Value above which an adjustment needs approval",
       "approvalHint": "Compared with the adjustment value (sum of quantity × cost). Users without the approve permission need a supervisor's authorization."
+    }
+  },
+  "cash": {
+    "title": "Cash",
+    "subtitle": "Cash session of this terminal",
+    "refresh": "Refresh",
+    "retry": "Retry",
+    "noRegister": {
+      "title": "This terminal has no register assigned",
+      "description": "Pair this terminal with a register to open and close cash sessions.",
+      "admin": "This terminal is not paired. Choose the branch register you want to work on.",
+      "choose": "Choose register"
+    },
+    "status": {
+      "OPEN": "Open",
+      "CLOSING": "Closing",
+      "CLOSED": "Closed"
+    },
+    "none": {
+      "title": "No cash session is open",
+      "description": "Open the register with its starting float to start selling.",
+      "lastZ": "View last Z report"
+    },
+    "session": {
+      "number": "Session #{{n}}",
+      "openedBy": "Opened by",
+      "openingNote": "Opening note"
+    },
+    "summary": {
+      "openingFloat": "Opening float",
+      "cashSales": "Cash sales",
+      "movementsIn": "Cash in",
+      "movementsOut": "Cash out",
+      "refunds": "Cash refunds",
+      "expected": "Expected cash",
+      "blind": "Blind close: the expected cash is shown once you declare your count."
+    },
+    "open": {
+      "title": "Open register",
+      "cta": "Open register",
+      "submit": "Open",
+      "opened": "Register opened",
+      "suggested": "Suggested float",
+      "mode": "Entry mode",
+      "modeAmount": "Total amount",
+      "modeCount": "Count bills and coins",
+      "float": "Opening float",
+      "floatRequired": "Enter the opening float or count the bills and coins.",
+      "note": "Note (float differs from the suggested one)",
+      "noteHint": "Explain why the float differs from the suggestion; it is required when the difference exceeds the threshold."
+    },
+    "count": {
+      "total": "Counted total"
+    },
+    "movements": {
+      "title": "Cash movements",
+      "new": "New movement",
+      "withdrawal": "Withdrawal",
+      "deposit": "Deposit",
+      "IN": "Cash in",
+      "OUT": "Cash out",
+      "type": "Type",
+      "reason": "Reason",
+      "reasonPlaceholder": "Choose a reason",
+      "amount": "Amount",
+      "note": "Note",
+      "save": "Record",
+      "saved": "Movement recorded",
+      "when": "Time",
+      "empty": "No movements in this session.",
+      "reverse": "Reverse",
+      "reversal": "reversal",
+      "reversed": "reversed",
+      "reverseConfirm": "Reverse movement #{{n}}? The inverse movement will be recorded.",
+      "reversedOk": "Movement reversed"
+    },
+    "reasons": {
+      "VAULT_DROP": "Vault drop",
+      "SUPPLIER_PAYMENT": "Supplier payment",
+      "PETTY_EXPENSE": "Petty expense",
+      "FLOAT_IN": "Float top-up",
+      "OTHER": "Other"
+    },
+    "closing": {
+      "open": "Close register",
+      "step1": "Start closing",
+      "step2": "Declare count",
+      "step3": "Close",
+      "startHelp": "Starting the closing stops new sales on this register.",
+      "start": "Start closing",
+      "startConfirm": "Once the closing starts no more sales can be made on this register. Continue?",
+      "banner": "The register is closing: new sales are not accepted.",
+      "cashTitle": "Cash",
+      "blindHelp": "Blind close: count the cash without seeing the expected amount.",
+      "counted": "Counted cash",
+      "floatLeft": "Float left in the drawer",
+      "floatLeftHint": "The rest is withdrawn to the vault on closing.",
+      "floatTooHigh": "The float left cannot exceed the counted cash.",
+      "countRequired": "Enter the counted cash.",
+      "otherMethods": "Other payment methods",
+      "otherHint": "Enter the voucher total of each method; empty ones are not declared.",
+      "declare": "Declare",
+      "cancel": "Cancel closing",
+      "cancelConfirm": "Cancel the closing? The declaration is discarded and the register sells again.",
+      "redeclare": "Declare again",
+      "close": "Close register",
+      "difference": "Difference",
+      "tolerance": "Tolerance",
+      "needsApproval": "The difference exceeds the tolerance: it needs a note and a supervisor's authorization.",
+      "note": "Closing note",
+      "resumeNoData": "Count already declared. You can close the register or declare again.",
+      "openSales": "{{count}} sale(s) are still open or parked: discard or transfer them before closing."
+    },
+    "difference": {
+      "exact": "Balanced",
+      "surplus": "Surplus",
+      "shortage": "Shortage"
+    },
+    "z": {
+      "title": "Z report",
+      "back": "Back to Cash",
+      "pdf": "Download PDF",
+      "register": "Register",
+      "opened": "Opened",
+      "closed": "Closed",
+      "approvedBy": "Difference approved by",
+      "cash": "Cash",
+      "vaultDrop": "Vault drop at closing",
+      "methods": "By payment method",
+      "method": "Method",
+      "sales": "Sales",
+      "salesCount": "Sales count",
+      "gross": "Gross total",
+      "discounts": "Discounts",
+      "voids": "Voided",
+      "tickets": "Ticket range",
+      "byCashier": "By cashier"
     }
   }
 }

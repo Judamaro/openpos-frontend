@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { SubmitAttempt } from './attempt';
+import { SubmitAttempt } from '@shared/util/submit-attempt';
 import { insufficientStockItems } from './adjustment-errors';
 import { INITIAL_STOCK_MAX_BYTES, toRowErrors, validateInitialStockFile } from './initial-stock';
 import { reorderCsvRows } from './reorder';

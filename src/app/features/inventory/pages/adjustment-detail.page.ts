@@ -30,7 +30,7 @@ import { PageHeaderComponent } from '@shared/ui/page-header/page-header.componen
 import { StatusTagComponent } from '@shared/ui/status-tag/status-tag.component';
 import { StockErrorComponent } from '../components/stock-error.component';
 import { approvalInfo, insufficientStockItems } from '../data/adjustment-errors';
-import { SubmitAttempt } from '../data/attempt';
+import { SubmitAttempt } from '@shared/util/submit-attempt';
 import { InventoryApi } from '../data/inventory.api';
 import { InsufficientStockItem, StockAdjustment } from '../data/models';
 

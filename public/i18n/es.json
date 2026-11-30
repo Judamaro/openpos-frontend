@@ -134,7 +134,18 @@
     "DUPLICATE_SKU": "El SKU está repetido en el archivo.",
     "LINE_LIMIT_EXCEEDED": "El archivo supera el máximo de 10.000 filas.",
     "FILE_REQUIRED": "Selecciona un archivo CSV.",
-    "reason_direction_mismatch": "El signo de la cantidad no corresponde al motivo elegido."
+    "reason_direction_mismatch": "El signo de la cantidad no corresponde al motivo elegido.",
+    "SESSION_ALREADY_OPEN": "Esta caja ya tiene una sesión abierta.",
+    "SESSION_NOT_OPEN": "La sesión de caja no está abierta.",
+    "SESSION_NOT_CLOSING": "La sesión de caja no está en cierre; inicia el cierre primero.",
+    "NOT_DECLARED": "Declara el conteo antes de cerrar la caja.",
+    "OPEN_SALES_PENDING": "Hay ventas abiertas o pausadas: descártalas o transfiérelas antes de cerrar.",
+    "PENDING_PAYMENTS": "Hay pagos pendientes en la sesión.",
+    "INSUFFICIENT_CASH": "El retiro supera el efectivo disponible en caja.",
+    "CASH_MOVEMENT_APPROVAL_REQUIRED": "El retiro supera el umbral: requiere la autorización de un supervisor.",
+    "DIFFERENCE_APPROVAL_REQUIRED": "La diferencia supera la tolerancia: requiere la autorización de un supervisor.",
+    "BREAKDOWN_MISMATCH": "El conteo por denominaciones no coincide con el total declarado.",
+    "OPENING_NOTE_REQUIRED": "El fondo difiere del sugerido: explica el motivo en la nota."
   },
   "auth": {
     "fields": {
@@ -927,6 +938,143 @@
       "subtitle": "Reglas de aprobación de ajustes.",
       "approvalThreshold": "Valor desde el cual un ajuste requiere aprobación",
       "approvalHint": "Se compara con el valor del ajuste (suma de cantidad × costo). Quien no tenga el permiso de aprobar necesitará la autorización de un supervisor."
+    }
+  },
+  "cash": {
+    "title": "Caja",
+    "subtitle": "Sesión de caja de esta terminal",
+    "refresh": "Actualizar",
+    "retry": "Reintentar",
+    "noRegister": {
+      "title": "Esta terminal no tiene una caja asignada",
+      "description": "Empareja esta terminal con una caja para abrir y cerrar sesiones de caja.",
+      "admin": "Esta terminal no está emparejada. Elige la caja de la sucursal sobre la que quieres operar.",
+      "choose": "Elegir caja"
+    },
+    "status": {
+      "OPEN": "Abierta",
+      "CLOSING": "En cierre",
+      "CLOSED": "Cerrada"
+    },
+    "none": {
+      "title": "No hay una caja abierta",
+      "description": "Abre la caja con su fondo inicial para empezar a vender.",
+      "lastZ": "Ver último reporte Z"
+    },
+    "session": {
+      "number": "Sesión n.º {{n}}",
+      "openedBy": "Abierta por",
+      "openingNote": "Nota de apertura"
+    },
+    "summary": {
+      "openingFloat": "Fondo inicial",
+      "cashSales": "Ventas en efectivo",
+      "movementsIn": "Entradas",
+      "movementsOut": "Salidas",
+      "refunds": "Devoluciones en efectivo",
+      "expected": "Efectivo esperado",
+      "blind": "Cierre ciego: el efectivo esperado se muestra al declarar el conteo."
+    },
+    "open": {
+      "title": "Abrir caja",
+      "cta": "Abrir caja",
+      "submit": "Abrir",
+      "opened": "Caja abierta",
+      "suggested": "Fondo sugerido",
+      "mode": "Forma de ingreso",
+      "modeAmount": "Monto total",
+      "modeCount": "Contar billetes y monedas",
+      "float": "Fondo inicial",
+      "floatRequired": "Indica el fondo inicial o cuenta los billetes y monedas.",
+      "note": "Nota (el fondo difiere del sugerido)",
+      "noteHint": "Explica por qué el fondo es distinto al sugerido; es obligatoria si la diferencia supera el umbral."
+    },
+    "count": {
+      "total": "Total contado"
+    },
+    "movements": {
+      "title": "Movimientos de efectivo",
+      "new": "Nuevo movimiento",
+      "withdrawal": "Retiro",
+      "deposit": "Depósito",
+      "IN": "Entrada",
+      "OUT": "Salida",
+      "type": "Tipo",
+      "reason": "Motivo",
+      "reasonPlaceholder": "Elige un motivo",
+      "amount": "Monto",
+      "note": "Nota",
+      "save": "Registrar",
+      "saved": "Movimiento registrado",
+      "when": "Hora",
+      "empty": "Sin movimientos en esta sesión.",
+      "reverse": "Reversar",
+      "reversal": "reverso",
+      "reversed": "reversado",
+      "reverseConfirm": "¿Reversar el movimiento n.º {{n}}? Se registrará el movimiento inverso.",
+      "reversedOk": "Movimiento reversado"
+    },
+    "reasons": {
+      "VAULT_DROP": "Retiro a bóveda",
+      "SUPPLIER_PAYMENT": "Pago a proveedor",
+      "PETTY_EXPENSE": "Gasto menor",
+      "FLOAT_IN": "Ingreso de base",
+      "OTHER": "Otro"
+    },
+    "closing": {
+      "open": "Cerrar caja",
+      "step1": "Iniciar cierre",
+      "step2": "Declarar conteo",
+      "step3": "Cerrar",
+      "startHelp": "Al iniciar el cierre dejarán de aceptarse ventas nuevas en esta caja.",
+      "start": "Iniciar cierre",
+      "startConfirm": "Al iniciar el cierre no se podrán hacer más ventas en esta caja. ¿Continuar?",
+      "banner": "La caja está en cierre: no se aceptan ventas nuevas.",
+      "cashTitle": "Efectivo",
+      "blindHelp": "Cierre ciego: cuenta el efectivo sin ver el monto esperado.",
+      "counted": "Efectivo contado",
+      "floatLeft": "Fondo que se deja en caja",
+      "floatLeftHint": "Lo demás se retira a bóveda al cerrar.",
+      "floatTooHigh": "El fondo que se deja no puede superar el efectivo contado.",
+      "countRequired": "Indica el efectivo contado.",
+      "otherMethods": "Otros medios de pago",
+      "otherHint": "Ingresa el total de comprobantes de cada medio; los vacíos no se declaran.",
+      "declare": "Declarar",
+      "cancel": "Cancelar cierre",
+      "cancelConfirm": "¿Cancelar el cierre? Se descarta la declaración y la caja vuelve a vender.",
+      "redeclare": "Volver a declarar",
+      "close": "Cerrar caja",
+      "difference": "Diferencia",
+      "tolerance": "Tolerancia",
+      "needsApproval": "La diferencia supera la tolerancia: requiere una nota y la autorización de un supervisor.",
+      "note": "Nota de cierre",
+      "resumeNoData": "Declaración registrada. Puedes cerrar la caja o volver a declarar.",
+      "openSales": "Hay {{count}} venta(s) abiertas o pausadas: descártalas o transfiérelas antes de cerrar."
+    },
+    "difference": {
+      "exact": "Cuadra",
+      "surplus": "Sobrante",
+      "shortage": "Faltante"
+    },
+    "z": {
+      "title": "Reporte Z",
+      "back": "Volver a Caja",
+      "pdf": "Descargar PDF",
+      "register": "Caja",
+      "opened": "Apertura",
+      "closed": "Cierre",
+      "approvedBy": "Aprobó la diferencia",
+      "cash": "Efectivo",
+      "vaultDrop": "Retiro a bóveda al cierre",
+      "methods": "Por medio de pago",
+      "method": "Medio",
+      "sales": "Ventas",
+      "salesCount": "N.º de ventas",
+      "gross": "Total bruto",
+      "discounts": "Descuentos",
+      "voids": "Anuladas",
+      "tickets": "Rango de tiquetes",
+      "byCashier": "Por cajero"
     }
   }
 }

@@ -41,7 +41,7 @@ import {
   validateAdjustment,
 } from '../data/adjustment-form';
 import { approvalInfo, insufficientStockItems } from '../data/adjustment-errors';
-import { SubmitAttempt } from '../data/attempt';
+import { SubmitAttempt } from '@shared/util/submit-attempt';
 import { InventoryApi } from '../data/inventory.api';
 import { AdjustmentReason, InsufficientStockItem } from '../data/models';
 
