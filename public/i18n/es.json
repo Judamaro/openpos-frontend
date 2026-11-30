@@ -40,7 +40,11 @@
     "inventory": "Inventario",
     "customers": "Clientes",
     "reports": "Reportes",
-    "admin": "Administración"
+    "admin": "Administración",
+    "catalogProducts": "Productos",
+    "catalogCategories": "Categorías",
+    "catalogTaxes": "Impuestos",
+    "catalogImport": "Importar"
   },
   "features": {
     "setup": "Configuración inicial",
@@ -98,7 +102,21 @@
     "FORBIDDEN": "No tienes permiso para esta acción.",
     "NOT_FOUND": "No se encontró el registro.",
     "ACCOUNT_LOCKED": "La cuenta está bloqueada temporalmente.",
-    "PRECONDITION_REQUIRED": "Falta la versión del registro; recarga la página."
+    "PRECONDITION_REQUIRED": "Falta la versión del registro; recarga la página.",
+    "RATE_PERIOD_OVERLAP": "Ya existe una tasa activa con el mismo nombre y código fiscal cuya vigencia se cruza con estas fechas.",
+    "TAX_PROFILE_IN_USE": "Está en uso por categorías, productos o perfiles. Desactívalo en lugar de eliminarlo.",
+    "DEFAULT_PROFILE_REQUIRED": "Debe existir un perfil de impuestos por defecto. Designa otro perfil como predeterminado primero.",
+    "CATEGORY_DEPTH_EXCEEDED": "Las categorías admiten como máximo 4 niveles.",
+    "CATEGORY_NOT_EMPTY": "La categoría tiene subcategorías o productos activos. Muévelos o archívalos antes de eliminarla.",
+    "SKU_TAKEN": "Ya existe un producto con este SKU.",
+    "BARCODE_TAKEN": "Este código de barras ya pertenece a otro producto.",
+    "BARCODE_CHECKSUM_INVALID": "El dígito de control del código de barras no es válido.",
+    "ZERO_PRICE_NOT_ALLOWED": "Este producto no permite precio cero. Actívalo en el producto o indica un precio mayor.",
+    "FILE_TOO_LARGE": "El archivo supera el máximo de 20 MB.",
+    "INVALID_ENCODING": "El archivo debe estar codificado en UTF-8.",
+    "MISSING_HEADER": "El archivo no tiene la fila de encabezado esperada (sku, name, …). Descarga la plantilla.",
+    "JOB_ALREADY_APPLIED": "Esta importación ya fue aplicada.",
+    "JOB_NOT_VALIDATED": "La importación aún no está validada."
   },
   "auth": {
     "fields": {
@@ -497,6 +515,214 @@
       "lockoutDuration": "Duración del bloqueo",
       "require2fa": "Exigir 2FA a administradores",
       "require2faHint": "Disponible en una fase posterior."
+    }
+  },
+  "catalog": {
+    "status": {
+      "ACTIVE": "Activo",
+      "ARCHIVED": "Archivado"
+    },
+    "taxes": {
+      "title": "Impuestos",
+      "subtitle": "Tasas, perfiles de impuestos y plantillas fiscales.",
+      "tabs": {
+        "profiles": "Perfiles",
+        "rates": "Tasas"
+      },
+      "rates": {
+        "create": "Nueva tasa",
+        "edit": "Editar tasa",
+        "name": "Nombre",
+        "type": "Tipo",
+        "types": {
+          "PERCENT": "Porcentaje",
+          "FIXED_PER_UNIT": "Monto fijo por unidad"
+        },
+        "rate": "Tasa",
+        "ratePercent": "Tasa (%)",
+        "rateAmount": "Monto por unidad",
+        "validFrom": "Vigente desde",
+        "validTo": "Vigente hasta",
+        "validity": "Vigencia",
+        "fiscalCode": "Código fiscal",
+        "compound": "Compuesto (se calcula sobre la base más los impuestos previos)",
+        "compoundShort": "compuesto",
+        "active": "Activo",
+        "datesHint": "Fechas del calendario del negocio, ambas inclusive. Déjalas vacías si no vence.",
+        "empty": "No hay tasas de impuestos.",
+        "deleteConfirm": "¿Eliminar la tasa {{name}}? Si algún perfil la usa, desactívala en su lugar."
+      },
+      "profiles": {
+        "create": "Nuevo perfil",
+        "edit": "Editar perfil",
+        "name": "Nombre",
+        "rates": "Tasas",
+        "ratesHint": "El orden importa en los impuestos compuestos.",
+        "noRates": "Sin tasas (exento o excluido).",
+        "noRatesShort": "Sin tasas",
+        "addRate": "Agregar tasa…",
+        "moveUp": "Subir",
+        "moveDown": "Bajar",
+        "default": "Perfil por defecto del negocio",
+        "defaultTag": "Por defecto",
+        "importCo": "Importar plantilla Colombia (DIAN)",
+        "importResult": "Plantilla importada: {{rates}} tasas y {{profiles}} perfiles creados, {{skipped}} ya existentes.",
+        "empty": "No hay perfiles de impuestos.",
+        "emptyHint": "Crea uno o importa la plantilla de Colombia (DIAN).",
+        "deleteConfirm": "¿Eliminar el perfil {{name}}?",
+        "inUseDeactivate": "El perfil {{name}} está en uso y no se puede eliminar. ¿Desactivarlo?",
+        "deactivate": "Desactivar"
+      }
+    },
+    "categories": {
+      "title": "Categorías",
+      "subtitle": "Organiza el catálogo en hasta 4 niveles.",
+      "createRoot": "Nueva categoría",
+      "create": "Nueva categoría",
+      "edit": "Editar categoría",
+      "name": "Nombre",
+      "parent": "Categoría padre",
+      "noParent": "Ninguna (raíz)",
+      "maxDepth": "Máximo {{n}} niveles.",
+      "codePrefix": "Prefijo de SKU",
+      "codePrefixHint": "Se usa al generar SKU automáticos.",
+      "sortOrder": "Orden",
+      "taxProfile": "Perfil de impuestos",
+      "inheritTax": "Heredar",
+      "color": "Color",
+      "active": "Activa",
+      "addChild": "Agregar subcategoría",
+      "depthReached": "Se alcanzó el máximo de 4 niveles",
+      "deleteConfirm": "¿Eliminar la categoría {{name}}?",
+      "empty": "Aún no hay categorías.",
+      "emptyHint": "Crea la primera para organizar tus productos."
+    },
+    "products": {
+      "title": "Productos",
+      "subtitle": "Catálogo de productos y variantes.",
+      "create": "Nuevo producto",
+      "new": "Nuevo producto",
+      "export": "Exportar CSV",
+      "search": "Buscar por nombre, marca o SKU",
+      "status": "Estado",
+      "statusFilter": {
+        "all": "Todos",
+        "active": "Activos",
+        "archived": "Archivados"
+      },
+      "allCategories": "Todas las categorías",
+      "sku": "SKU",
+      "name": "Nombre",
+      "category": "Categoría",
+      "price": "Precio",
+      "cost": "Costo",
+      "brand": "Marca",
+      "description": "Descripción",
+      "noCategory": "Sin categoría",
+      "taxProfile": "Perfil de impuestos",
+      "inheritTax": "Heredar de la categoría",
+      "sectionSelling": "Venta",
+      "sectionVariant": "Variante por defecto",
+      "sellBy": "Se vende por",
+      "sellByOptions": {
+        "UNIT": "Unidad",
+        "WEIGHT": "Peso / volumen"
+      },
+      "uom": "Unidad de medida",
+      "trackStock": "Controlar inventario",
+      "allowNegativeStock": "Permitir stock negativo",
+      "allowZeroPrice": "Permitir precio cero",
+      "noDiscount": "No admite descuentos",
+      "skuAuto": "Se genera automáticamente",
+      "nameSuffix": "Sufijo del nombre",
+      "lowStock": "Alerta de stock bajo",
+      "barcodes": "Códigos de barras",
+      "barcode": "Código de barras",
+      "barcodePlaceholder": "Escanea o escribe el código",
+      "addBarcode": "Agregar código",
+      "barcodeFormat": "El código no tiene un formato válido para su simbología.",
+      "barcodeTakenBy": "Este código ya pertenece al SKU {{sku}}.",
+      "imageNote": "La carga de imágenes aún no está disponible en la API.",
+      "archive": "Archivar",
+      "restore": "Restaurar",
+      "deleteConfirm": "¿Eliminar {{name}}? Su SKU y códigos de barras quedarán libres.",
+      "empty": "No hay productos.",
+      "emptyHint": "Crea un producto o importa un CSV.",
+      "backToList": "Volver a productos"
+    },
+    "price": {
+      "title": "Precio",
+      "change": "Cambiar precio",
+      "price": "Precio de venta",
+      "cost": "Costo",
+      "includesTax": "Los precios incluyen impuesto.",
+      "excludesTax": "Los precios no incluyen impuesto.",
+      "history": "Historial de precios",
+      "when": "Fecha",
+      "oldPrice": "Precio anterior",
+      "newPrice": "Precio nuevo",
+      "newCost": "Costo nuevo",
+      "newCostOptional": "Nuevo costo (opcional)",
+      "reason": "Motivo",
+      "noHistory": "Aún no hay cambios de precio.",
+      "changed": "Precio actualizado"
+    },
+    "effectiveTax": {
+      "title": "Impuesto efectivo",
+      "source": {
+        "PRODUCT": "Del producto",
+        "CATEGORY": "De la categoría",
+        "PARENT_CATEGORY": "De una categoría superior",
+        "DEFAULT": "Perfil por defecto"
+      },
+      "noRates": "Este perfil no aplica tasas (exento o excluido).",
+      "none": "No hay un perfil de impuestos aplicable. Define uno por defecto en Impuestos."
+    },
+    "import": {
+      "title": "Importar productos",
+      "subtitle": "Carga un CSV, revisa la validación y aplícalo.",
+      "template": "Descargar plantilla",
+      "step1": "1. Archivo",
+      "step2": "2. Validación y aplicación",
+      "file": "Archivo CSV",
+      "fileHint": "Máximo {{mb}} MB, codificación UTF-8.",
+      "mode": "Modo",
+      "modes": {
+        "CREATE_ONLY": "Solo crear",
+        "UPDATE_ONLY": "Solo actualizar",
+        "UPSERT": "Crear o actualizar"
+      },
+      "delimiter": "Separador",
+      "delimiters": {
+        "comma": "Coma (,)",
+        "semicolon": "Punto y coma (;)"
+      },
+      "skipInvalid": "Omitir filas inválidas y aplicar el resto",
+      "createCategories": "Crear categorías faltantes",
+      "upload": "Subir y validar",
+      "validating": "Validando el archivo…",
+      "applying": "Aplicando cambios…",
+      "total": "Filas",
+      "valid": "Válidas",
+      "errors": "Con error",
+      "warnings": "Con aviso",
+      "created": "Creados",
+      "updated": "Actualizados",
+      "unchanged": "Sin cambios",
+      "errorsCsv": "Descargar reporte de errores",
+      "apply": "Aplicar importación",
+      "blockedByErrors": "Hay filas con error. Corrige el archivo y vuelve a subirlo, o repite la carga omitiendo las filas inválidas.",
+      "willSkip": "Se omitirán {{n}} filas con error.",
+      "viewProducts": "Ver productos",
+      "another": "Importar otro archivo",
+      "status": {
+        "UPLOADED": "Subido",
+        "VALIDATING": "Validando",
+        "VALIDATED": "Validado",
+        "APPLYING": "Aplicando",
+        "COMPLETED": "Completado",
+        "FAILED": "Fallido"
+      }
     }
   }
 }

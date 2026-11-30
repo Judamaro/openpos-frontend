@@ -8,6 +8,8 @@ export interface NavItem {
   permission: string | null;
   /** Alternative to `permission`: visible when the user has ANY of these. */
   anyPermission?: readonly string[];
+  /** Sub-entries (rendered as a group); the entry is hidden when none of them is visible. */
+  children?: readonly NavItem[];
 }
 
 /** Permissions that grant access to at least one /admin section. */
@@ -30,7 +32,38 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'nav.pos', icon: 'pi pi-shopping-cart', route: '/pos', permission: 'sales.create' },
   { key: 'nav.cash', icon: 'pi pi-wallet', route: '/cash', permission: 'cash.session.read_own' },
   { key: 'nav.sales', icon: 'pi pi-receipt', route: '/sales', permission: 'sales.create' },
-  { key: 'nav.catalog', icon: 'pi pi-tags', route: '/catalog', permission: 'catalog.read' },
+  {
+    key: 'nav.catalog',
+    icon: 'pi pi-tags',
+    route: '/catalog',
+    permission: null,
+    children: [
+      {
+        key: 'nav.catalogProducts',
+        icon: 'pi pi-tags',
+        route: '/catalog/products',
+        permission: 'catalog.read',
+      },
+      {
+        key: 'nav.catalogCategories',
+        icon: 'pi pi-sitemap',
+        route: '/catalog/categories',
+        permission: 'catalog.read',
+      },
+      {
+        key: 'nav.catalogTaxes',
+        icon: 'pi pi-percentage',
+        route: '/catalog/taxes',
+        permission: 'settings.taxes.manage',
+      },
+      {
+        key: 'nav.catalogImport',
+        icon: 'pi pi-upload',
+        route: '/catalog/import',
+        permission: 'catalog.import',
+      },
+    ],
+  },
   { key: 'nav.inventory', icon: 'pi pi-box', route: '/inventory', permission: 'inventory.read' },
   { key: 'nav.customers', icon: 'pi pi-users', route: '/customers', permission: 'customers.read' },
   {

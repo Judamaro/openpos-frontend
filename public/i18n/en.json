@@ -40,7 +40,11 @@
     "inventory": "Inventory",
     "customers": "Customers",
     "reports": "Reports",
-    "admin": "Administration"
+    "admin": "Administration",
+    "catalogProducts": "Products",
+    "catalogCategories": "Categories",
+    "catalogTaxes": "Taxes",
+    "catalogImport": "Import"
   },
   "features": {
     "setup": "Initial setup",
@@ -98,7 +102,21 @@
     "FORBIDDEN": "You do not have permission for this action.",
     "NOT_FOUND": "Record not found.",
     "ACCOUNT_LOCKED": "The account is temporarily locked.",
-    "PRECONDITION_REQUIRED": "The record version is missing; reload the page."
+    "PRECONDITION_REQUIRED": "The record version is missing; reload the page.",
+    "RATE_PERIOD_OVERLAP": "An active rate with the same name and fiscal code already overlaps these dates.",
+    "TAX_PROFILE_IN_USE": "It is used by categories, products or profiles. Deactivate it instead of deleting it.",
+    "DEFAULT_PROFILE_REQUIRED": "A default tax profile must exist. Make another profile the default first.",
+    "CATEGORY_DEPTH_EXCEEDED": "Categories can be nested up to 4 levels.",
+    "CATEGORY_NOT_EMPTY": "The category has subcategories or active products. Move or archive them before deleting it.",
+    "SKU_TAKEN": "A product with this SKU already exists.",
+    "BARCODE_TAKEN": "This barcode already belongs to another product.",
+    "BARCODE_CHECKSUM_INVALID": "The barcode check digit is not valid.",
+    "ZERO_PRICE_NOT_ALLOWED": "This product does not allow a zero price. Enable it on the product or enter a higher price.",
+    "FILE_TOO_LARGE": "The file exceeds the 20 MB limit.",
+    "INVALID_ENCODING": "The file must be UTF-8 encoded.",
+    "MISSING_HEADER": "The file lacks the expected header row (sku, name, …). Download the template.",
+    "JOB_ALREADY_APPLIED": "This import was already applied.",
+    "JOB_NOT_VALIDATED": "The import is not validated yet."
   },
   "auth": {
     "fields": {
@@ -497,6 +515,214 @@
       "lockoutDuration": "Lockout duration",
       "require2fa": "Require 2FA for administrators",
       "require2faHint": "Available in a later phase."
+    }
+  },
+  "catalog": {
+    "status": {
+      "ACTIVE": "Active",
+      "ARCHIVED": "Archived"
+    },
+    "taxes": {
+      "title": "Taxes",
+      "subtitle": "Tax rates, tax profiles and fiscal templates.",
+      "tabs": {
+        "profiles": "Profiles",
+        "rates": "Rates"
+      },
+      "rates": {
+        "create": "New rate",
+        "edit": "Edit rate",
+        "name": "Name",
+        "type": "Type",
+        "types": {
+          "PERCENT": "Percentage",
+          "FIXED_PER_UNIT": "Fixed amount per unit"
+        },
+        "rate": "Rate",
+        "ratePercent": "Rate (%)",
+        "rateAmount": "Amount per unit",
+        "validFrom": "Valid from",
+        "validTo": "Valid to",
+        "validity": "Validity",
+        "fiscalCode": "Fiscal code",
+        "compound": "Compound (computed over the base plus the previous taxes)",
+        "compoundShort": "compound",
+        "active": "Active",
+        "datesHint": "Business-local calendar dates, both inclusive. Leave empty for no expiry.",
+        "empty": "There are no tax rates.",
+        "deleteConfirm": "Delete the rate {{name}}? If a profile uses it, deactivate it instead."
+      },
+      "profiles": {
+        "create": "New profile",
+        "edit": "Edit profile",
+        "name": "Name",
+        "rates": "Rates",
+        "ratesHint": "Order matters for compound taxes.",
+        "noRates": "No rates (exempt or excluded).",
+        "noRatesShort": "No rates",
+        "addRate": "Add rate…",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "default": "Business default profile",
+        "defaultTag": "Default",
+        "importCo": "Import Colombia (DIAN) template",
+        "importResult": "Template imported: {{rates}} rates and {{profiles}} profiles created, {{skipped}} already existed.",
+        "empty": "There are no tax profiles.",
+        "emptyHint": "Create one or import the Colombia (DIAN) template.",
+        "deleteConfirm": "Delete the profile {{name}}?",
+        "inUseDeactivate": "The profile {{name}} is in use and cannot be deleted. Deactivate it?",
+        "deactivate": "Deactivate"
+      }
+    },
+    "categories": {
+      "title": "Categories",
+      "subtitle": "Organize the catalog in up to 4 levels.",
+      "createRoot": "New category",
+      "create": "New category",
+      "edit": "Edit category",
+      "name": "Name",
+      "parent": "Parent category",
+      "noParent": "None (root)",
+      "maxDepth": "At most {{n}} levels.",
+      "codePrefix": "SKU prefix",
+      "codePrefixHint": "Used when generating automatic SKUs.",
+      "sortOrder": "Order",
+      "taxProfile": "Tax profile",
+      "inheritTax": "Inherit",
+      "color": "Color",
+      "active": "Active",
+      "addChild": "Add subcategory",
+      "depthReached": "Maximum of 4 levels reached",
+      "deleteConfirm": "Delete the category {{name}}?",
+      "empty": "There are no categories yet.",
+      "emptyHint": "Create the first one to organize your products."
+    },
+    "products": {
+      "title": "Products",
+      "subtitle": "Product and variant catalog.",
+      "create": "New product",
+      "new": "New product",
+      "export": "Export CSV",
+      "search": "Search by name, brand or SKU",
+      "status": "Status",
+      "statusFilter": {
+        "all": "All",
+        "active": "Active",
+        "archived": "Archived"
+      },
+      "allCategories": "All categories",
+      "sku": "SKU",
+      "name": "Name",
+      "category": "Category",
+      "price": "Price",
+      "cost": "Cost",
+      "brand": "Brand",
+      "description": "Description",
+      "noCategory": "No category",
+      "taxProfile": "Tax profile",
+      "inheritTax": "Inherit from the category",
+      "sectionSelling": "Selling",
+      "sectionVariant": "Default variant",
+      "sellBy": "Sold by",
+      "sellByOptions": {
+        "UNIT": "Unit",
+        "WEIGHT": "Weight / volume"
+      },
+      "uom": "Unit of measure",
+      "trackStock": "Track stock",
+      "allowNegativeStock": "Allow negative stock",
+      "allowZeroPrice": "Allow zero price",
+      "noDiscount": "No discounts allowed",
+      "skuAuto": "Generated automatically",
+      "nameSuffix": "Name suffix",
+      "lowStock": "Low-stock alert",
+      "barcodes": "Barcodes",
+      "barcode": "Barcode",
+      "barcodePlaceholder": "Scan or type the code",
+      "addBarcode": "Add barcode",
+      "barcodeFormat": "The code is not a valid format for its symbology.",
+      "barcodeTakenBy": "This code already belongs to SKU {{sku}}.",
+      "imageNote": "Image upload is not available in the API yet.",
+      "archive": "Archive",
+      "restore": "Restore",
+      "deleteConfirm": "Delete {{name}}? Its SKU and barcodes become reusable.",
+      "empty": "There are no products.",
+      "emptyHint": "Create a product or import a CSV.",
+      "backToList": "Back to products"
+    },
+    "price": {
+      "title": "Price",
+      "change": "Change price",
+      "price": "Selling price",
+      "cost": "Cost",
+      "includesTax": "Prices include tax.",
+      "excludesTax": "Prices do not include tax.",
+      "history": "Price history",
+      "when": "Date",
+      "oldPrice": "Previous price",
+      "newPrice": "New price",
+      "newCost": "New cost",
+      "newCostOptional": "New cost (optional)",
+      "reason": "Reason",
+      "noHistory": "No price changes yet.",
+      "changed": "Price updated"
+    },
+    "effectiveTax": {
+      "title": "Effective tax",
+      "source": {
+        "PRODUCT": "From the product",
+        "CATEGORY": "From the category",
+        "PARENT_CATEGORY": "From a parent category",
+        "DEFAULT": "Default profile"
+      },
+      "noRates": "This profile applies no rates (exempt or excluded).",
+      "none": "No tax profile applies. Define a default one under Taxes."
+    },
+    "import": {
+      "title": "Import products",
+      "subtitle": "Upload a CSV, review the validation and apply it.",
+      "template": "Download template",
+      "step1": "1. File",
+      "step2": "2. Validation and apply",
+      "file": "CSV file",
+      "fileHint": "Up to {{mb}} MB, UTF-8 encoded.",
+      "mode": "Mode",
+      "modes": {
+        "CREATE_ONLY": "Create only",
+        "UPDATE_ONLY": "Update only",
+        "UPSERT": "Create or update"
+      },
+      "delimiter": "Delimiter",
+      "delimiters": {
+        "comma": "Comma (,)",
+        "semicolon": "Semicolon (;)"
+      },
+      "skipInvalid": "Skip invalid rows and apply the rest",
+      "createCategories": "Create missing categories",
+      "upload": "Upload and validate",
+      "validating": "Validating the file…",
+      "applying": "Applying changes…",
+      "total": "Rows",
+      "valid": "Valid",
+      "errors": "With errors",
+      "warnings": "With warnings",
+      "created": "Created",
+      "updated": "Updated",
+      "unchanged": "Unchanged",
+      "errorsCsv": "Download error report",
+      "apply": "Apply import",
+      "blockedByErrors": "Some rows have errors. Fix the file and upload it again, or repeat the upload skipping invalid rows.",
+      "willSkip": "{{n}} rows with errors will be skipped.",
+      "viewProducts": "View products",
+      "another": "Import another file",
+      "status": {
+        "UPLOADED": "Uploaded",
+        "VALIDATING": "Validating",
+        "VALIDATED": "Validated",
+        "APPLYING": "Applying",
+        "COMPLETED": "Completed",
+        "FAILED": "Failed"
+      }
     }
   }
 }

@@ -22,7 +22,7 @@ import { SessionService } from '@core/auth/session.service';
 import { TerminalStore } from '@core/terminal/terminal.store';
 import { LanguageSelectorComponent } from '@core/i18n/language-selector.component';
 import { ThemeToggleComponent } from '@core/theme/theme-toggle.component';
-import { NAV_ITEMS } from './nav-items';
+import { NAV_ITEMS, NavItem } from './nav-items';
 
 /** Application shell: topbar + sidebar (fixed at >= lg, p-drawer below). */
 @Component({
@@ -232,17 +232,23 @@ export class ShellLayoutComponent {
     effect(() => this.session.loadBranchName(this.auth.branchId()));
   }
 
-  /** Entries the current user may see (permission-filtered), translated. */
+  /** Entries the current user may see (permission-filtered), translated. Entries with children become groups. */
   protected readonly menu = computed<MenuItem[]>(() => {
     this.lang();
-    return NAV_ITEMS.filter((i) =>
-      i.anyPermission
-        ? this.auth.hasAnyPermission(i.anyPermission)
-        : this.auth.hasPermission(i.permission),
-    ).map((i) => ({
-      label: this.i18n.translate(i.key),
-      icon: i.icon,
-      routerLink: i.route,
-    }));
+    const visible = (i: NavItem): boolean =>
+      i.children
+        ? i.children.some(visible)
+        : i.anyPermission
+          ? this.auth.hasAnyPermission(i.anyPermission)
+          : this.auth.hasPermission(i.permission);
+    const toItem = (i: NavItem): MenuItem =>
+      i.children
+        ? {
+            label: this.i18n.translate(i.key),
+            icon: i.icon,
+            items: i.children.filter(visible).map(toItem),
+          }
+        : { label: this.i18n.translate(i.key), icon: i.icon, routerLink: i.route };
+    return NAV_ITEMS.filter(visible).map(toItem);
   });
 }
