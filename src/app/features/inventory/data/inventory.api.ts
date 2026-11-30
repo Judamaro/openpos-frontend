@@ -59,7 +59,10 @@ export class InventoryApi {
     });
   }
 
-  /** `If-Match` = version of the STOCK LEVEL. `null` clears the branch override; `"0"` disables alerts. */
+  /**
+   * `If-Match` = version of the STOCK LEVEL. `null` clears the branch override; `"0"` disables alerts.
+   * The backend reads this field as a JSON number (no string converter on `Patchable<decimal?>`), so it is sent as one.
+   */
   setThreshold(
     variantId: string,
     branchId: string | null,
@@ -68,7 +71,7 @@ export class InventoryApi {
   ): Observable<StockLevel> {
     return this.api.patch<StockLevel>(
       `/stock/${variantId}/threshold`,
-      { low_stock_threshold: threshold },
+      { low_stock_threshold: threshold === null ? null : Number(threshold) },
       { params: { branch_id: branchId }, version, ...OPTS },
     );
   }

@@ -84,10 +84,10 @@ describe('inventory api', () => {
     r.flush({});
   });
 
-  it('threshold: sends the quantity as a string', () => {
+  it('threshold: sends the quantity as a JSON number', () => {
     api.setThreshold('v1', null, '5.000', 1).subscribe();
     const r = http.expectOne(match('/stock/v1/threshold'));
-    expect(r.request.body).toEqual({ low_stock_threshold: '5.000' });
+    expect(r.request.body).toEqual({ low_stock_threshold: 5 });
     r.flush({});
   });
 

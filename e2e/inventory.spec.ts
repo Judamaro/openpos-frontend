@@ -49,7 +49,7 @@ test.describe('inventory: adjustments and kardex', () => {
     await page.getByTestId('adj-reason').click();
     await page.getByRole('option', { name: 'Daño' }).click();
     await addLine(page, PRODUCT.sku);
-    await page.getByTestId('adj-sign-0').getByText('-', { exact: true }).click();
+    // DAMAGE is an OUT reason: the sign toggle is forced to "−" and disabled.
     await page.getByTestId('adj-qty-0').fill('2');
     await page.getByTestId('adj-publish').click();
     await expect(page).toHaveURL(/\/inventory\/adjustments\/[0-9a-f-]{36}$/, { timeout: 15_000 });
