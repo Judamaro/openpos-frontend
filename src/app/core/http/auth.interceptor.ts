@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import {
+  HttpErrorResponse,
+  HttpHandlerFn,
+  HttpInterceptorFn,
+  HttpRequest,
+} from '@angular/common/http';
+import { inject } from '@angular/core';
+import { Observable, catchError, switchMap, throwError } from 'rxjs';
+import { SKIP_AUTH } from '@core/api/api-context';
+import { AuthStore } from '@core/auth/auth.store';
+
+const PUBLIC_PATHS = ['/auth/login', '/auth/pin-login', '/auth/refresh', '/setup'];
+
+const isPublic = (url: string): boolean => PUBLIC_PATHS.some((p) => url.includes(p));
+const bearer = (req: HttpRequest<unknown>, token: string | null) =>
+  token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
+
+/**
+ * Attaches the Bearer token. On 401 (TOKEN_STALE or expired access) performs ONE shared `POST /auth/refresh`
+ * and retries the request once; if the refresh fails the session is cleared and the user goes to /auth/login.
+ */
+export const authInterceptor: HttpInterceptorFn = (req, next) => {
+  const auth = inject(AuthStore);
+  if (req.context.get(SKIP_AUTH) || isPublic(req.url)) return next(req);
+
+  return next(bearer(req, auth.accessToken())).pipe(
+    catchError((err: unknown) => {
+      if (!(err instanceof HttpErrorResponse) || err.status !== 401) return throwError(() => err);
+      if (!auth.refreshToken()) {
+        auth.logoutAndRedirect();
+        return throwError(() => err);
+      }
+      return retryAfterRefresh(auth, req, next, err);
+    }),
+  );
+};
+
+function retryAfterRefresh(
+  auth: AuthStore,
+  req: HttpRequest<unknown>,
+  next: HttpHandlerFn,
+  original: HttpErrorResponse,
+): Observable<never> | ReturnType<HttpHandlerFn> {
+  return auth.refresh().pipe(
+    catchError(() => {
+      auth.logoutAndRedirect();
+      return throwError(() => original);
+    }),
+    switchMap((tokens) => next(bearer(req, tokens.access_token))),
+  );
+}

@@ -1,0 +1,52 @@
+{
+  "app": { "name": "OpenPOS" },
+  "common": {
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "loading": "Cargando…",
+    "comingSoon": "Esta sección se implementará en una próxima fase.",
+    "language": "Idioma",
+    "menu": "Menú",
+    "logout": "Cerrar sesión"
+  },
+  "theme": {
+    "label": "Tema",
+    "light": "Claro",
+    "dark": "Oscuro",
+    "system": "Sistema"
+  },
+  "lang": { "es": "Español", "en": "English" },
+  "nav": {
+    "dashboard": "Inicio",
+    "pos": "Punto de venta",
+    "cash": "Caja",
+    "sales": "Ventas",
+    "catalog": "Catálogo",
+    "inventory": "Inventario",
+    "customers": "Clientes",
+    "reports": "Reportes",
+    "admin": "Administración"
+  },
+  "features": {
+    "setup": "Configuración inicial",
+    "auth": "Acceso",
+    "dashboard": "Inicio",
+    "pos": "Punto de venta",
+    "cash": "Caja",
+    "sales": "Ventas",
+    "catalog": "Catálogo",
+    "inventory": "Inventario",
+    "customers": "Clientes",
+    "reports": "Reportes",
+    "admin": "Administración"
+  },
+  "errors": {
+    "generic": { "title": "Ocurrió un error" },
+    "network": { "title": "Sin conexión", "detail": "No se pudo contactar con el servidor." },
+    "maintenance": {
+      "title": "Mantenimiento",
+      "detail": "El sistema está en mantenimiento. Intenta de nuevo en unos minutos."
+    }
+  }
+}

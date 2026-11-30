@@ -1,0 +1,23 @@
+@layer app-base, primeng, app;
+
+@layer app-base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+  }
+  body {
+    font-family: var(--p-font-family, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+    background: var(--p-surface-50);
+    color: var(--p-text-color);
+    -webkit-font-smoothing: antialiased;
+  }
+  html.app-dark body {
+    background: var(--p-surface-950);
+  }
+}

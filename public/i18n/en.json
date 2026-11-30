@@ -1,0 +1,52 @@
+{
+  "app": { "name": "OpenPOS" },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "loading": "Loading…",
+    "comingSoon": "This section will be implemented in an upcoming phase.",
+    "language": "Language",
+    "menu": "Menu",
+    "logout": "Sign out"
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "lang": { "es": "Español", "en": "English" },
+  "nav": {
+    "dashboard": "Home",
+    "pos": "Point of sale",
+    "cash": "Cash",
+    "sales": "Sales",
+    "catalog": "Catalog",
+    "inventory": "Inventory",
+    "customers": "Customers",
+    "reports": "Reports",
+    "admin": "Administration"
+  },
+  "features": {
+    "setup": "Initial setup",
+    "auth": "Sign in",
+    "dashboard": "Home",
+    "pos": "Point of sale",
+    "cash": "Cash",
+    "sales": "Sales",
+    "catalog": "Catalog",
+    "inventory": "Inventory",
+    "customers": "Customers",
+    "reports": "Reports",
+    "admin": "Administration"
+  },
+  "errors": {
+    "generic": { "title": "Something went wrong" },
+    "network": { "title": "No connection", "detail": "The server could not be reached." },
+    "maintenance": {
+      "title": "Maintenance",
+      "detail": "The system is under maintenance. Try again in a few minutes."
+    }
+  }
+}
