@@ -286,3 +286,39 @@ export interface PricingPreviewRequest {
   }[];
   document_discount?: { type: DiscountKind; value: string };
 }
+
+// ---- search (TIC-03) -----------------------------------------------------------------------------------------------
+
+/** `SaleSummaryDto`: one row of `GET /sales` (`total` is a [MoneyString]). */
+export interface SaleSummary {
+  id: string;
+  ticket_number: string | null;
+  status: SaleStatus;
+  total: string;
+  currency: string;
+  customer_id: string;
+  cashier_id: string;
+  register_id: string;
+  cash_session_id: string;
+  completed_at: string | null;
+  voided_at: string | null;
+  reprint_count: number;
+}
+
+/** Statuses `GET /sales` can return (it only lists sales that already have a ticket number). */
+export const SEARCHABLE_SALE_STATUSES = ['COMPLETED', 'VOIDED', 'VOID_PENDING_FISCAL'] as const;
+export type SearchableSaleStatus = (typeof SEARCHABLE_SALE_STATUSES)[number];
+
+/** Filters of the sales search as the UI holds them (dates are calendar days, interpreted in the business timezone). */
+export interface SaleSearchFilters {
+  ticketNumber?: string | null;
+  /** `YYYY-MM-DD`, inclusive. */
+  fromDate?: string | null;
+  /** `YYYY-MM-DD`, inclusive. */
+  toDate?: string | null;
+  /** Exact total (the backend has no min/max): decimal text. */
+  total?: string | null;
+  customerId?: string | null;
+  referenceLast4?: string | null;
+  status?: SearchableSaleStatus | null;
+}

@@ -27,6 +27,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   return next(bearer(req, auth.accessToken())).pipe(
     catchError((err: unknown) => {
       if (!(err instanceof HttpErrorResponse) || err.status !== 401) return throwError(() => err);
+      // A used/expired/foreign X-Override-Token is a 401 too, but it is NOT a stale session: refreshing would only
+      // replay the request (the token is already consumed) and could end in a logout.
+      if ((err.error as { code?: string } | null)?.code === 'OVERRIDE_INVALID') {
+        return throwError(() => err);
+      }
       if (!auth.refreshToken()) {
         auth.logoutAndRedirect();
         return throwError(() => err);

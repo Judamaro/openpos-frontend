@@ -62,7 +62,10 @@ export const routes: Routes = [
       },
       {
         path: 'sales',
-        loadChildren: () => import('./features/sales/sales.routes').then((m) => m.SALES_ROUTES),
+        loadChildren: () =>
+          import('./features/sales-history/sales-history.routes').then(
+            (m) => m.SALES_HISTORY_ROUTES,
+          ),
       },
       {
         path: 'catalog',

@@ -133,6 +133,21 @@ describe('http interceptors', () => {
     expect(auth.refreshToken()).toBe('r2');
   });
 
+  it('does not refresh nor log out on 401 OVERRIDE_INVALID (used or expired override token)', () => {
+    auth.setSession(tokens('old', 'r1'));
+    let error: unknown;
+    api
+      .post('/sales/s1/void', {}, { overrideToken: 'used', skipErrorToast: true })
+      .subscribe({ error: (e) => (error = e) });
+    ctrl
+      .expectOne('/api/v1/sales/s1/void')
+      .flush({ status: 401, code: 'OVERRIDE_INVALID' }, { status: 401, statusText: 'x' });
+    ctrl.expectNone('/api/v1/auth/refresh');
+    expect(auth.accessToken()).toBe('old');
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+    expect((error as ApiError).code).toBe('OVERRIDE_INVALID');
+  });
+
   it('clears the session and goes to login when the refresh fails', () => {
     auth.setSession(tokens('old', 'r1'));
     let error: unknown;

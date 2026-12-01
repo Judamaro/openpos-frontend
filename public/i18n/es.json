@@ -167,7 +167,9 @@
     "SALE_NOT_VOIDABLE": "Esta venta no se puede anular.",
     "VOID_REASON_REQUIRED": "Elige un motivo de anulación.",
     "VOID_AMOUNT_ABOVE_LIMIT": "El monto supera el límite de anulación autorizado.",
-    "SESSION_CLOSED": "La venta pertenece a una caja cerrada."
+    "SESSION_CLOSED": "La venta pertenece a una caja cerrada.",
+    "OVERRIDE_INVALID": "La autorización del supervisor ya se usó, venció o no corresponde a esta acción. Solicita una nueva.",
+    "SYSTEM_CUSTOMER_IMMUTABLE": "El cliente «Consumidor final» no se puede modificar ni anonimizar."
   },
   "auth": {
     "fields": {
@@ -1228,5 +1230,148 @@
     "reference": "Ref.",
     "change": "Cambio",
     "thanks": "¡Gracias por su compra!"
+  },
+  "salesHistory": {
+    "title": "Ventas",
+    "subtitle": "Busca ventas por ticket, fecha, total, cliente o últimos 4 dígitos de la referencia del pago.",
+    "subtitleOwn": "Tus ventas. Busca por ticket, fecha, total, cliente o últimos 4 dígitos de la referencia del pago.",
+    "empty": "No hay ventas con esos filtros.",
+    "filters": {
+      "ticket": "Número de ticket",
+      "from": "Desde",
+      "to": "Hasta",
+      "total": "Total exacto",
+      "last4": "Últimos 4 de la referencia",
+      "status": "Estado",
+      "allStatuses": "Todos",
+      "customer": "Cliente",
+      "search": "Buscar",
+      "clear": "Limpiar",
+      "rangeError": "La fecha final no puede ser anterior a la inicial."
+    },
+    "cols": {
+      "ticket": "Ticket",
+      "date": "Fecha",
+      "total": "Total",
+      "status": "Estado",
+      "reprints": "Reimpresiones"
+    },
+    "status": {
+      "COMPLETED": "Completada",
+      "VOIDED": "Anulada",
+      "VOID_PENDING_FISCAL": "Anulación pendiente (fiscal)",
+      "PARTIALLY_PAID": "Pago parcial"
+    },
+    "detail": {
+      "title": "Venta",
+      "back": "Volver",
+      "reprint": "Reimprimir",
+      "void": "Anular venta",
+      "customer": "Cliente",
+      "note": "Nota",
+      "voidInfo": "Anulación",
+      "voidedAt": "Anulada el",
+      "voidedOk": "La venta quedó anulada.",
+      "lines": "Productos",
+      "product": "Producto",
+      "qty": "Cant.",
+      "unitPrice": "Precio",
+      "discount": "Descuento",
+      "payments": "Pagos",
+      "refunded": "reembolsado",
+      "receipt": "Ticket"
+    },
+    "void": {
+      "title": "Anular venta",
+      "lead": "Se anulará la venta {{ticket}} por",
+      "reason": "Motivo",
+      "reasonPlaceholder": "Elige un motivo",
+      "note": "Nota (opcional)",
+      "effects": "La anulación es total: devuelve el inventario, reembolsa los pagos y conserva el número de ticket. Si no tienes permiso para anular o el monto supera tu límite, un supervisor deberá autorizarla.",
+      "confirm": "Anular venta"
+    },
+    "reprint": {
+      "title": "Copia del ticket",
+      "failed": "No se pudo reimprimir"
+    }
+  },
+  "customers": {
+    "title": "Clientes",
+    "subtitle": "Busca por nombre, documento, teléfono o correo.",
+    "new": "Cliente nuevo",
+    "searchPlaceholder": "Nombre, documento, teléfono o correo",
+    "hintTitle": "Busca un cliente",
+    "hint": "Escribe al menos 2 caracteres. No hay listado completo de clientes.",
+    "none": "No hay clientes con esa búsqueda.",
+    "cols": {
+      "name": "Nombre",
+      "document": "Documento",
+      "phone": "Teléfono",
+      "email": "Correo"
+    },
+    "type": {
+      "PERSON": "Persona",
+      "COMPANY": "Empresa"
+    },
+    "picker": {
+      "placeholder": "Buscar cliente…",
+      "none": "Sin resultados"
+    },
+    "form": {
+      "newTitle": "Cliente nuevo",
+      "editTitle": "Editar cliente",
+      "fullName": "Nombre completo",
+      "type": "Tipo",
+      "docType": "Tipo de documento",
+      "docNumber": "Número de documento",
+      "docPair": "El tipo y el número de documento van juntos.",
+      "phone": "Teléfono",
+      "email": "Correo",
+      "city": "Ciudad",
+      "address": "Dirección",
+      "taxRegime": "Régimen tributario",
+      "notes": "Notas",
+      "marketing": "Acepta comunicaciones comerciales",
+      "policyVersion": "Versión de la política de privacidad aceptada",
+      "policyRequired": "Indica la versión de la política aceptada.",
+      "openExisting": "Abrir el cliente existente",
+      "duplicateField": "Ya existe otro cliente con este {{field}}.",
+      "dupFields": {
+        "document": "documento",
+        "phone": "teléfono",
+        "email": "correo"
+      },
+      "saved": "Cliente guardado"
+    },
+    "detail": {
+      "back": "Volver",
+      "data": "Datos",
+      "export": "Exportar datos",
+      "exportFailed": "No se pudo exportar",
+      "anonymize": "Anonimizar",
+      "anonymized": "Los datos personales de este cliente fueron eliminados. Sus ventas se conservan.",
+      "yes": "Sí",
+      "no": "No"
+    },
+    "stats": {
+      "title": "Estadísticas",
+      "purchases": "Compras",
+      "spent": "Total gastado",
+      "avg": "Ticket promedio",
+      "last": "Última compra",
+      "top": "Productos más comprados"
+    },
+    "history": {
+      "title": "Historial de compras",
+      "empty": "Este cliente aún no tiene compras."
+    },
+    "anonymize": {
+      "title": "Anonimizar cliente",
+      "warning": "Se borrarán de forma irreversible los datos personales de {{name}}. Las ventas conservan el vínculo sin datos personales.",
+      "typePrompt": "Escribe {{word}} para confirmar",
+      "keyword": "ANONIMIZAR",
+      "confirm": "Anonimizar",
+      "done": "Cliente anonimizado"
+    }
   }
 }

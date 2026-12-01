@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { ApiClient } from '@core/api/api-client';
+import { ApiClient, QueryValue } from '@core/api/api-client';
+import { CursorPage } from '@core/api/pagination';
 import {
   AddLineRequest,
   CompleteSaleRequest,
@@ -13,6 +14,7 @@ import {
   PrintStatusRequest,
   ReceiptDocument,
   Sale,
+  SaleSummary,
   UpdateLineRequest,
   VoidReason,
   VoidSaleRequest,
@@ -38,6 +40,11 @@ export class SalesApi {
   /** `POST /sales` (Idempotency-Key; the client chooses the UUID v7 id). */
   create(body: CreateSaleRequest, idempotencyKey: string): Observable<Sale> {
     return this.api.post<Sale>('/sales', body, { idempotencyKey, ...QUIET });
+  }
+
+  /** `GET /sales` (needs `sales.create`; a caller without `sales.receipt.reprint`/`reports.sales.read` only sees his own sales). */
+  search(params: Record<string, QueryValue>): Observable<CursorPage<SaleSummary>> {
+    return this.api.get<CursorPage<SaleSummary>>('/sales', { params, ...QUIET });
   }
 
   get(id: string): Observable<Sale> {

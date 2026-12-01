@@ -34,16 +34,14 @@ import {
 } from 'rxjs';
 import { isApiError } from '@core/api/problem';
 import { AuthStore } from '@core/auth/auth.store';
+import { CustomerSearchResult, DOCUMENT_TYPES } from '@shared/customers/customer.models';
+import { CustomersApi } from '@shared/customers/customers.api';
 import { apiErrorMessage } from '@shared/forms/api-error-message';
 import { FieldErrorComponent } from '@shared/forms/field-error.component';
 import { applyApiErrors } from '@shared/forms/form-error-mapper';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
 import { uuid7 } from '@shared/util/uuid7';
-import { CustomerSearchResult } from '../data/models';
-import { PosApi } from '../data/pos.api';
 import { PendingCustomer, asCustomer } from '../state/pos.store';
-
-const DOCUMENT_TYPES = ['CC', 'NIT', 'CE', 'PAS'] as const;
 
 /** CLI-01 quick customer: search by name, document, phone or e-mail, or create one with just a name. */
 @Component({
@@ -250,7 +248,7 @@ const DOCUMENT_TYPES = ['CC', 'NIT', 'CE', 'PAS'] as const;
   `,
 })
 export class CustomerDialogComponent {
-  private readonly api = inject(PosApi);
+  private readonly api = inject(CustomersApi);
   private readonly auth = inject(AuthStore);
   private readonly i18n = inject(TranslocoService);
 
@@ -293,9 +291,7 @@ export class CustomerDialogComponent {
             return of(null);
           }
           this.loading.set(true);
-          return this.api
-            .searchCustomers(term)
-            .pipe(catchError(() => of([] as CustomerSearchResult[])));
+          return this.api.search(term).pipe(catchError(() => of([] as CustomerSearchResult[])));
         }),
         takeUntilDestroyed(),
       )
@@ -343,7 +339,7 @@ export class CustomerDialogComponent {
     this.duplicateId.set(null);
     try {
       const c = await firstValueFrom(
-        this.api.createCustomer({
+        this.api.create({
           id: uuid7(),
           type: type === 'NIT' ? 'COMPANY' : 'PERSON',
           full_name: v.full_name.trim(),

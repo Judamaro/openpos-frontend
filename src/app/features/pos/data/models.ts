@@ -30,37 +30,6 @@ export interface PosLookup {
   embedded_price: string | null;
 }
 
-export interface CustomerSearchResult {
-  id: string;
-  full_name: string;
-  document_type: string | null;
-  document_number: string | null;
-  phone_e164: string | null;
-  email: string | null;
-  is_system: boolean;
-}
-
-/** `POST /customers` body (only the name is mandatory). */
-export interface CreateCustomerRequest {
-  id: string;
-  type: 'PERSON' | 'COMPANY';
-  full_name: string;
-  document_type?: string | null;
-  document_number?: string | null;
-  phone?: string | null;
-  email?: string | null;
-}
-
-export interface CreatedCustomer {
-  id: string;
-  full_name: string;
-  document_type: string | null;
-  document_number: string | null;
-  phone_e164: string | null;
-  email: string | null;
-  is_system: boolean;
-}
-
 export interface PosPaymentMethod {
   id: string;
   code: string;

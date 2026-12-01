@@ -193,6 +193,31 @@ describe('sales api', () => {
     s.flush({});
   });
 
+  it('void with a supervisor token: X-Override-Token + same Idempotency-Key, body is reason_code/note only', () => {
+    api
+      .void('s1', { reason_code: 'OTHER', note: 'x' }, 'ik-1', { overrideToken: 'tok' })
+      .subscribe();
+    const v = http.expectOne(match('/sales/s1/void'));
+    expect(v.request.method).toBe('POST');
+    expect(v.request.headers.get('X-Override-Token')).toBe('tok');
+    expect(v.request.headers.get('Idempotency-Key')).toBe('ik-1');
+    expect(v.request.body).toEqual({ reason_code: 'OTHER', note: 'x' });
+    v.flush({});
+  });
+
+  it('search: GET /sales with the query params as plain text and cursor page back', async () => {
+    const p = firstValueFrom(
+      api.search({ ticket_number: 'A-1', total: '10000.50', limit: 25, cursor: 'c' }),
+    );
+    const r = http.expectOne((x) => x.url.endsWith('/sales') && x.method === 'GET');
+    expect(r.request.params.get('ticket_number')).toBe('A-1');
+    expect(r.request.params.get('total')).toBe('10000.50');
+    expect(r.request.params.get('limit')).toBe('25');
+    expect(r.request.params.get('cursor')).toBe('c');
+    r.flush({ data: [], next_cursor: null });
+    expect((await p).next_cursor).toBeNull();
+  });
+
   it('reasons unwrap `data`; pricing preview posts string decimals', async () => {
     const d = firstValueFrom(api.discountReasons());
     http

@@ -167,7 +167,9 @@
     "SALE_NOT_VOIDABLE": "This sale cannot be voided.",
     "VOID_REASON_REQUIRED": "Choose a void reason.",
     "VOID_AMOUNT_ABOVE_LIMIT": "The amount is above the authorized void limit.",
-    "SESSION_CLOSED": "The sale belongs to a closed cash session."
+    "SESSION_CLOSED": "The sale belongs to a closed cash session.",
+    "OVERRIDE_INVALID": "The supervisor authorization was already used, expired or does not match this action. Request a new one.",
+    "SYSTEM_CUSTOMER_IMMUTABLE": "The \"Consumidor final\" customer cannot be changed or anonymized."
   },
   "auth": {
     "fields": {
@@ -1228,5 +1230,148 @@
     "reference": "Ref.",
     "change": "Change",
     "thanks": "Thank you for your purchase!"
+  },
+  "salesHistory": {
+    "title": "Sales",
+    "subtitle": "Find sales by ticket, date, total, customer or the last 4 digits of the payment reference.",
+    "subtitleOwn": "Your sales. Find them by ticket, date, total, customer or the last 4 digits of the payment reference.",
+    "empty": "No sales match those filters.",
+    "filters": {
+      "ticket": "Ticket number",
+      "from": "From",
+      "to": "To",
+      "total": "Exact total",
+      "last4": "Last 4 of the reference",
+      "status": "Status",
+      "allStatuses": "All",
+      "customer": "Customer",
+      "search": "Search",
+      "clear": "Clear",
+      "rangeError": "The end date cannot be before the start date."
+    },
+    "cols": {
+      "ticket": "Ticket",
+      "date": "Date",
+      "total": "Total",
+      "status": "Status",
+      "reprints": "Reprints"
+    },
+    "status": {
+      "COMPLETED": "Completed",
+      "VOIDED": "Voided",
+      "VOID_PENDING_FISCAL": "Void pending (fiscal)",
+      "PARTIALLY_PAID": "Partially paid"
+    },
+    "detail": {
+      "title": "Sale",
+      "back": "Back",
+      "reprint": "Reprint",
+      "void": "Void sale",
+      "customer": "Customer",
+      "note": "Note",
+      "voidInfo": "Void",
+      "voidedAt": "Voided at",
+      "voidedOk": "The sale was voided.",
+      "lines": "Items",
+      "product": "Product",
+      "qty": "Qty",
+      "unitPrice": "Price",
+      "discount": "Discount",
+      "payments": "Payments",
+      "refunded": "refunded",
+      "receipt": "Receipt"
+    },
+    "void": {
+      "title": "Void sale",
+      "lead": "Sale {{ticket}} will be voided for",
+      "reason": "Reason",
+      "reasonPlaceholder": "Choose a reason",
+      "note": "Note (optional)",
+      "effects": "Voiding is total: stock is returned, payments are refunded and the ticket number is kept. Without the void permission, or above your limit, a supervisor must authorize it.",
+      "confirm": "Void sale"
+    },
+    "reprint": {
+      "title": "Ticket copy",
+      "failed": "Could not reprint"
+    }
+  },
+  "customers": {
+    "title": "Customers",
+    "subtitle": "Search by name, document, phone or e-mail.",
+    "new": "New customer",
+    "searchPlaceholder": "Name, document, phone or e-mail",
+    "hintTitle": "Search for a customer",
+    "hint": "Type at least 2 characters. There is no full customer list.",
+    "none": "No customers match that search.",
+    "cols": {
+      "name": "Name",
+      "document": "Document",
+      "phone": "Phone",
+      "email": "E-mail"
+    },
+    "type": {
+      "PERSON": "Person",
+      "COMPANY": "Company"
+    },
+    "picker": {
+      "placeholder": "Search customer…",
+      "none": "No results"
+    },
+    "form": {
+      "newTitle": "New customer",
+      "editTitle": "Edit customer",
+      "fullName": "Full name",
+      "type": "Type",
+      "docType": "Document type",
+      "docNumber": "Document number",
+      "docPair": "Document type and number go together.",
+      "phone": "Phone",
+      "email": "E-mail",
+      "city": "City",
+      "address": "Address",
+      "taxRegime": "Tax regime",
+      "notes": "Notes",
+      "marketing": "Accepts marketing communications",
+      "policyVersion": "Privacy policy version accepted",
+      "policyRequired": "Enter the version of the policy that was accepted.",
+      "openExisting": "Open the existing customer",
+      "duplicateField": "Another customer already has this {{field}}.",
+      "dupFields": {
+        "document": "document",
+        "phone": "phone",
+        "email": "e-mail"
+      },
+      "saved": "Customer saved"
+    },
+    "detail": {
+      "back": "Back",
+      "data": "Details",
+      "export": "Export data",
+      "exportFailed": "Could not export",
+      "anonymize": "Anonymize",
+      "anonymized": "This customer's personal data was erased. Their sales are kept.",
+      "yes": "Yes",
+      "no": "No"
+    },
+    "stats": {
+      "title": "Statistics",
+      "purchases": "Purchases",
+      "spent": "Total spent",
+      "avg": "Average ticket",
+      "last": "Last purchase",
+      "top": "Most bought products"
+    },
+    "history": {
+      "title": "Purchase history",
+      "empty": "This customer has no purchases yet."
+    },
+    "anonymize": {
+      "title": "Anonymize customer",
+      "warning": "The personal data of {{name}} will be erased irreversibly. Sales keep the link without personal data.",
+      "typePrompt": "Type {{word}} to confirm",
+      "keyword": "ANONYMIZE",
+      "confirm": "Anonymize",
+      "done": "Customer anonymized"
+    }
   }
 }

@@ -18,7 +18,8 @@ import {
 import { SalesApi } from '@shared/sales/sales.api';
 import { SubmitAttempt } from '@shared/util/submit-attempt';
 import { toFixedDecimal } from '@shared/util/decimal';
-import { CustomerSearchResult, PosVariant } from '../data/models';
+import { CustomerSearchResult } from '@shared/customers/customer.models';
+import { PosVariant } from '../data/models';
 import { PosApi } from '../data/pos.api';
 
 const SALE_KEY = 'openpos.pos.sale';
