@@ -36,10 +36,20 @@ jobs:
         with:
           repository: Judamaro/openpos-backend
           path: backend
-      - name: Start the backend on a clean database
-        env:
+      - name: Generate throwaway backend secrets
+        # The backend compose refuses to start without these; fresh random values per run, masked in the logs.
+        run: |
+          for name in POSTGRES_PASSWORD OPENPOS_APP_PASSWORD JWT_SIGNING_KEY AUDIT__ARCHIVESIGNINGKEY; do
+            value=$(openssl rand -hex 32)
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
           # Enables the encrypted backups exercised by e2e/platform.spec.ts (32 random bytes, base64).
-          BACKUPS__ENCRYPTIONKEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+          key=$(openssl rand -base64 32)
+          echo "::add-mask::$key"
+          echo "BACKUPS__ENCRYPTIONKEY=$key" >> "$GITHUB_ENV"
+          echo "CORS_ORIGIN_0=http://localhost:4200" >> "$GITHUB_ENV"
+      - name: Start the backend on a clean database
         run: |
           docker compose -f backend/docker-compose.yml up -d --build --wait
           curl --retry 30 --retry-delay 2 --retry-connrefused -fsS http://localhost:8080/health/ready

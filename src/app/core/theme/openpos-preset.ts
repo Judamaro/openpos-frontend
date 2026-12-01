@@ -38,6 +38,11 @@ export const A11yOverrides = {
         info: sevText('sky'),
       },
     },
+    // Unselected SelectButton/ToggleButton labels: Aura's surface.500 on surface.100 is 4.3:1; 600 reaches AA.
+    togglebutton: {
+      root: { color: 'light-dark({surface.600}, {surface.400})' },
+      icon: { color: 'light-dark({surface.600}, {surface.400})' },
+    },
     message: {
       info: msg('blue'),
       success: msg('green'),
