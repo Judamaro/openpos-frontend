@@ -97,11 +97,14 @@ import { RolesStore } from '../state/roles.store';
             </td>
           </tr>
         </ng-template>
-        <ng-template #emptymessage>
-          @if (!store.loading()) {
-            <app-empty-state icon="pi-shield" [title]="'admin.roles.empty' | transloco" />
-          }
-        </ng-template>
+        <ng-template #emptymessage
+          ><tr>
+            <td colspan="100" class="table-empty">
+              @if (!store.loading()) {
+                <app-empty-state icon="pi-shield" [title]="'admin.roles.empty' | transloco" />
+              }
+            </td></tr
+        ></ng-template>
       </p-table>
     </div>
 

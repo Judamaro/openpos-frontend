@@ -361,8 +361,9 @@ export class PosPage implements OnInit, OnDestroy {
   constructor() {
     this.scanner.scans$.pipe(takeUntilDestroyed()).subscribe((code) => void this.onScan(code));
     effect(() => {
-      const open = this.dialogOpen();
-      untracked(() => (this.scanner.enabled = !open && this.cash.hasOpenSession()));
+      // Both are tracked: the cash session loads after the first run, and the scanner must turn on then.
+      const enabled = !this.dialogOpen() && this.cash.hasOpenSession();
+      untracked(() => (this.scanner.enabled = enabled));
     });
   }
 

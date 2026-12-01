@@ -121,14 +121,17 @@ import { AdjustmentStatus, StockAdjustment } from '../data/models';
             </td>
           </tr>
         </ng-template>
-        <ng-template #emptymessage>
-          @if (list.empty()) {
-            <app-empty-state
-              icon="pi-sliders-h"
-              [title]="'inventory.adjustments.empty' | transloco"
-            />
-          }
-        </ng-template>
+        <ng-template #emptymessage
+          ><tr>
+            <td colspan="100" class="table-empty">
+              @if (list.empty()) {
+                <app-empty-state
+                  icon="pi-sliders-h"
+                  [title]="'inventory.adjustments.empty' | transloco"
+                />
+              }
+            </td></tr
+        ></ng-template>
       </p-table>
       @if (list.hasMore()) {
         <div class="more">

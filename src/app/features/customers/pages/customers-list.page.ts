@@ -105,11 +105,14 @@ const MIN_CHARS = 2;
               <td [attr.data-label]="'customers.cols.email' | transloco">{{ c.email ?? '' }}</td>
             </tr>
           </ng-template>
-          <ng-template #emptymessage>
-            @if (!loading()) {
-              <app-empty-state icon="pi-users" [title]="'customers.none' | transloco" />
-            }
-          </ng-template>
+          <ng-template #emptymessage
+            ><tr>
+              <td colspan="100" class="table-empty">
+                @if (!loading()) {
+                  <app-empty-state icon="pi-users" [title]="'customers.none' | transloco" />
+                }
+              </td></tr
+          ></ng-template>
         </p-table>
       }
     </div>

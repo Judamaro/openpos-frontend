@@ -214,9 +214,9 @@ export class ShellLayoutComponent {
       initialValue: this.breakpoints.isMatched('(min-width: 992px)'),
     },
   );
-  private readonly lang = toSignal(this.i18n.langChanges$, {
-    initialValue: this.i18n.getActiveLang(),
-  });
+  /** Emits once the active language's translations are loaded (and on every language change), so the menus
+   *  re-translate: `translate()` returns the raw key while the file is still loading. */
+  private readonly lang = toSignal(this.i18n.selectTranslation());
 
   protected readonly initials = computed(() =>
     (this.auth.user()?.full_name ?? '')

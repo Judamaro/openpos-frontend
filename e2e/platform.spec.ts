@@ -37,7 +37,7 @@ test.describe('platform', () => {
     await expect(page.getByTestId('api-key-copy')).toBeVisible();
 
     await page.getByTestId('api-key-secret-close').click();
-    await expect(page.getByTestId('api-key-secret-dialog')).toBeHidden();
+    await expect(page.getByTestId('api-key-secret-dialog').getByRole('dialog')).toBeHidden();
     await expect(page.getByText(secret)).toHaveCount(0);
 
     // After a reload only the prefix is listed, never the secret.

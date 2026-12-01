@@ -134,7 +134,7 @@ export function expiryIso(day: string | null, timeZone: string): string | null {
               optionGroupLabel="label"
               optionGroupChildren="items"
               [filter]="true"
-              display="chip"
+              display="comma"
               [maxSelectedLabels]="4"
               [placeholder]="'admin.apiKeys.scopesPlaceholder' | transloco"
               appendTo="body"

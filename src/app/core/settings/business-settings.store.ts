@@ -12,6 +12,8 @@ export class BusinessSettingsStore {
   readonly locale = signal('es-CO');
   readonly timezone = signal('America/Bogota');
   readonly pricesIncludeTax = signal(true);
+  /** Whether a discount needs a reason from the catalog (backend default: true). */
+  readonly requireDiscountReason = signal(true);
 
   apply(
     s: Partial<{
@@ -20,6 +22,7 @@ export class BusinessSettingsStore {
       locale: string;
       timezone: string;
       pricesIncludeTax: boolean;
+      requireDiscountReason: boolean;
     }>,
   ): void {
     if (s.currency !== undefined) this.currency.set(s.currency);
@@ -27,5 +30,7 @@ export class BusinessSettingsStore {
     if (s.locale !== undefined) this.locale.set(s.locale);
     if (s.timezone !== undefined) this.timezone.set(s.timezone);
     if (s.pricesIncludeTax !== undefined) this.pricesIncludeTax.set(s.pricesIncludeTax);
+    if (s.requireDiscountReason !== undefined)
+      this.requireDiscountReason.set(s.requireDiscountReason);
   }
 }

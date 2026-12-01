@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { APIRequestContext, BrowserContext, Page, expect, test } from '@playwright/test';
+import { closeOwnSession, uniquePin } from './helpers';
 
 /**
  * Runs after `setup-and-login.spec.ts`. Prerequisites are created through the API in `beforeAll`: this browser is paired
@@ -13,8 +14,16 @@ test.describe.configure({ mode: 'serial' });
 
 const ADMIN = { username: 'admin', password: 'Str0ng-Passw0rd-2026!' };
 const run = Date.now().toString(36);
-const CASHIER = { username: `pos.cajero.${run}`, password: 'Un-Cajero-Seguro-2026!', pin: '7391' };
-const SUPERVISOR = { username: `pos.sup.${run}`, password: 'Un-Super-Seguro-2026!', pin: '5927' };
+const CASHIER = {
+  username: `pos.cajero.${run}`,
+  password: 'Un-Cajero-Seguro-2026!',
+  pin: uniquePin(),
+};
+const SUPERVISOR = {
+  username: `pos.sup.${run}`,
+  password: 'Un-Super-Seguro-2026!',
+  pin: uniquePin(),
+};
 const ROLE_CASHIER = '01990000-0000-7000-8000-000000000003';
 const ROLE_SUPERVISOR = '01990000-0000-7000-8000-000000000002';
 const SKU = `POS-${run}`.toUpperCase();
@@ -57,6 +66,7 @@ async function api<T>(
 }
 
 let ready: Ready;
+let cashier: { access_token: string } | undefined;
 let context: BrowserContext;
 let page: Page;
 
@@ -143,7 +153,7 @@ test.beforeAll(async ({ browser, request }) => {
   });
 
   // Open the register's cash session as the cashier on the paired terminal (reuse one that is already open).
-  const cashier = await api<{ access_token: string }>(
+  cashier = await api<{ access_token: string }>(
     request,
     'post',
     '/auth/login',
@@ -161,7 +171,7 @@ test.beforeAll(async ({ browser, request }) => {
       'post',
       '/cash-sessions',
       cashier.access_token,
-      { id: uuid7(), register_id: register.id, opening_float: '100000.0000' },
+      { id: uuid7(), register_id: register.id, opening_float: '100000.0000', note: 'E2E float' },
       { 'Idempotency-Key': uuid7(), 'X-Device-Token': paired.device_token },
     );
   }
@@ -174,7 +184,10 @@ test.beforeAll(async ({ browser, request }) => {
   await signInAsCashier(page);
 });
 
-test.afterAll(async () => context?.close());
+test.afterAll(async ({ request }) => {
+  await context?.close();
+  if (cashier && ready) await closeOwnSession(request, ready.device, cashier.access_token);
+});
 
 test.describe('pos', () => {
   test('scanning the same barcode twice keeps ONE line with quantity 2', async () => {
@@ -220,6 +233,8 @@ test.describe('pos', () => {
     await line.getByTestId('line-discount').click();
     await expect(page.getByTestId('discount-value')).toBeVisible();
     await page.getByTestId('discount-value').locator('input').fill('20');
+    await page.getByTestId('discount-reason').click();
+    await page.getByRole('option').first().click();
     await expect(page.getByTestId('discount-submit').locator('button')).toBeEnabled();
     await page.getByTestId('discount-submit').click();
 

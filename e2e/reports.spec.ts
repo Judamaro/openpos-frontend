@@ -11,6 +11,8 @@ import {
   createUser,
   pairTerminal,
   signIn,
+  uniquePin,
+  closeOwnSession,
 } from './helpers';
 
 /**
@@ -24,7 +26,11 @@ import {
 test.describe.configure({ mode: 'serial' });
 
 const run = Date.now().toString(36);
-const CASHIER = { username: `rep.cajero.${run}`, password: 'Un-Cajero-Seguro-2026!', pin: '7391' };
+const CASHIER = {
+  username: `rep.cajero.${run}`,
+  password: 'Un-Cajero-Seguro-2026!',
+  pin: uniquePin(),
+};
 const SKU = `REP-${run}`.toUpperCase();
 
 let device: Device;
@@ -38,6 +44,8 @@ test.beforeAll(async ({ browser, request }) => {
   await createProduct(request, admin, `Producto reportes ${run}`, SKU, 8000);
   const cashierToken = await cashierSession(request, device, CASHIER);
   await completeSale(request, cashierToken, device, SKU);
+  // Free the register for the next spec's cashier (the reports read the completed sale, not the session).
+  await closeOwnSession(request, device, cashierToken);
 
   context = await browser.newContext({ locale: 'es-CO' });
   await context.addInitScript((d) => {
@@ -50,6 +58,8 @@ test.afterAll(async () => context?.close());
 
 test.describe('dashboard and reports', () => {
   test('admin dashboard shows KPIs that include the sale', async () => {
+    // The backend caches the dashboard for 60 s (an earlier spec may have warmed it), so poll past that.
+    test.setTimeout(120_000);
     await signIn(page, ADMIN, /\/dashboard$/);
     await expect(page.getByTestId('dash-kpis')).toBeVisible({ timeout: 15_000 });
     await expect(async () => {

@@ -138,7 +138,7 @@ const sameIds = (a: string[] | null, b: string[] | null): boolean =>
                   optionLabel="name"
                   optionValue="id"
                   appendTo="body"
-                  display="chip"
+                  display="comma"
                 />
               </div>
             }

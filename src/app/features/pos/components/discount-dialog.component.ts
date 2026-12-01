@@ -21,6 +21,7 @@ import { SelectButtonModule } from 'primeng/selectbutton';
 import { firstValueFrom } from 'rxjs';
 import { isApiError } from '@core/api/problem';
 import { AuthStore } from '@core/auth/auth.store';
+import { BusinessSettingsStore } from '@core/settings/business-settings.store';
 import { apiErrorMessage } from '@shared/forms/api-error-message';
 import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { DiscountKind, DiscountReason, SaleLine } from '@shared/sales/sale.models';
@@ -162,6 +163,7 @@ export class DiscountDialogComponent implements OnInit {
   protected readonly store = inject(PosStore);
   private readonly sales = inject(SalesApi);
   private readonly auth = inject(AuthStore);
+  private readonly settings = inject(BusinessSettingsStore);
   private readonly i18n = inject(TranslocoService);
 
   readonly visible = model(false);
@@ -182,7 +184,8 @@ export class DiscountDialogComponent implements OnInit {
   protected readonly maxPercent = computed(() => this.auth.limits()?.max_discount_percent ?? null);
   protected readonly canApply = computed(() => {
     const v = parseDecimal(this.value());
-    return !!v && v.gt(0) && (this.kind() !== 'PERCENT' || v.lte(100));
+    const reasonOk = !!this.reason() || !this.settings.requireDiscountReason();
+    return !!v && v.gt(0) && (this.kind() !== 'PERCENT' || v.lte(100)) && reasonOk;
   });
   protected readonly hasCurrent = computed(
     () => !!(this.line() ? this.line()?.discount : this.store.sale()?.document_discount),

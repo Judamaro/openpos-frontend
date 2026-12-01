@@ -277,11 +277,14 @@ import { UsersApi } from '../data/users.api';
             </td>
           </tr>
         </ng-template>
-        <ng-template #emptymessage>
-          @if (!loading()) {
-            <app-empty-state icon="pi-history" [title]="'admin.audit.empty' | transloco" />
-          }
-        </ng-template>
+        <ng-template #emptymessage
+          ><tr>
+            <td colspan="100" class="table-empty">
+              @if (!loading()) {
+                <app-empty-state icon="pi-history" [title]="'admin.audit.empty' | transloco" />
+              }
+            </td></tr
+        ></ng-template>
       </p-table>
       @if (nextCursor()) {
         <div class="more">

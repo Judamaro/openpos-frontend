@@ -14,6 +14,8 @@ import {
   rawApi,
   signIn,
   uuid7,
+  uniquePin,
+  closeOwnSession,
 } from './helpers';
 
 /**
@@ -28,8 +30,16 @@ import {
 test.describe.configure({ mode: 'serial' });
 
 const run = Date.now().toString(36);
-const CASHIER = { username: `ven.cajero.${run}`, password: 'Un-Cajero-Seguro-2026!', pin: '7391' };
-const SUPERVISOR = { username: `ven.sup.${run}`, password: 'Un-Super-Seguro-2026!', pin: '5927' };
+const CASHIER = {
+  username: `ven.cajero.${run}`,
+  password: 'Un-Cajero-Seguro-2026!',
+  pin: uniquePin(),
+};
+const SUPERVISOR = {
+  username: `ven.sup.${run}`,
+  password: 'Un-Super-Seguro-2026!',
+  pin: uniquePin(),
+};
 const SKU = `VEN-${run}`.toUpperCase();
 
 let device: Device;
@@ -62,7 +72,10 @@ test.beforeAll(async ({ browser, request }) => {
   await signIn(page, CASHIER, /\/pos$/);
 });
 
-test.afterAll(async () => context?.close());
+test.afterAll(async ({ request }) => {
+  await context?.close();
+  if (cashierToken) await closeOwnSession(request, device, cashierToken);
+});
 
 test.describe('sales history', () => {
   test('search by ticket number finds the sale', async () => {
@@ -86,7 +99,7 @@ test.describe('sales history', () => {
       timeout: 15_000,
     });
     await page.getByTestId('sale-reprint').click();
-    const dialog = page.getByTestId('reprint-dialog');
+    const dialog = page.getByTestId('reprint-dialog').getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 15_000 });
     await expect(dialog.getByTestId('receipt-copy')).toContainText('COPIA');
     await expect(page.getByTestId('sale-reprint-count')).toHaveText('1', { timeout: 15_000 });
@@ -95,7 +108,7 @@ test.describe('sales history', () => {
   test('a cashier voids a sale with a supervisor override: VOIDED and ANULADA', async () => {
     await page.goto(`/sales/${saleA.id}`);
     await page.getByTestId('sale-void').click();
-    await expect(page.getByTestId('void-dialog')).toBeVisible();
+    await expect(page.getByTestId('void-dialog').getByRole('dialog')).toBeVisible();
 
     await page.getByTestId('void-reason').click();
     await page.getByRole('option').first().click();

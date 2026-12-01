@@ -214,11 +214,14 @@ const dateRange = (g: AbstractControl): ValidationErrors | null => {
             </td>
           </tr>
         </ng-template>
-        <ng-template #emptymessage>
-          @if (list.empty() && searched()) {
-            <app-empty-state icon="pi-receipt" [title]="'salesHistory.empty' | transloco" />
-          }
-        </ng-template>
+        <ng-template #emptymessage
+          ><tr>
+            <td colspan="100" class="table-empty">
+              @if (list.empty() && searched()) {
+                <app-empty-state icon="pi-receipt" [title]="'salesHistory.empty' | transloco" />
+              }
+            </td></tr
+        ></ng-template>
       </p-table>
       @if (list.hasMore()) {
         <div class="more">

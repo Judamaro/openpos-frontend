@@ -70,9 +70,9 @@ const DEFAULT_LOCK_SECONDS = 60;
         <p-message severity="error" data-testid="pin-error">{{ error()! }}</p-message>
       } @else {
         <p class="hint">{{ 'auth.pin.pickUser' | transloco }}</p>
-        <div class="grid" role="list">
+        <div class="grid" role="group" [attr.aria-label]="'auth.pin.title' | transloco">
           @for (c of cashiers(); track c.id) {
-            <button type="button" class="card" role="listitem" (click)="select(c)">
+            <button type="button" class="card" (click)="select(c)">
               <p-avatar [label]="initials(c)" shape="circle" size="large" />
               <span class="card__name">{{ c.full_name }}</span>
             </button>

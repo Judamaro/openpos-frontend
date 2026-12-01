@@ -154,11 +154,14 @@ type View = 'alerts' | 'reorder';
               </td>
             </tr>
           </ng-template>
-          <ng-template #emptymessage>
-            @if (alerts.empty()) {
-              <app-empty-state icon="pi-bell" [title]="'inventory.alerts.empty' | transloco" />
-            }
-          </ng-template>
+          <ng-template #emptymessage
+            ><tr>
+              <td colspan="100" class="table-empty">
+                @if (alerts.empty()) {
+                  <app-empty-state icon="pi-bell" [title]="'inventory.alerts.empty' | transloco" />
+                }
+              </td></tr
+          ></ng-template>
         </p-table>
         @if (alerts.hasMore()) {
           <div class="more">
@@ -218,14 +221,17 @@ type View = 'alerts' | 'reorder';
               </td>
             </tr>
           </ng-template>
-          <ng-template #emptymessage>
-            @if (!reorderLoading() && !reorderError()) {
-              <app-empty-state
-                icon="pi-shopping-bag"
-                [title]="'inventory.alerts.reorderEmpty' | transloco"
-              />
-            }
-          </ng-template>
+          <ng-template #emptymessage
+            ><tr>
+              <td colspan="100" class="table-empty">
+                @if (!reorderLoading() && !reorderError()) {
+                  <app-empty-state
+                    icon="pi-shopping-bag"
+                    [title]="'inventory.alerts.reorderEmpty' | transloco"
+                  />
+                }
+              </td></tr
+          ></ng-template>
         </p-table>
       </div>
     }

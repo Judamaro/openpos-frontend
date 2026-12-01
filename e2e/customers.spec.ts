@@ -28,7 +28,7 @@ test.afterAll(async () => page?.context().close());
 async function openNewForm(): Promise<void> {
   await page.goto('/customers');
   await page.getByTestId('customer-new').click();
-  await expect(page.getByTestId('customer-form-dialog')).toBeVisible();
+  await expect(page.getByTestId('customer-form-dialog').getByRole('dialog')).toBeVisible();
 }
 
 async function fillDocument(): Promise<void> {
@@ -75,14 +75,16 @@ test.describe('customers', () => {
     await page.getByTestId('customer-edit').click();
     await page.locator('#cf-ci').fill('Medellín');
     await page.getByTestId('customer-form-save').click();
-    await expect(page.getByTestId('customer-form-dialog')).toBeHidden({ timeout: 15_000 });
+    await expect(page.getByTestId('customer-form-dialog').getByRole('dialog')).toBeHidden({
+      timeout: 15_000,
+    });
     await expect(page.getByTestId('customer-card')).toContainText('Medellín');
   });
 
   test('anonymize needs the typed confirmation', async () => {
     await page.goto(customerUrl);
     await page.getByTestId('customer-anonymize').click();
-    await expect(page.getByTestId('anonymize-dialog')).toBeVisible();
+    await expect(page.getByTestId('anonymize-dialog').getByRole('dialog')).toBeVisible();
     await expect(page.getByTestId('anonymize-confirm').locator('button')).toBeDisabled();
     await page.getByTestId('anonymize-typed').fill('ANONIMIZAR');
     await expect(page.getByTestId('anonymize-confirm').locator('button')).toBeEnabled();

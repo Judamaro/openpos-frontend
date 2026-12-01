@@ -51,13 +51,13 @@ export const appConfig: ApplicationConfig = {
     ConfirmationService,
     provideAppInitializer(() => {
       inject(ThemeService); // applies the persisted theme before first paint
-      inject(LanguageService).init();
+      const translations = inject(LanguageService).init();
       inject(FocusReturnService); // restores keyboard focus when a modal closes
       inject(HeartbeatService);
       inject(IdleLockService);
       inject(BusinessSettingsLoader); // loads currency/locale/timezone once a session starts
       // Restore the session from the stored refresh token before the router runs the guards.
-      return inject(SessionService).restore();
+      return Promise.all([translations, inject(SessionService).restore()]).then(() => undefined);
     }),
   ],
 };

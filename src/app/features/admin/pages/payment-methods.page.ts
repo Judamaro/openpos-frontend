@@ -88,11 +88,17 @@ import { PaymentMethodsApi } from '../data/payment-methods.api';
             </td>
           </tr>
         </ng-template>
-        <ng-template #emptymessage>
-          @if (!loading()) {
-            <app-empty-state icon="pi-credit-card" [title]="'admin.payments.empty' | transloco" />
-          }
-        </ng-template>
+        <ng-template #emptymessage
+          ><tr>
+            <td colspan="100" class="table-empty">
+              @if (!loading()) {
+                <app-empty-state
+                  icon="pi-credit-card"
+                  [title]="'admin.payments.empty' | transloco"
+                />
+              }
+            </td></tr
+        ></ng-template>
       </p-table>
     </div>
     <app-payment-method-dialog

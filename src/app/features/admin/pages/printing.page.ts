@@ -118,14 +118,17 @@ import { PrintingApi } from '../data/printing.api';
               </td>
             </tr>
           </ng-template>
-          <ng-template #emptymessage>
-            @if (!loading()) {
-              <app-empty-state
-                icon="pi-print"
-                [title]="'admin.printing.printers.empty' | transloco"
-              />
-            }
-          </ng-template>
+          <ng-template #emptymessage
+            ><tr>
+              <td colspan="100" class="table-empty">
+                @if (!loading()) {
+                  <app-empty-state
+                    icon="pi-print"
+                    [title]="'admin.printing.printers.empty' | transloco"
+                  />
+                }
+              </td></tr
+          ></ng-template>
         </p-table>
       </div>
     </section>
@@ -210,14 +213,17 @@ import { PrintingApi } from '../data/printing.api';
               </td>
             </tr>
           </ng-template>
-          <ng-template #emptymessage>
-            @if (!loading()) {
-              <app-empty-state
-                icon="pi-file"
-                [title]="'admin.printing.templates.empty' | transloco"
-              />
-            }
-          </ng-template>
+          <ng-template #emptymessage
+            ><tr>
+              <td colspan="100" class="table-empty">
+                @if (!loading()) {
+                  <app-empty-state
+                    icon="pi-file"
+                    [title]="'admin.printing.templates.empty' | transloco"
+                  />
+                }
+              </td></tr
+          ></ng-template>
         </p-table>
       </div>
     </section>

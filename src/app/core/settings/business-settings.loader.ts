@@ -55,6 +55,7 @@ export class BusinessSettingsLoader {
       locale: s.locale,
       timezone: s.timezone,
       pricesIncludeTax: s.prices_include_tax,
+      requireDiscountReason: s.require_discount_reason,
     });
     await this.applyCurrency(s.base_currency);
   }

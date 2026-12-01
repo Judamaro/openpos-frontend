@@ -112,11 +112,15 @@ import { mapSaveError } from '../data/save-error';
             <td [attr.data-label]="'catalog.price.reason' | transloco">{{ h.reason || '—' }}</td>
           </tr>
         </ng-template>
-        <ng-template #emptymessage>
-          @if (!history.loading()) {
-            <p class="field-hint">{{ 'catalog.price.noHistory' | transloco }}</p>
-          }
-        </ng-template>
+        <ng-template #emptymessage
+          ><tr>
+            <td colspan="100" class="table-empty">
+              @if (!history.loading()) {
+                <p class="field-hint">{{ 'catalog.price.noHistory' | transloco }}</p>
+              }
+            </td>
+          </tr></ng-template
+        >
       </p-table>
       @if (history.hasMore()) {
         <div class="more">

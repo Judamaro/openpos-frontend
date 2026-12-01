@@ -235,11 +235,17 @@ import { CustomerFormDialogComponent } from '../components/customer-form-dialog.
               </td>
             </tr>
           </ng-template>
-          <ng-template #emptymessage>
-            @if (history.empty()) {
-              <app-empty-state icon="pi-receipt" [title]="'customers.history.empty' | transloco" />
-            }
-          </ng-template>
+          <ng-template #emptymessage
+            ><tr>
+              <td colspan="100" class="table-empty">
+                @if (history.empty()) {
+                  <app-empty-state
+                    icon="pi-receipt"
+                    [title]="'customers.history.empty' | transloco"
+                  />
+                }
+              </td></tr
+          ></ng-template>
         </p-table>
         @if (history.hasMore()) {
           <div class="more">

@@ -137,9 +137,15 @@ import { Branch, Register, Terminal } from '../data/models';
                   </td>
                 </tr>
               </ng-template>
-              <ng-template #emptymessage>
-                <small class="field-hint">{{ 'admin.branches.terminal.empty' | transloco }}</small>
-              </ng-template>
+              <ng-template #emptymessage
+                ><tr>
+                  <td colspan="100" class="table-empty">
+                    <small class="field-hint">{{
+                      'admin.branches.terminal.empty' | transloco
+                    }}</small>
+                  </td>
+                </tr></ng-template
+              >
             </p-table>
           </article>
         } @empty {

@@ -107,14 +107,17 @@ import { TaxRateDialogComponent } from './tax-rate-dialog.component';
             </td>
           </tr>
         </ng-template>
-        <ng-template #emptymessage>
-          @if (!loading()) {
-            <app-empty-state
-              icon="pi-percentage"
-              [title]="'catalog.taxes.rates.empty' | transloco"
-            />
-          }
-        </ng-template>
+        <ng-template #emptymessage
+          ><tr>
+            <td colspan="100" class="table-empty">
+              @if (!loading()) {
+                <app-empty-state
+                  icon="pi-percentage"
+                  [title]="'catalog.taxes.rates.empty' | transloco"
+                />
+              }
+            </td></tr
+        ></ng-template>
       </p-table>
     </div>
     <app-tax-rate-dialog

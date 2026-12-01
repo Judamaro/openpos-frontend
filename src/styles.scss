@@ -125,6 +125,26 @@
       }
     }
   }
+  /* Empty-state row of a p-table (#emptymessage): a real row/cell so the table keeps valid ARIA children. */
+  .p-datatable-tbody > tr > td.table-empty {
+    text-align: center;
+    &:empty {
+      padding: 0;
+      border: 0;
+    }
+  }
+  @media (max-width: 767px) {
+    .stack-table .p-datatable-tbody > tr:has(> td.table-empty) {
+      border: 0;
+    }
+    .stack-table .p-datatable-tbody > tr > td.table-empty {
+      display: block;
+      text-align: center;
+      &::before {
+        content: none;
+      }
+    }
+  }
   /* Wide tables scroll horizontally between the stacked-card breakpoint and large screens. */
   .stack-table .p-datatable-table-container {
     overflow-x: auto;

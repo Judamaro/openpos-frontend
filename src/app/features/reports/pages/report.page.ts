@@ -105,7 +105,7 @@ import { ReportsApi } from '../data/reports.api';
           optionValue="value"
           [selectionLimit]="maxDimensions"
           [showToggleAll]="false"
-          display="chip"
+          display="comma"
           appendTo="body"
           data-testid="report-group-by"
         />
@@ -119,7 +119,7 @@ import { ReportsApi } from '../data/reports.api';
           [options]="metricOptions()"
           optionLabel="label"
           optionValue="value"
-          display="chip"
+          display="comma"
           appendTo="body"
           data-testid="report-metrics"
         />
@@ -235,9 +235,12 @@ import { ReportsApi } from '../data/reports.api';
               }
             </tr>
           </ng-template>
-          <ng-template #emptymessage>
-            <app-empty-state icon="pi-chart-bar" [title]="'reports.empty' | transloco" />
-          </ng-template>
+          <ng-template #emptymessage
+            ><tr>
+              <td colspan="100" class="table-empty">
+                <app-empty-state icon="pi-chart-bar" [title]="'reports.empty' | transloco" />
+              </td></tr
+          ></ng-template>
         </p-table>
       </div>
     }

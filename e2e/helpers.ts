@@ -6,6 +6,20 @@ export const ADMIN = { username: 'admin', password: 'Str0ng-Passw0rd-2026!' };
 export const ROLE_CASHIER = '01990000-0000-7000-8000-000000000003';
 export const ROLE_SUPERVISOR = '01990000-0000-7000-8000-000000000002';
 
+/**
+ * A random non-trivial 6-digit PIN. PINs must be unique among the users of a branch (the backend answers
+ * `pin_not_allowed` otherwise), so every spec run creates its users with fresh PINs.
+ */
+export function uniquePin(): string {
+  for (;;) {
+    const pin = Array.from({ length: 6 }, () => Math.floor(Math.random() * 10)).join('');
+    const d = [...pin].map(Number);
+    const run = (step: number) => d.every((v, i) => i === 0 || v === (d[i - 1] + step + 10) % 10);
+    const block = [1, 2, 3].some((n) => [...pin].every((c, i) => c === pin[i % n]));
+    if (!run(1) && !run(-1) && !block) return pin;
+  }
+}
+
 /** Minimal UUID v7 (the API requires v7 for client-generated ids). */
 export function uuid7(): string {
   const hex = (n: number, len: number) => n.toString(16).padStart(len, '0');
@@ -30,10 +44,20 @@ export async function api<T>(
   data?: unknown,
   extra: Record<string, string> = {},
 ): Promise<T> {
-  const res = await request[method](`/api/v1${path}`, {
-    data,
-    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extra },
-  });
+  const send = () =>
+    request[method](`/api/v1${path}`, {
+      data,
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extra },
+    });
+  let res = await send();
+  // The API rate-limits some endpoints (e.g. /terminals/pair): honour retry_after_seconds a few times.
+  for (let i = 0; i < 3 && res.status() === 429; i++) {
+    const wait = Number(
+      ((await res.json()) as { retry_after_seconds?: number }).retry_after_seconds ?? 2,
+    );
+    await new Promise((r) => setTimeout(r, (wait + 1) * 1000));
+    res = await send();
+  }
   expect(res.ok(), `${method} ${path} -> ${res.status()} ${await res.text()}`).toBeTruthy();
   return (res.status() === 204 ? null : await res.json()) as T;
 }
@@ -141,20 +165,26 @@ export async function cashierSession(
     { 'X-Device-Token': device.device_token },
   );
   const token = login.access_token;
-  const current = await request.get(`/api/v1/registers/${device.register_id}/current-session`, {
-    headers: { Authorization: `Bearer ${token}` },
+  // Open the register's session unless one is already open (possibly by another spec's cashier on the same
+  // terminal: the cashier may not be allowed to read it, so the 409 SESSION_ALREADY_OPEN is the reliable signal).
+  const res = await request.post('/api/v1/cash-sessions', {
+    data: {
+      id: uuid7(),
+      register_id: device.register_id,
+      opening_float: '100000.0000',
+      note: 'E2E float',
+    },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Idempotency-Key': uuid7(),
+      'X-Device-Token': device.device_token,
+    },
   });
-  const open = current.ok() && (await current.json()).status === 'OPEN';
-  if (!open) {
-    await api(
-      request,
-      'post',
-      '/cash-sessions',
-      token,
-      { id: uuid7(), register_id: device.register_id, opening_float: '100000.0000' },
-      { 'Idempotency-Key': uuid7(), 'X-Device-Token': device.device_token },
-    );
-  }
+  const alreadyOpen = res.status() === 409 && (await res.json()).code === 'SESSION_ALREADY_OPEN';
+  expect(
+    res.ok() || alreadyOpen,
+    `post /cash-sessions -> ${res.status()} ${await res.text()}`,
+  ).toBeTruthy();
   return token;
 }
 
@@ -225,4 +255,51 @@ export async function signIn(
   await page.locator('#password').fill(user.password);
   await page.getByTestId('login-submit').click();
   await expect(page).toHaveURL(landing, { timeout: 30_000 });
+}
+
+/**
+ * Closes the register's session opened by this cashier (start-closing → declare the expected cash → close), so the
+ * next spec's cashier can open its own: the backend does not let a cashier sell in another cashier's session.
+ * Best effort: a failure here is logged, not thrown, so it never hides the real test result.
+ */
+export async function closeOwnSession(
+  request: APIRequestContext,
+  device: Device,
+  token: string,
+): Promise<void> {
+  const headers = { Authorization: `Bearer ${token}`, 'X-Device-Token': device.device_token };
+  const current = await request.get(`/api/v1/registers/${device.register_id}/current-session`, {
+    headers,
+  });
+  if (!current.ok()) return;
+  const session = (await current.json()) as { id: string; status: string };
+  if (session.status !== 'OPEN') return;
+  const base = `/api/v1/cash-sessions/${session.id}`;
+  const started = await request.post(`${base}/start-closing`, { headers });
+  if (!started.ok()) return console.warn('start-closing', started.status(), await started.text());
+  // Blind close hides the expected cash until a declaration: declare once to learn it, then declare it exactly.
+  const declare = (counted: string) =>
+    request.post(`${base}/declare`, { headers, data: { counted_cash: counted } });
+  const first = await declare('0');
+  if (!first.ok()) return console.warn('declare', first.status(), await first.text());
+  const expected = ((await first.json()) as { expected_cash: string }).expected_cash;
+  const declared = await declare(expected);
+  if (!declared.ok()) return console.warn('declare', declared.status(), await declared.text());
+  let closed = await request.post(`${base}/close`, { headers, data: { note: 'E2E cleanup' } });
+  if (closed.status() === 409) {
+    // OPEN_SALES_PENDING: discard the drafts a test left behind, then close again.
+    const body = (await closed.json()) as { code?: string; sale_ids?: string[] };
+    if (body.code === 'OPEN_SALES_PENDING') {
+      for (const id of body.sale_ids ?? []) {
+        const sale = (await (await request.get(`/api/v1/sales/${id}`, { headers })).json()) as {
+          version: number;
+        };
+        await request.post(`/api/v1/sales/${id}/discard`, {
+          headers: { ...headers, 'If-Match': `"${sale.version}"` },
+        });
+      }
+      closed = await request.post(`${base}/close`, { headers, data: { note: 'E2E cleanup' } });
+    }
+  }
+  if (!closed.ok()) console.warn('close', closed.status(), await closed.text());
 }

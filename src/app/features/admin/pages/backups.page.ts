@@ -120,11 +120,14 @@ import { Backup } from '../data/platform.models';
             </td>
           </tr>
         </ng-template>
-        <ng-template #emptymessage>
-          @if (!loading()) {
-            <app-empty-state icon="pi-database" [title]="'admin.backups.empty' | transloco" />
-          }
-        </ng-template>
+        <ng-template #emptymessage
+          ><tr>
+            <td colspan="100" class="table-empty">
+              @if (!loading()) {
+                <app-empty-state icon="pi-database" [title]="'admin.backups.empty' | transloco" />
+              }
+            </td></tr
+        ></ng-template>
       </p-table>
       @if (nextCursor()) {
         <div class="more">

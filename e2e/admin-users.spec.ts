@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Page, expect, test } from '@playwright/test';
+import { uniquePin } from './helpers';
 
 /**
  * Runs after `setup-and-login.spec.ts` (Playwright project dependency): the system is installed and the
@@ -10,7 +11,7 @@ const CASHIER = {
   username: 'cajero.e2e',
   fullName: 'Cajero E2E',
   password: 'Un-Cajero-Seguro-2026!',
-  pin: '7391',
+  pin: uniquePin(),
 };
 
 async function signIn(page: Page): Promise<void> {
@@ -38,7 +39,7 @@ test.describe('admin: users', () => {
     await page.getByTestId('add-role').click();
     await page.getByTestId('role-select-0').click();
     await page
-      .getByRole('option', { name: /cajero/i })
+      .getByRole('option', { name: /cajero|cashier/i })
       .first()
       .click();
 

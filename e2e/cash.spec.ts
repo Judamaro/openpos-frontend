@@ -23,7 +23,9 @@ test.describe('cash: open, movement and closing with difference', () => {
 
     // Admin without a paired terminal: choose the register when asked.
     const select = page.getByTestId('cash-register-select');
-    if (await select.isVisible({ timeout: 5_000 }).catch(() => false)) {
+    // isVisible() does not wait, so wait for either the selector or the open button to appear.
+    await expect(select.or(page.getByTestId('cash-open'))).toBeVisible({ timeout: 10_000 });
+    if (await select.isVisible()) {
       await select.click();
       await page.getByRole('option').first().click();
     }
