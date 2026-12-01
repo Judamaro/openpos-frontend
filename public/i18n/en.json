@@ -50,7 +50,10 @@
     "inventoryInitial": "Initial stock",
     "inventoryAlerts": "Alerts",
     "inventoryDiscrepancies": "Discrepancies",
-    "inventorySettings": "Settings"
+    "inventorySettings": "Settings",
+    "reportsSales": "Sales",
+    "reportsPayments": "Payments",
+    "reportsCashDifferences": "Cash differences"
   },
   "features": {
     "setup": "Initial setup",
@@ -169,7 +172,12 @@
     "VOID_AMOUNT_ABOVE_LIMIT": "The amount is above the authorized void limit.",
     "SESSION_CLOSED": "The sale belongs to a closed cash session.",
     "OVERRIDE_INVALID": "The supervisor authorization was already used, expired or does not match this action. Request a new one.",
-    "SYSTEM_CUSTOMER_IMMUTABLE": "The \"Consumidor final\" customer cannot be changed or anonymized."
+    "SYSTEM_CUSTOMER_IMMUTABLE": "The \"Consumidor final\" customer cannot be changed or anonymized.",
+    "TOO_MANY_DIMENSIONS": "At most 2 dimensions.",
+    "INVALID_METRIC": "Invalid metric.",
+    "DATE_RANGE_TOO_LARGE": "The range cannot exceed 366 days.",
+    "EXPORT_NOT_READY": "The export is not ready yet.",
+    "EXPORT_EXPIRED": "The export file expired (24 hours)."
   },
   "auth": {
     "fields": {
@@ -1372,6 +1380,163 @@
       "keyword": "ANONYMIZE",
       "confirm": "Anonymize",
       "done": "Customer anonymized"
+    }
+  },
+  "exports": {
+    "generating": "Generating the export…",
+    "downloading": "Downloading…",
+    "done": "Export downloaded.",
+    "cancelled": "Export cancelled.",
+    "expired": "The file expired (kept for 24 hours). Generate the export again.",
+    "failed": "The export failed.",
+    "retry": "Retry"
+  },
+  "dashboard": {
+    "title": "Home",
+    "period": {
+      "label": "Period",
+      "today": "Today",
+      "7d": "7 days",
+      "30d": "30 days",
+      "mtd": "Month to date"
+    },
+    "branch": "Branch",
+    "allBranches": "All branches",
+    "refresh": "Refresh",
+    "noAccess": "You have no access to the dashboard.",
+    "backupOverdue": "The automatic backup is overdue.",
+    "lastBackup": "last",
+    "goAdmin": "Go to administration",
+    "kpi": {
+      "netSales": "Net sales",
+      "salesCount": "Sales",
+      "avgTicket": "Average ticket",
+      "units": "Units",
+      "margin": "Gross margin"
+    },
+    "noComparison": "No comparison base",
+    "vsPrevious": "vs. the same window one week earlier",
+    "prevWindow": "Previous week",
+    "salesByHour": "Sales by hour",
+    "salesByHourHint": "Net sales of today by hour (business timezone).",
+    "noSales": "No sales yet.",
+    "paymentMix": "Payment mix",
+    "viewPayments": "View payments report",
+    "topProducts": "Top products",
+    "viewSales": "View sales report",
+    "openRegisters": "Open registers",
+    "noOpenRegisters": "No open registers.",
+    "goCash": "Go to cash",
+    "stockAlerts": "Stock alerts",
+    "viewAlerts": "View alerts",
+    "cashDifferences": "Cash differences (week)",
+    "sinceWeek": "Since",
+    "surplus": "Surplus",
+    "shortage": "Shortage",
+    "net": "Net",
+    "outOfTolerance": "Out of tolerance",
+    "viewDifferences": "View differences report"
+  },
+  "reports": {
+    "sales": {
+      "title": "Sales report",
+      "subtitle": "Net sales by day, branch, register, cashier, category or product."
+    },
+    "payments": {
+      "title": "Payments report",
+      "subtitle": "What was collected by payment method, net of voided sales."
+    },
+    "filters": {
+      "from": "From",
+      "to": "To",
+      "groupBy": "Group by",
+      "groupByHint": "At most 2 dimensions.",
+      "metrics": "Metrics",
+      "basis": "Date basis",
+      "branch": "Branch",
+      "allBranches": "All",
+      "run": "Run"
+    },
+    "errors": {
+      "rangeRequired": "Enter the from and to dates.",
+      "rangeOrder": "The start date cannot be after the end date.",
+      "rangeTooLarge": "The range cannot exceed 366 days.",
+      "tooManyDimensions": "At most 2 dimensions.",
+      "invalidDimension": "Invalid dimension.",
+      "noMetrics": "Choose at least one metric.",
+      "invalidMetric": "Invalid metric."
+    },
+    "dimension": {
+      "day": "Day",
+      "week": "Week",
+      "month": "Month",
+      "branch": "Branch",
+      "register": "Register",
+      "cashier": "Cashier",
+      "category": "Category",
+      "variant": "Product",
+      "method": "Payment method"
+    },
+    "metric": {
+      "sales_count": "Sales",
+      "units": "Units",
+      "gross": "Gross",
+      "discounts": "Discounts",
+      "net": "Net",
+      "tax": "Tax",
+      "total": "Total",
+      "avg_ticket": "Average ticket",
+      "voids_count": "Voids",
+      "voids_amount": "Voided amount",
+      "amount": "Amount",
+      "count": "Payments",
+      "refunded_amount": "Refunded"
+    },
+    "basis": {
+      "sale_date": "Sale date",
+      "accounting_date": "Accounting date (voids)"
+    },
+    "totals": "Total",
+    "empty": "No data for the chosen range.",
+    "export": {
+      "csv": "CSV",
+      "pdf": "PDF",
+      "delimiter": "CSV delimiter",
+      "pageSize": "PDF page size",
+      "error": "Could not export",
+      "delimiters": {
+        "comma": "Comma (,)",
+        "semicolon": "Semicolon (;)",
+        "tab": "Tab",
+        "pipe": "Pipe (|)"
+      }
+    },
+    "cashDifferences": {
+      "title": "Cash differences",
+      "subtitle": "Closed sessions with their surplus or shortage.",
+      "onlyOut": "Only out of tolerance",
+      "views": {
+        "sessions": "By session",
+        "cashier": "By cashier"
+      },
+      "cols": {
+        "register": "Register",
+        "cashier": "Cashier",
+        "closedAt": "Closed",
+        "expected": "Expected",
+        "counted": "Counted",
+        "difference": "Difference",
+        "status": "Status",
+        "approvedBy": "Approved by",
+        "sessions": "Sessions",
+        "voids": "Authorized voids"
+      },
+      "surplus": "Surplus",
+      "shortage": "Shortage",
+      "net": "Net",
+      "outCount": "Out of tolerance",
+      "outOfTolerance": "Out of tolerance",
+      "withinTolerance": "Within tolerance"
     }
   }
 }

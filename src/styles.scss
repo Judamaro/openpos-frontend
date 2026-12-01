@@ -56,13 +56,15 @@
       .p-datatable-thead {
         display: none;
       }
-      .p-datatable-tbody > tr {
+      .p-datatable-tbody > tr,
+      .p-datatable-tfoot > tr {
         display: block;
         margin-bottom: 0.75rem;
         border: 1px solid var(--p-content-border-color);
         border-radius: var(--p-content-border-radius);
       }
-      .p-datatable-tbody > tr > td {
+      .p-datatable-tbody > tr > td,
+      .p-datatable-tfoot > tr > td {
         display: flex;
         justify-content: space-between;
         align-items: center;

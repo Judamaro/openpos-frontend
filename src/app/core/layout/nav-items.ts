@@ -113,7 +113,27 @@ export const NAV_ITEMS: readonly NavItem[] = [
     key: 'nav.reports',
     icon: 'pi pi-chart-bar',
     route: '/reports',
-    permission: 'reports.sales.read',
+    permission: null,
+    children: [
+      {
+        key: 'nav.reportsSales',
+        icon: 'pi pi-chart-bar',
+        route: '/reports/sales',
+        permission: 'reports.sales.read',
+      },
+      {
+        key: 'nav.reportsPayments',
+        icon: 'pi pi-credit-card',
+        route: '/reports/payments',
+        permission: 'reports.sales.read',
+      },
+      {
+        key: 'nav.reportsCashDifferences',
+        icon: 'pi pi-wallet',
+        route: '/reports/cash-differences',
+        permission: 'reports.cash.read',
+      },
+    ],
   },
   {
     key: 'nav.admin',

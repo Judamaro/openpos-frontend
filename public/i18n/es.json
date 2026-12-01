@@ -50,7 +50,10 @@
     "inventoryInitial": "Carga inicial",
     "inventoryAlerts": "Alertas",
     "inventoryDiscrepancies": "Discrepancias",
-    "inventorySettings": "Configuración"
+    "inventorySettings": "Configuración",
+    "reportsSales": "Ventas",
+    "reportsPayments": "Pagos",
+    "reportsCashDifferences": "Diferencias de caja"
   },
   "features": {
     "setup": "Configuración inicial",
@@ -169,7 +172,12 @@
     "VOID_AMOUNT_ABOVE_LIMIT": "El monto supera el límite de anulación autorizado.",
     "SESSION_CLOSED": "La venta pertenece a una caja cerrada.",
     "OVERRIDE_INVALID": "La autorización del supervisor ya se usó, venció o no corresponde a esta acción. Solicita una nueva.",
-    "SYSTEM_CUSTOMER_IMMUTABLE": "El cliente «Consumidor final» no se puede modificar ni anonimizar."
+    "SYSTEM_CUSTOMER_IMMUTABLE": "El cliente «Consumidor final» no se puede modificar ni anonimizar.",
+    "TOO_MANY_DIMENSIONS": "Máximo 2 dimensiones.",
+    "INVALID_METRIC": "Métrica no válida.",
+    "DATE_RANGE_TOO_LARGE": "El rango no puede superar 366 días.",
+    "EXPORT_NOT_READY": "La exportación aún no está lista.",
+    "EXPORT_EXPIRED": "El archivo de la exportación expiró (24 horas)."
   },
   "auth": {
     "fields": {
@@ -1372,6 +1380,163 @@
       "keyword": "ANONIMIZAR",
       "confirm": "Anonimizar",
       "done": "Cliente anonimizado"
+    }
+  },
+  "exports": {
+    "generating": "Generando la exportación…",
+    "downloading": "Descargando…",
+    "done": "Exportación descargada.",
+    "cancelled": "Exportación cancelada.",
+    "expired": "El archivo expiró (se conserva 24 horas). Genera la exportación de nuevo.",
+    "failed": "La exportación falló.",
+    "retry": "Reintentar"
+  },
+  "dashboard": {
+    "title": "Inicio",
+    "period": {
+      "label": "Período",
+      "today": "Hoy",
+      "7d": "7 días",
+      "30d": "30 días",
+      "mtd": "Mes actual"
+    },
+    "branch": "Sucursal",
+    "allBranches": "Todas las sucursales",
+    "refresh": "Actualizar",
+    "noAccess": "No tienes acceso al panel de inicio.",
+    "backupOverdue": "El respaldo automático está vencido.",
+    "lastBackup": "último",
+    "goAdmin": "Ir a administración",
+    "kpi": {
+      "netSales": "Ventas netas",
+      "salesCount": "Ventas",
+      "avgTicket": "Ticket promedio",
+      "units": "Unidades",
+      "margin": "Margen bruto"
+    },
+    "noComparison": "Sin base de comparación",
+    "vsPrevious": "vs. misma ventana de la semana anterior",
+    "prevWindow": "Semana anterior",
+    "salesByHour": "Ventas por hora",
+    "salesByHourHint": "Ventas netas de hoy por hora (zona horaria del negocio).",
+    "noSales": "Aún no hay ventas.",
+    "paymentMix": "Mezcla de pagos",
+    "viewPayments": "Ver reporte de pagos",
+    "topProducts": "Productos más vendidos",
+    "viewSales": "Ver reporte de ventas",
+    "openRegisters": "Cajas abiertas",
+    "noOpenRegisters": "No hay cajas abiertas.",
+    "goCash": "Ir a caja",
+    "stockAlerts": "Alertas de stock",
+    "viewAlerts": "Ver alertas",
+    "cashDifferences": "Diferencias de caja (semana)",
+    "sinceWeek": "Desde",
+    "surplus": "Sobrantes",
+    "shortage": "Faltantes",
+    "net": "Neto",
+    "outOfTolerance": "Fuera de tolerancia",
+    "viewDifferences": "Ver reporte de diferencias"
+  },
+  "reports": {
+    "sales": {
+      "title": "Reporte de ventas",
+      "subtitle": "Ventas netas por día, sucursal, caja, cajero, categoría o producto."
+    },
+    "payments": {
+      "title": "Reporte de pagos",
+      "subtitle": "Lo cobrado por método de pago, neto de ventas anuladas."
+    },
+    "filters": {
+      "from": "Desde",
+      "to": "Hasta",
+      "groupBy": "Agrupar por",
+      "groupByHint": "Máximo 2 dimensiones.",
+      "metrics": "Métricas",
+      "basis": "Base de fecha",
+      "branch": "Sucursal",
+      "allBranches": "Todas",
+      "run": "Consultar"
+    },
+    "errors": {
+      "rangeRequired": "Indica las fechas desde y hasta.",
+      "rangeOrder": "La fecha inicial no puede ser posterior a la final.",
+      "rangeTooLarge": "El rango no puede superar 366 días.",
+      "tooManyDimensions": "Máximo 2 dimensiones.",
+      "invalidDimension": "Dimensión no válida.",
+      "noMetrics": "Elige al menos una métrica.",
+      "invalidMetric": "Métrica no válida."
+    },
+    "dimension": {
+      "day": "Día",
+      "week": "Semana",
+      "month": "Mes",
+      "branch": "Sucursal",
+      "register": "Caja",
+      "cashier": "Cajero",
+      "category": "Categoría",
+      "variant": "Producto",
+      "method": "Método de pago"
+    },
+    "metric": {
+      "sales_count": "Ventas",
+      "units": "Unidades",
+      "gross": "Bruto",
+      "discounts": "Descuentos",
+      "net": "Neto",
+      "tax": "Impuestos",
+      "total": "Total",
+      "avg_ticket": "Ticket promedio",
+      "voids_count": "Anulaciones",
+      "voids_amount": "Valor anulado",
+      "amount": "Monto",
+      "count": "Pagos",
+      "refunded_amount": "Reembolsado"
+    },
+    "basis": {
+      "sale_date": "Fecha de venta",
+      "accounting_date": "Fecha contable (anulaciones)"
+    },
+    "totals": "Total",
+    "empty": "No hay datos para el rango elegido.",
+    "export": {
+      "csv": "CSV",
+      "pdf": "PDF",
+      "delimiter": "Separador del CSV",
+      "pageSize": "Tamaño del PDF",
+      "error": "No se pudo exportar",
+      "delimiters": {
+        "comma": "Coma (,)",
+        "semicolon": "Punto y coma (;)",
+        "tab": "Tab",
+        "pipe": "Barra (|)"
+      }
+    },
+    "cashDifferences": {
+      "title": "Diferencias de caja",
+      "subtitle": "Sesiones cerradas con su sobrante o faltante.",
+      "onlyOut": "Solo fuera de tolerancia",
+      "views": {
+        "sessions": "Por sesión",
+        "cashier": "Por cajero"
+      },
+      "cols": {
+        "register": "Caja",
+        "cashier": "Cajero",
+        "closedAt": "Cierre",
+        "expected": "Esperado",
+        "counted": "Contado",
+        "difference": "Diferencia",
+        "status": "Estado",
+        "approvedBy": "Aprobó",
+        "sessions": "Sesiones",
+        "voids": "Anulaciones autorizadas"
+      },
+      "surplus": "Sobrantes",
+      "shortage": "Faltantes",
+      "net": "Neto",
+      "outCount": "Fuera de tolerancia",
+      "outOfTolerance": "Fuera de tolerancia",
+      "withinTolerance": "En tolerancia"
     }
   }
 }

@@ -4,9 +4,36 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { MessageService } from 'primeng/api';
-import { catchError, throwError } from 'rxjs';
+import { catchError, from, switchMap, throwError } from 'rxjs';
 import { SKIP_ERROR_TOAST } from '@core/api/api-context';
 import { ApiError } from '@core/api/problem';
+
+/** Replaces a Blob error body (JSON problem) with the parsed object; any other error passes through. */
+function parseBlobProblem(err: unknown) {
+  if (!(err instanceof HttpErrorResponse) || !(err.error instanceof Blob)) {
+    return throwError(() => err);
+  }
+  return from(err.error.text()).pipe(
+    switchMap((text) => {
+      let body: unknown = text;
+      try {
+        body = JSON.parse(text);
+      } catch {
+        /* not JSON: keep the text */
+      }
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            error: body,
+            headers: err.headers,
+            status: err.status,
+            statusText: err.statusText,
+            url: err.url ?? undefined,
+          }),
+      );
+    }),
+  );
+}
 
 /**
  * Outermost interceptor: normalises failures to `ApiError`, handles global conditions
@@ -18,6 +45,8 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const i18n = inject(TranslocoService);
 
   return next(req).pipe(
+    // A failed `responseType: 'blob'` request carries its problem+json inside a Blob: read it first.
+    catchError((err: unknown) => parseBlobProblem(err)),
     catchError((err: unknown) => {
       if (!(err instanceof HttpErrorResponse)) return throwError(() => err);
       const apiError = ApiError.from(err);

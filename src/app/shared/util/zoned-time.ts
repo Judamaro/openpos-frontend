@@ -40,3 +40,31 @@ export function toDateInput(d: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
+
+/** Calendar day (`YYYY-MM-DD`) of the instant `now` as seen in `timeZone` (the business "today"). */
+export function dayInZone(timeZone: string, now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}
+
+/** `YYYY-MM-DD` shifted by `days` calendar days (pure calendar arithmetic, no timezone involved). Null for malformed input. */
+export function addDaysIso(date: string, days: number): string | null {
+  const m = DATE_RE.exec(date);
+  if (!m) return null;
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + days))
+    .toISOString()
+    .slice(0, 10);
+}
+
+/** Number of calendar days from `from` to `to`, both included (1 for the same day). Null for malformed input. */
+export function inclusiveDays(from: string, to: string): number | null {
+  const a = DATE_RE.exec(from);
+  const b = DATE_RE.exec(to);
+  if (!a || !b) return null;
+  const ms = (m: RegExpExecArray) => Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return Math.round((ms(b) - ms(a)) / 86_400_000) + 1;
+}
