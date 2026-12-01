@@ -17,7 +17,7 @@ services:
     image: openpos-web:${OPENPOS_WEB_VERSION:-latest}
     restart: unless-stopped
     ports:
-      - "${WEB_PORT:-4200}:80"
+      - '${WEB_PORT:-4200}:80'
     networks:
       - backend
 

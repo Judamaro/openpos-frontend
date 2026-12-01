@@ -161,7 +161,10 @@ import { PosApi } from '../data/pos.api';
     .card:hover,
     .card:focus-visible {
       border-color: var(--p-primary-color);
-      outline: none;
+    }
+    .card:focus-visible {
+      outline: 2px solid var(--p-primary-color);
+      outline-offset: 2px;
     }
     .card__name {
       font-weight: 600;

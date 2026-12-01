@@ -234,7 +234,7 @@ import { InsufficientStockItem, StockAdjustment } from '../data/models';
       font-variant-numeric: tabular-nums;
     }
     .neg {
-      color: var(--p-red-500);
+      color: var(--app-danger-text);
     }
     .actions {
       display: flex;

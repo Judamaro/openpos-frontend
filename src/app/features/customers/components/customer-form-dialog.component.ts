@@ -244,7 +244,7 @@ import {
       gap: 0.5rem;
     }
     .err {
-      color: var(--p-red-500);
+      color: var(--app-danger-text);
     }
     .actions {
       display: flex;

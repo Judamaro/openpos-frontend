@@ -24,7 +24,8 @@
     "clear": "Clear",
     "actions": "Actions",
     "back": "Back",
-    "download": "Download"
+    "download": "Download",
+    "skipToContent": "Skip to main content"
   },
   "theme": {
     "label": "Theme",
@@ -740,7 +741,8 @@
         "warning": "Copy this key now. For security it is shown only once and cannot be retrieved later.",
         "copy": "Copy API key",
         "done": "I have copied it, close"
-      }
+      },
+      "docs": "API reference (OpenAPI)"
     },
     "printing": {
       "title": "Printers and templates",
@@ -988,7 +990,8 @@
       "deleteConfirm": "Delete {{name}}? Its SKU and barcodes become reusable.",
       "empty": "There are no products.",
       "emptyHint": "Create a product or import a CSV.",
-      "backToList": "Back to products"
+      "backToList": "Back to products",
+      "symbology": "Barcode type"
     },
     "price": {
       "title": "Price",

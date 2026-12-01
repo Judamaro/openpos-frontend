@@ -134,7 +134,7 @@ import { CashMovement, MovementType } from '../data/models';
   `,
   styles: `
     .req {
-      color: var(--p-red-500);
+      color: var(--app-danger-text);
     }
     .actions {
       display: flex;

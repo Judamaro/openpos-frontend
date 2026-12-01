@@ -16,7 +16,7 @@ import { startWith, switchMap } from 'rxjs';
   `,
   styles: `
     .field-error {
-      color: var(--p-red-500);
+      color: var(--app-danger-text);
       display: block;
       margin-top: 0.25rem;
     }

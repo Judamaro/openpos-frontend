@@ -248,7 +248,7 @@ type LineGroup = FormGroup<{
   `,
   styles: `
     .field-error {
-      color: var(--p-red-500);
+      color: var(--app-danger-text);
     }
     .line-list {
       display: flex;

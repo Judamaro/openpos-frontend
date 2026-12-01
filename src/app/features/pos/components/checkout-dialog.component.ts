@@ -278,7 +278,7 @@ import { PosStore } from '../state/pos.store';
       color: var(--p-text-muted-color);
     }
     .err {
-      color: var(--p-red-500);
+      color: var(--app-danger-text);
     }
     .summary {
       margin: 0;

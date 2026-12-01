@@ -13,6 +13,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 import { routes } from './app.routes';
 import { HTTP_INTERCEPTORS_CHAIN } from '@core/http';
+import { FocusReturnService } from '@core/a11y/focus-return.service';
 import { SessionService } from '@core/auth/session.service';
 import { BusinessSettingsLoader } from '@core/settings/business-settings.loader';
 import { HeartbeatService } from '@core/terminal/heartbeat.service';
@@ -51,6 +52,7 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => {
       inject(ThemeService); // applies the persisted theme before first paint
       inject(LanguageService).init();
+      inject(FocusReturnService); // restores keyboard focus when a modal closes
       inject(HeartbeatService);
       inject(IdleLockService);
       inject(BusinessSettingsLoader); // loads currency/locale/timezone once a session starts

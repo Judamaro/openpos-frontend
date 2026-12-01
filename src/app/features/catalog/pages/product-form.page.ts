@@ -304,6 +304,7 @@ function barcodeValidator(c: AbstractControl): ValidationErrors | null {
                       />
                       <p-select
                         formControlName="symbology"
+                        [ariaLabel]="'catalog.products.symbology' | transloco"
                         [options]="symbologies"
                         appendTo="body"
                         [attr.data-testid]="'barcode-symbology-' + i"
@@ -438,7 +439,7 @@ function barcodeValidator(c: AbstractControl): ValidationErrors | null {
       flex: none;
     }
     .field-error {
-      color: var(--p-red-500);
+      color: var(--app-danger-text);
       display: block;
       margin-top: 0.25rem;
     }

@@ -276,10 +276,10 @@ import { ZReport } from '../data/models';
       font-variant-numeric: tabular-nums;
     }
     .neg {
-      color: var(--p-red-500);
+      color: var(--app-danger-text);
     }
     .pos {
-      color: var(--p-orange-500);
+      color: var(--app-warn-text);
     }
     .num {
       text-align: right;

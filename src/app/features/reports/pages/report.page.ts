@@ -260,7 +260,7 @@ import { ReportsApi } from '../data/reports.api';
       grid-column: 1 / -1;
     }
     .err {
-      color: var(--p-red-500);
+      color: var(--app-danger-text);
     }
     .result__head {
       display: flex;

@@ -169,11 +169,11 @@ const SEVERITY: Record<MovementType, Severity> = {
       font-variant-numeric: tabular-nums;
     }
     .qty {
-      color: var(--p-green-600);
+      color: var(--app-success-text);
       font-weight: 600;
     }
     .qty.neg {
-      color: var(--p-red-500);
+      color: var(--app-danger-text);
     }
     .more {
       display: flex;

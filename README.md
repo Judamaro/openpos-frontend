@@ -18,14 +18,15 @@ npm start          # ng serve with proxy.conf.json: /api and /health -> http://l
 
 Open http://localhost:4200.
 
-| Script           | What it does                                                 |
-| ---------------- | ------------------------------------------------------------ |
-| `npm start`      | Dev server with API proxy                                    |
-| `npm run build`  | Production build into `dist/openpos-frontend/browser`        |
-| `npm test`       | Vitest unit tests, non-interactive (`ng test --watch=false`) |
-| `npm run e2e`    | Playwright E2E (needs the backend, see below)                |
-| `npm run lint`   | ESLint (angular-eslint, import boundaries)                   |
-| `npm run format` | Prettier write (`format:check` for CI)                       |
+| Script                 | What it does                                                 |
+| ---------------------- | ------------------------------------------------------------ |
+| `npm start`            | Dev server with API proxy                                    |
+| `npm run build`        | Production build into `dist/openpos-frontend/browser`        |
+| `npm test`             | Vitest unit tests, non-interactive (`ng test --watch=false`) |
+| `npm run e2e`          | Playwright E2E (needs the backend, see below)                |
+| `npm run lint`         | ESLint (angular-eslint, import boundaries)                   |
+| `npm run format`       | Prettier write for the whole repository                      |
+| `npm run format:check` | Prettier check for the whole repository (CI)                 |
 
 ## Architecture (feature-first)
 
@@ -76,14 +77,21 @@ docker compose up --build        # http://localhost:${WEB_PORT:-4200}
 
 ## CI
 
-`.github/workflows/ci.yml`: `npm ci`, lint, test, build.
+`.github/workflows/ci.yml` has two jobs:
+
+- `build`: `npm ci`, `format:check` (`prettier --check .`), `lint`, `test` (Vitest) and the production build.
+- `e2e`: checks out the backend repository, starts it with its own `docker-compose.yml` on a clean database
+  (`BACKUPS__ENCRYPTIONKEY` set so backups work), installs Chromium and runs `npx playwright test`.
+
+Bundle budgets live in `angular.json` (initial: warning 1.25 MB, error 2 MB; component styles: 4 kB / 8 kB).
 
 ## End-to-end tests (Playwright)
 
 The E2E suite (`e2e/`) drives a real browser against the dev server and the real backend. It needs the OpenPOS
 backend running on `http://localhost:8080` with a **clean database** (the first test performs the first-run setup
 wizard and pairs the browser as Terminal 1; later tests sign in with the PIN created there). Start the backend with
-its own Docker compose (`docker compose -f <backend>/deploy/docker-compose.yml up -d`) using a fresh volume, then:
+its own Docker compose (`docker compose up -d` in the backend repository, with `BACKUPS__ENCRYPTIONKEY` set to a base64
+32-byte key if you want the backup tests to run) using a fresh volume, then:
 
 ```bash
 npx playwright install chromium   # once
@@ -105,3 +113,30 @@ port 4200 is busy). Reset the backend volume between runs: the setup test only s
   `Idempotency-Key` outside the callback so the retry reuses it.
 - Server validation errors: `applyApiErrors(form, apiError)` from `@shared/forms/form-error-mapper`, rendered with
   `<app-field-error [control]="...">`.
+
+## Accessibility and responsive design
+
+- Target: WCAG 2.1 AA in both themes. `e2e/a11y.spec.ts` runs axe-core (`@axe-core/playwright`) on login, dashboard,
+  POS, cash, catalog, sales, customers, reports and admin in the light and the dark theme and fails on critical or
+  serious violations (`npx playwright test e2e/a11y.spec.ts`).
+- Status colors come from the tokens `--app-danger-text`, `--app-warn-text`, `--app-success-text`, `--app-info-text`
+  (`src/styles.scss`) and the preset overrides in `core/theme/openpos-preset.ts` (AA contrast for primary/severity
+  buttons and messages). Do not use `--p-*-500` shades for text.
+- Icon-only buttons need `[ariaLabel]`, every input needs a `<label for>` or an `aria-label`, tables use
+  `styleClass="stack-table"` with `data-label` cells (cards below 768 px), dialogs use `[breakpoints]="DIALOG_BREAKPOINTS"`
+  (full screen below 768 px). `FocusReturnService` returns focus to the opener when a modal closes; the shell has a
+  skip link to the main region.
+- Layouts are checked at 360, 768, 1280 and 1920 px: the sidebar is a drawer below 992 px, tables stack below 768 px and
+  scroll horizontally in between.
+
+## Platform screens (admin)
+
+`/admin/audit` (filters, cursor pagination, before/after diff, verify chain, CSV/PDF export with export jobs),
+`/admin/backups` (create, download, restore with the typed confirmation, schedule and retention),
+`/admin/export-all` (full data export job, optional password), `/admin/api-keys` (the secret is shown once, never stored),
+`/admin/printing` and `/admin/printing/templates/:id` (printers, Mustache template editor with a variable reference and a
+server-side preview). The MVP story checklist is in [docs/mvp-stories-checklist.md](docs/mvp-stories-checklist.md).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).

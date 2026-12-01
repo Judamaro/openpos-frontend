@@ -108,7 +108,9 @@ import { DashboardApi } from '../data/dashboard.api';
               ({{ 'dashboard.lastBackup' | transloco }}: {{ d.last_backup_at | dateTz }})
             }
             @if (canBackups()) {
-              <a routerLink="/admin/backups" class="link">{{ 'dashboard.goBackups' | transloco }}</a>
+              <a routerLink="/admin/backups" class="link">{{
+                'dashboard.goBackups' | transloco
+              }}</a>
             }
           </p-message>
         }
@@ -337,10 +339,10 @@ import { DashboardApi } from '../data/dashboard.api';
       font-variant-numeric: tabular-nums;
     }
     .trend-up {
-      color: var(--p-green-500);
+      color: var(--app-success-text);
     }
     .trend-down {
-      color: var(--p-red-500);
+      color: var(--app-danger-text);
     }
     .grid2 {
       display: grid;

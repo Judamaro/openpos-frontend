@@ -50,6 +50,18 @@ import { UsersApi } from '../data/users.api';
       [title]="'admin.apiKeys.title' | transloco"
       [subtitle]="'admin.apiKeys.subtitle' | transloco"
     >
+      <a
+        pButton
+        href="/api/v1/openapi.json"
+        target="_blank"
+        rel="noopener"
+        severity="secondary"
+        [outlined]="true"
+        data-testid="api-docs-link"
+      >
+        <i class="pi pi-book" aria-hidden="true"></i>
+        {{ 'admin.apiKeys.docs' | transloco }}
+      </a>
       <p-button
         type="button"
         icon="pi pi-plus"

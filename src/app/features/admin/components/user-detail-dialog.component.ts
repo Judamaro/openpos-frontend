@@ -276,7 +276,7 @@ import { RoleAssignmentsComponent } from './role-assignments.component';
       width: 8rem;
     }
     .warn {
-      color: var(--p-orange-500);
+      color: var(--app-warn-text);
     }
     .temp {
       display: flex;

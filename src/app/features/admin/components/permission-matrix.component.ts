@@ -109,7 +109,7 @@ import {
       color: var(--p-text-muted-color);
     }
     .sensitive {
-      color: var(--p-orange-500);
+      color: var(--app-warn-text);
       margin-left: 0.25rem;
     }
   `,

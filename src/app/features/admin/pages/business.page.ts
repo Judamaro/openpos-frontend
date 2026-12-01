@@ -322,7 +322,7 @@ const req = { nonNullable: true as const, validators: [Validators.required] };
       border-radius: var(--p-content-border-radius);
       background: #fff;
       overflow: hidden;
-      color: #888;
+      color: #595959;
     }
     .preview img {
       max-width: 100%;

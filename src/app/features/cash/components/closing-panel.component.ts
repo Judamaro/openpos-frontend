@@ -378,10 +378,10 @@ export interface ClosingReview {
       font-variant-numeric: tabular-nums;
     }
     .diff.neg {
-      color: var(--p-red-500);
+      color: var(--app-danger-text);
     }
     .diff.pos {
-      color: var(--p-orange-500);
+      color: var(--app-warn-text);
     }
     .diff small {
       display: block;
@@ -400,7 +400,7 @@ export interface ClosingReview {
       border-bottom: 1px solid var(--p-content-border-color);
     }
     .req {
-      color: var(--p-red-500);
+      color: var(--app-danger-text);
     }
     .actions {
       display: flex;

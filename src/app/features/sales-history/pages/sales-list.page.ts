@@ -259,7 +259,7 @@ const dateRange = (g: AbstractControl): ValidationErrors | null => {
       flex-wrap: wrap;
     }
     .err {
-      color: var(--p-red-500);
+      color: var(--app-danger-text);
     }
     .num {
       text-align: right;

@@ -39,6 +39,9 @@ import { NAV_ITEMS, NavItem } from './nav-items';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <a class="skip-link" href="#main-content" (click)="focusMain($event)">{{
+      'common.skipToContent' | transloco
+    }}</a>
     <header class="topbar">
       @if (!isDesktop()) {
         <p-button
@@ -87,7 +90,7 @@ import { NAV_ITEMS, NavItem } from './nav-items';
           <p-menu [model]="menu()" styleClass="sidebar__menu" (click)="drawerOpen.set(false)" />
         </p-drawer>
       }
-      <main class="content"><router-outlet /></main>
+      <main id="main-content" class="content" tabindex="-1"><router-outlet /></main>
     </div>
   `,
   styles: `
@@ -157,6 +160,11 @@ import { NAV_ITEMS, NavItem } from './nav-items';
       min-height: 0;
     }
     .sidebar {
+      position: sticky;
+      top: 3.5rem;
+      align-self: flex-start;
+      max-height: calc(100dvh - 3.5rem);
+      overflow-y: auto;
       width: 15rem;
       flex: none;
       padding: 0.75rem;
@@ -166,6 +174,9 @@ import { NAV_ITEMS, NavItem } from './nav-items';
     :host ::ng-deep .sidebar__menu {
       width: 100%;
       border: 0;
+    }
+    .content:focus {
+      outline: none;
     }
     .content {
       flex: 1;
@@ -191,6 +202,12 @@ export class ShellLayoutComponent {
   private readonly breakpoints = inject(BreakpointObserver);
 
   protected readonly drawerOpen = signal(false);
+
+  /** Skip link: moves focus to the main region (an in-page anchor alone does not move focus with the router). */
+  protected focusMain(event: Event): void {
+    event.preventDefault();
+    document.getElementById('main-content')?.focus();
+  }
   protected readonly isDesktop = toSignal(
     this.breakpoints.observe('(min-width: 992px)').pipe(map((s) => s.matches)),
     {

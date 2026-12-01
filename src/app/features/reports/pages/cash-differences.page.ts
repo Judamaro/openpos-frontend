@@ -342,10 +342,10 @@ type View = 'sessions' | 'cashier';
     }
     .err,
     .neg {
-      color: var(--p-red-500);
+      color: var(--app-danger-text);
     }
     .pos {
-      color: var(--p-blue-500);
+      color: var(--app-info-text);
     }
     .result__head {
       display: flex;

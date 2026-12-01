@@ -24,7 +24,8 @@
     "clear": "Limpiar",
     "actions": "Acciones",
     "back": "Volver",
-    "download": "Descargar"
+    "download": "Descargar",
+    "skipToContent": "Saltar al contenido principal"
   },
   "theme": {
     "label": "Tema",
@@ -740,7 +741,8 @@
         "warning": "Copia esta llave ahora. Por seguridad se muestra una sola vez y no se podrá recuperar después.",
         "copy": "Copiar llave de API",
         "done": "Ya la copié, cerrar"
-      }
+      },
+      "docs": "Referencia de la API (OpenAPI)"
     },
     "printing": {
       "title": "Impresoras y plantillas",
@@ -988,7 +990,8 @@
       "deleteConfirm": "¿Eliminar {{name}}? Su SKU y códigos de barras quedarán libres.",
       "empty": "No hay productos.",
       "emptyHint": "Crea un producto o importa un CSV.",
-      "backToList": "Volver a productos"
+      "backToList": "Volver a productos",
+      "symbology": "Tipo de código de barras"
     },
     "price": {
       "title": "Precio",

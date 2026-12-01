@@ -20,9 +20,51 @@
   html.app-dark body {
     background: var(--p-surface-950);
   }
+  /* Visible keyboard focus everywhere; PrimeNG components draw their own ring and are not affected. */
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--p-primary-color);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
 @layer app {
+  /* Text colors for status messages: AA contrast on the light and dark content backgrounds. */
+  :root {
+    --app-danger-text: var(--p-red-700);
+    --app-warn-text: var(--p-orange-700);
+    --app-success-text: var(--p-green-700);
+    --app-info-text: var(--p-blue-700);
+  }
+  html.app-dark {
+    --app-danger-text: var(--p-red-400);
+    --app-warn-text: var(--p-orange-400);
+    --app-success-text: var(--p-green-400);
+    --app-info-text: var(--p-blue-400);
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
   .form-stack {
     display: flex;
     flex-direction: column;
@@ -81,6 +123,24 @@
           display: none;
         }
       }
+    }
+  }
+  /* Wide tables scroll horizontally between the stacked-card breakpoint and large screens. */
+  .stack-table .p-datatable-table-container {
+    overflow-x: auto;
+  }
+  .skip-link {
+    position: absolute;
+    left: 0.5rem;
+    top: -4rem;
+    z-index: 1000;
+    padding: 0.5rem 1rem;
+    background: var(--p-primary-color);
+    color: var(--p-primary-contrast-color);
+    border-radius: var(--p-content-border-radius);
+    text-decoration: none;
+    &:focus {
+      top: 0.5rem;
     }
   }
   .row-actions {

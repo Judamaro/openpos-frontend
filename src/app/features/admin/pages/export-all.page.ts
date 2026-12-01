@@ -82,7 +82,7 @@ export const EXPORT_PASSWORD_MAX = 128;
       display: flex;
     }
     .invalid {
-      color: var(--p-red-600);
+      color: var(--app-danger-text);
     }
   `,
 })

@@ -155,7 +155,7 @@ import { Backup } from '../data/platform.models';
     }
     .err {
       display: block;
-      color: var(--p-red-600);
+      color: var(--app-danger-text);
     }
     .more {
       display: flex;

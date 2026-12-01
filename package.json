@@ -8,8 +8,8 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test --watch=false",
     "lint": "eslint \"src/**/*.{ts,html}\"",
-    "format": "prettier --write \"src/**/*.{ts,html,scss,json}\" \"public/i18n/*.json\"",
-    "format:check": "prettier --check \"src/**/*.{ts,html,scss,json}\" \"public/i18n/*.json\"",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "e2e": "playwright test"
   },
   "private": true,
@@ -37,6 +37,7 @@
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.0",
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.1",
     "@types/big.js": "^7.0.0",
