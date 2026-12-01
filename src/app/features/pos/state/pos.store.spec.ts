@@ -98,8 +98,7 @@ describe('PosStore', () => {
     expect(b.kind).toBe('added');
     expect(sales['create']).toHaveBeenCalledTimes(1);
     expect(sales['addLine'].mock.calls.map((c) => c[1])).toEqual([1, 2]);
-    // No embedded weight/price: added by variant id (the backend's PAN filter rejects some valid EAN-13 codes).
-    expect(sales['addLine'].mock.calls[0][2]).toEqual({ variant_id: 'v1' });
+    expect(sales['addLine'].mock.calls[0][2]).toEqual({ code: '7702004003508' });
   });
 
   it('a barcode with an embedded weight is added by code so the backend applies it', async () => {

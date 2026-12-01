@@ -35,7 +35,24 @@ function ean13(body12: string): string {
   for (let i = 0; i < 12; i++) sum += Number(body12[11 - i]) * (i % 2 === 0 ? 3 : 1);
   return body12 + ((10 - (sum % 10)) % 10);
 }
-const BARCODE = ean13(`77020${String(Date.now()).slice(-7)}`);
+/** Luhn check (card-number checksum): the backend's PAN filter used to reject such barcodes on sale lines. */
+function luhnValid(digits: string): boolean {
+  let sum = 0;
+  for (let i = 0; i < digits.length; i++) {
+    let d = Number(digits[digits.length - 1 - i]);
+    if (i % 2 === 1) d = d * 2 > 9 ? d * 2 - 9 : d * 2;
+    sum += d;
+  }
+  return sum % 10 === 0;
+}
+/** A unique EAN-13 that is also Luhn-valid, so the scan below is a regression test for that filter. */
+const BARCODE = (() => {
+  const base = Number(String(Date.now()).slice(-7));
+  for (let n = 0; ; n++) {
+    const code = ean13(`77020${String((base + n) % 10_000_000).padStart(7, '0')}`);
+    if (luhnValid(code)) return code;
+  }
+})();
 
 /** Minimal UUID v7 (the API requires v7 for client-generated ids). */
 function uuid7(): string {

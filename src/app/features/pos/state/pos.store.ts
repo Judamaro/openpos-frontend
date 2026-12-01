@@ -248,8 +248,8 @@ export class PosStore {
 
   /**
    * Scanned code: `GET /pos/lookup` first (a draft is not created for an unknown code), then the line is added by
-   * variant id, or by `code` when the barcode embeds a weight/price so the backend applies it. Scanning the same product again adds to the existing line (the
-   * backend merges lines with the same variant and price).
+   * `code`, so the backend resolves the variant and applies an embedded weight/price. Scanning the same product again
+   * adds to the existing line (the backend merges lines with the same variant and price).
    */
   async addCode(code: string): Promise<ScanResult> {
     return this.enqueue<ScanResult>(async () => {
@@ -260,10 +260,7 @@ export class PosStore {
           return { kind: 'prompt', variant: found.variant };
         }
         const base = await this.ensureSale();
-        // Without an embedded weight/price the line is added by variant id: the backend's card-number filter
-        // rejects any 13–19 digit `code` that passes Luhn, which includes ~1 in 10 valid EAN-13 barcodes.
-        const body = embedded ? { code } : { variant_id: found.variant.id };
-        const next = await firstValueFrom(this.sales.addLine(base.id, base.version, body));
+        const next = await firstValueFrom(this.sales.addLine(base.id, base.version, { code }));
         this.setSale(next);
         this.selectAdded(next, found.variant.id);
         return { kind: 'added', sale: next };
