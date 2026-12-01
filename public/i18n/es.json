@@ -1,0 +1,1825 @@
+{
+  "app": {
+    "name": "OpenPOS"
+  },
+  "common": {
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "loading": "Cargando…",
+    "comingSoon": "Esta sección se implementará en una próxima fase.",
+    "language": "Idioma",
+    "menu": "Menú",
+    "logout": "Cerrar sesión",
+    "confirm": "Confirmar",
+    "accept": "Aceptar",
+    "create": "Crear",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "remove": "Quitar",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "loadMore": "Cargar más",
+    "search": "Buscar",
+    "clear": "Limpiar",
+    "actions": "Acciones",
+    "back": "Volver",
+    "download": "Descargar",
+    "skipToContent": "Saltar al contenido principal"
+  },
+  "theme": {
+    "label": "Tema",
+    "light": "Claro",
+    "dark": "Oscuro",
+    "system": "Sistema"
+  },
+  "lang": {
+    "es": "Español",
+    "en": "English"
+  },
+  "nav": {
+    "dashboard": "Inicio",
+    "pos": "Punto de venta",
+    "cash": "Caja",
+    "sales": "Ventas",
+    "catalog": "Catálogo",
+    "inventory": "Inventario",
+    "customers": "Clientes",
+    "reports": "Reportes",
+    "admin": "Administración",
+    "catalogProducts": "Productos",
+    "catalogCategories": "Categorías",
+    "catalogTaxes": "Impuestos",
+    "catalogImport": "Importar",
+    "inventoryStock": "Existencias",
+    "inventoryAdjustments": "Ajustes",
+    "inventoryInitial": "Carga inicial",
+    "inventoryAlerts": "Alertas",
+    "inventoryDiscrepancies": "Discrepancias",
+    "inventorySettings": "Configuración",
+    "reportsSales": "Ventas",
+    "reportsPayments": "Pagos",
+    "reportsCashDifferences": "Diferencias de caja",
+    "adminHome": "Resumen",
+    "adminBusiness": "Negocio",
+    "adminUsers": "Usuarios",
+    "adminRoles": "Roles",
+    "adminBranches": "Sucursales y cajas",
+    "adminPayments": "Medios de pago",
+    "adminSecurity": "Seguridad",
+    "adminPrinting": "Impresoras y plantillas",
+    "adminApiKeys": "Llaves de API",
+    "adminAudit": "Auditoría",
+    "adminBackups": "Respaldos",
+    "adminExportAll": "Exportar todos los datos"
+  },
+  "features": {
+    "setup": "Configuración inicial",
+    "auth": "Acceso",
+    "dashboard": "Inicio",
+    "pos": "Punto de venta",
+    "cash": "Caja",
+    "sales": "Ventas",
+    "catalog": "Catálogo",
+    "inventory": "Inventario",
+    "customers": "Clientes",
+    "reports": "Reportes",
+    "admin": "Administración"
+  },
+  "errors": {
+    "generic": {
+      "title": "Ocurrió un error"
+    },
+    "network": {
+      "title": "Sin conexión",
+      "detail": "No se pudo contactar con el servidor."
+    },
+    "maintenance": {
+      "title": "Mantenimiento",
+      "detail": "El sistema está en mantenimiento. Intenta de nuevo en unos minutos."
+    }
+  },
+  "forms": {
+    "errors": {
+      "required": "Campo obligatorio",
+      "minlength": "Mínimo {{n}} caracteres",
+      "maxlength": "Máximo {{n}} caracteres",
+      "email": "Correo electrónico no válido",
+      "pattern": "Formato no válido",
+      "mismatch": "Los valores no coinciden",
+      "invalid": "Valor no válido"
+    }
+  },
+  "apiErrors": {
+    "INVALID_TAX_ID": "El NIT / identificación tributaria no es válido para el país elegido.",
+    "PASSWORD_TOO_SHORT": "La contraseña es demasiado corta.",
+    "PASSWORD_COMPROMISED": "Esta contraseña aparece en filtraciones conocidas; elige otra.",
+    "PASSWORD_CONTAINS_USERNAME": "La contraseña no puede contener el nombre de usuario.",
+    "VALIDATION_FAILED": "Valor no válido.",
+    "CURRENCY_LOCKED": "La moneda base no puede cambiar después de la primera venta.",
+    "LOGO_TOO_LARGE": "El logo no puede superar {{max}} MB.",
+    "LOGO_INVALID_TYPE": "El logo debe ser PNG, JPG o SVG.",
+    "LAST_ADMIN": "Debe quedar al menos un administrador activo.",
+    "SYSTEM_ROLE_IMMUTABLE": "Este rol de sistema no se puede modificar ni eliminar.",
+    "USERNAME_TAKEN": "Ese nombre de usuario ya está en uso.",
+    "EMAIL_TAKEN": "Ese correo ya está en uso.",
+    "CODE_TAKEN": "Ese código ya está en uso.",
+    "VERSION_MISMATCH": "El registro cambió mientras lo editabas. Se recargó la versión actual.",
+    "INVALID_STATE": "La operación no es válida en el estado actual (por ejemplo, un registro con movimientos no se puede eliminar; desactívalo).",
+    "FORBIDDEN": "No tienes permiso para esta acción.",
+    "NOT_FOUND": "No se encontró el registro.",
+    "ACCOUNT_LOCKED": "La cuenta está bloqueada temporalmente.",
+    "PRECONDITION_REQUIRED": "Falta la versión del registro; recarga la página.",
+    "RATE_PERIOD_OVERLAP": "Ya existe una tasa activa con el mismo nombre y código fiscal cuya vigencia se cruza con estas fechas.",
+    "TAX_PROFILE_IN_USE": "Está en uso por categorías, productos o perfiles. Desactívalo en lugar de eliminarlo.",
+    "DEFAULT_PROFILE_REQUIRED": "Debe existir un perfil de impuestos por defecto. Designa otro perfil como predeterminado primero.",
+    "CATEGORY_DEPTH_EXCEEDED": "Las categorías admiten como máximo 4 niveles.",
+    "CATEGORY_NOT_EMPTY": "La categoría tiene subcategorías o productos activos. Muévelos o archívalos antes de eliminarla.",
+    "SKU_TAKEN": "Ya existe un producto con este SKU.",
+    "BARCODE_TAKEN": "Este código de barras ya pertenece a otro producto.",
+    "BARCODE_CHECKSUM_INVALID": "El dígito de control del código de barras no es válido.",
+    "ZERO_PRICE_NOT_ALLOWED": "Este producto no permite precio cero. Actívalo en el producto o indica un precio mayor.",
+    "FILE_TOO_LARGE": "El archivo supera el máximo de 20 MB.",
+    "INVALID_ENCODING": "El archivo debe estar codificado en UTF-8.",
+    "MISSING_HEADER": "El archivo no tiene la fila de encabezado esperada (sku, name, …). Descarga la plantilla.",
+    "JOB_ALREADY_APPLIED": "Esta importación ya fue aplicada.",
+    "JOB_NOT_VALIDATED": "La importación aún no está validada.",
+    "REASON_REQUIRED": "Falta el motivo del ajuste o su nota (mínimo 10 caracteres cuando el motivo la exige).",
+    "INSUFFICIENT_STOCK": "No hay existencias suficientes para completar la operación.",
+    "INITIAL_STOCK_NOT_ALLOWED": "Un producto ya tiene movimientos: la carga inicial solo aplica a productos sin movimientos.",
+    "NOT_TRACKED": "Un producto del ajuste no controla existencias.",
+    "ADJUSTMENT_APPROVAL_REQUIRED": "El ajuste supera el valor permitido y requiere la autorización de un supervisor.",
+    "VARIANT_INACTIVE": "Un producto del ajuste fue eliminado.",
+    "SKU_NOT_FOUND": "El SKU no existe.",
+    "INVALID_QUANTITY": "Cantidad no válida (debe ser distinta de cero, con máximo 3 decimales).",
+    "DUPLICATE_SKU": "El SKU está repetido en el archivo.",
+    "LINE_LIMIT_EXCEEDED": "El archivo supera el máximo de 10.000 filas.",
+    "FILE_REQUIRED": "Selecciona un archivo CSV.",
+    "reason_direction_mismatch": "El signo de la cantidad no corresponde al motivo elegido.",
+    "SESSION_ALREADY_OPEN": "Esta caja ya tiene una sesión abierta.",
+    "SESSION_NOT_OPEN": "La sesión de caja no está abierta.",
+    "SESSION_NOT_CLOSING": "La sesión de caja no está en cierre; inicia el cierre primero.",
+    "NOT_DECLARED": "Declara el conteo antes de cerrar la caja.",
+    "OPEN_SALES_PENDING": "Hay ventas abiertas o pausadas: descártalas o transfiérelas antes de cerrar.",
+    "PENDING_PAYMENTS": "Hay pagos pendientes en la sesión.",
+    "INSUFFICIENT_CASH": "El retiro supera el efectivo disponible en caja.",
+    "CASH_MOVEMENT_APPROVAL_REQUIRED": "El retiro supera el umbral: requiere la autorización de un supervisor.",
+    "DIFFERENCE_APPROVAL_REQUIRED": "La diferencia supera la tolerancia: requiere la autorización de un supervisor.",
+    "BREAKDOWN_MISMATCH": "El conteo por denominaciones no coincide con el total declarado.",
+    "OPENING_NOTE_REQUIRED": "El fondo difiere del sugerido: explica el motivo en la nota.",
+    "CODE_NOT_FOUND": "El código no está registrado.",
+    "CODE_AMBIGUOUS": "El código coincide con más de un producto.",
+    "SALE_NOT_EDITABLE": "La venta ya no se puede modificar.",
+    "DISCOUNT_EXCEEDS_AMOUNT": "El descuento supera el valor de la línea o de la venta.",
+    "DISCOUNT_REASON_REQUIRED": "Elige un motivo para el descuento.",
+    "PRODUCT_NOT_DISCOUNTABLE": "Este producto no admite descuentos.",
+    "NO_OPEN_CASH_SESSION": "No hay una caja abierta en esta terminal.",
+    "CASH_SESSION_CLOSED": "La caja está en cierre y no admite ventas nuevas.",
+    "EMPTY_SALE": "La venta no tiene líneas.",
+    "TOO_MANY_PAYMENTS": "Máximo 5 pagos por venta.",
+    "NON_CASH_OVERPAYMENT": "Los pagos que no son en efectivo superan lo que falta por cobrar.",
+    "REFERENCE_REQUIRED": "Este medio de pago necesita una referencia de 4 a 12 caracteres.",
+    "TENDERED_LESS_THAN_AMOUNT": "El monto recibido es menor que el monto del pago.",
+    "SENSITIVE_DATA_REJECTED": "Se detectó un posible número de tarjeta; no se guarda. Escribe solo una referencia del comprobante.",
+    "CUSTOMER_DUPLICATE": "Ya existe un cliente con ese documento, teléfono o correo.",
+    "INVALID_DOCUMENT": "El documento no es válido para el tipo elegido.",
+    "IDEMPOTENCY_CONFLICT": "Esta operación ya se envió con datos distintos. Revisa e inténtalo de nuevo.",
+    "PAYMENT_INSUFFICIENT": "Los pagos no cubren el total de la venta.",
+    "SALE_NOT_VOIDABLE": "Esta venta no se puede anular.",
+    "VOID_REASON_REQUIRED": "Elige un motivo de anulación.",
+    "VOID_AMOUNT_ABOVE_LIMIT": "El monto supera el límite de anulación autorizado.",
+    "SESSION_CLOSED": "La venta pertenece a una caja cerrada.",
+    "OVERRIDE_INVALID": "La autorización del supervisor ya se usó, venció o no corresponde a esta acción. Solicita una nueva.",
+    "SYSTEM_CUSTOMER_IMMUTABLE": "El cliente «Consumidor final» no se puede modificar ni anonimizar.",
+    "TOO_MANY_DIMENSIONS": "Máximo 2 dimensiones.",
+    "INVALID_METRIC": "Métrica no válida.",
+    "DATE_RANGE_TOO_LARGE": "El rango no puede superar 366 días.",
+    "EXPORT_NOT_READY": "La exportación aún no está lista.",
+    "EXPORT_EXPIRED": "El archivo de la exportación expiró (24 horas).",
+    "BACKUP_IN_PROGRESS": "Ya hay un respaldo o una restauración en curso. Inténtalo de nuevo en unos minutos.",
+    "BACKUP_NOT_CONFIGURED": "Los respaldos no están configurados en el servidor (falta la clave de cifrado).",
+    "BACKUP_NEWER_THAN_CORE": "Este respaldo viene de una versión más nueva de OpenPOS y no se puede restaurar aquí.",
+    "BACKUP_CHECKSUM_MISMATCH": "El archivo de respaldo está dañado (la suma de verificación no coincide).",
+    "DECRYPTION_FAILED": "No se pudo descifrar el respaldo o la exportación.",
+    "BACKUP_INCOMPATIBLE": "Este respaldo no es compatible con la versión instalada.",
+    "INVALID_CREDENTIALS": "La contraseña es incorrecta.",
+    "TEMPLATE_INVALID": "La plantilla no es Mustache válido.",
+    "PRINTER_NOT_FOUND": "La impresora no existe.",
+    "API_KEY_INVALID": "La llave de API no es válida.",
+    "API_KEY_REVOKED": "La llave de API fue revocada.",
+    "MAINTENANCE_MODE": "El sistema está en mantenimiento (restaurando un respaldo). Inténtalo en un momento."
+  },
+  "auth": {
+    "fields": {
+      "username": "Usuario",
+      "password": "Contraseña"
+    },
+    "password": {
+      "hint": "Mínimo {{n}} caracteres. Evita contraseñas comunes o que contengan tu usuario."
+    },
+    "errors": {
+      "invalidCredentials": "Usuario o credenciales incorrectos, o la cuenta está bloqueada temporalmente."
+    },
+    "login": {
+      "title": "Iniciar sesión",
+      "submit": "Entrar",
+      "usePin": "Entrar con PIN",
+      "pair": "Emparejar esta terminal"
+    },
+    "pin": {
+      "title": "Selecciona tu usuario",
+      "pickUser": "Toca tu nombre para ingresar con tu PIN.",
+      "enterPin": "Ingresa tu PIN",
+      "noCashiers": "No hay cajeros disponibles en esta sucursal.",
+      "changeUser": "Cambiar de usuario",
+      "usePassword": "Entrar con contraseña",
+      "entered": "{{n}} dígitos ingresados",
+      "keypad": "Teclado numérico",
+      "delete": "Borrar",
+      "enter": "Confirmar",
+      "locked": "Demasiados intentos. Intenta de nuevo en {{seconds}} s o entra con tu contraseña.",
+      "lockedUseWord": "PIN bloqueado temporalmente en esta terminal. Entra con tu contraseña.",
+      "notAllowed": "Este navegador no está emparejado como terminal; el PIN no está permitido. Entra con tu contraseña o empareja la terminal."
+    },
+    "changePassword": {
+      "title": "Cambiar contraseña",
+      "required": "Debes cambiar tu contraseña antes de continuar.",
+      "current": "Contraseña actual",
+      "new": "Nueva contraseña",
+      "confirm": "Confirmar contraseña",
+      "submit": "Cambiar contraseña",
+      "wrongCurrent": "La contraseña actual no es correcta.",
+      "done": "Contraseña actualizada"
+    },
+    "pair": {
+      "title": "Emparejar terminal",
+      "intro": "Ingresa el código de 8 caracteres que generó un administrador en Administración, Cajas.",
+      "code": "Código de emparejamiento",
+      "name": "Nombre de esta terminal",
+      "submit": "Emparejar",
+      "back": "Volver al inicio de sesión"
+    },
+    "menu": {
+      "switchCashier": "Cambiar cajero"
+    }
+  },
+  "terminal": {
+    "revoked": {
+      "title": "Terminal revocada",
+      "detail": "Este dispositivo fue revocado por un administrador. Vuelve a emparejarlo para usar el PIN."
+    }
+  },
+  "override": {
+    "title": "Autorización de supervisor",
+    "intro": "Se requiere la autorización de un supervisor para:",
+    "supervisor": "Usuario del supervisor",
+    "pin": "PIN del supervisor",
+    "authorize": "Autorizar",
+    "invalid": "El supervisor no pudo autorizar esta acción (usuario, PIN o permiso incorrectos).",
+    "locked": "Demasiados intentos fallidos. Intenta de nuevo más tarde."
+  },
+  "setup": {
+    "title": "Configuración inicial",
+    "intro": "Configura tu negocio, la cuenta de administrador y la primera caja.",
+    "steps": {
+      "business": "Negocio",
+      "admin": "Administrador",
+      "branch": "Sucursal y caja",
+      "summary": "Resumen"
+    },
+    "next": "Siguiente",
+    "back": "Atrás",
+    "submit": "Finalizar configuración",
+    "yes": "Sí",
+    "no": "No",
+    "business": {
+      "legalName": "Razón social",
+      "tradeName": "Nombre comercial",
+      "taxId": "NIT / identificación tributaria",
+      "country": "País",
+      "currency": "Moneda base",
+      "timezone": "Zona horaria",
+      "locale": "Idioma y región",
+      "address": "Dirección",
+      "city": "Ciudad",
+      "rounding": "Modo de redondeo",
+      "cashRounding": "Redondeo de efectivo (opcional)",
+      "cashRoundingHint": "Múltiplo al que se redondea el efectivo, p. ej. 50 en COP.",
+      "pricesIncludeTax": "Los precios incluyen impuestos"
+    },
+    "rounding": {
+      "HALF_UP": "Mitad hacia arriba",
+      "HALF_EVEN": "Mitad al par (bancario)"
+    },
+    "admin": {
+      "fullName": "Nombre completo",
+      "email": "Correo electrónico (opcional)",
+      "pin": "PIN de acceso rápido (opcional)",
+      "pinHint": "4 a 6 dígitos. Se usa solo en terminales emparejadas.",
+      "pinTrivial": "Este PIN es fácil de adivinar (repetido o secuencial). Considera uno menos predecible."
+    },
+    "branch": {
+      "intro": "Opcional: si lo dejas vacío se usarán nombres por defecto.",
+      "name": "Nombre de la sucursal",
+      "namePlaceholder": "Sucursal principal",
+      "address": "Dirección",
+      "phone": "Teléfono"
+    },
+    "register": {
+      "name": "Nombre de la caja",
+      "namePlaceholder": "Caja 1",
+      "ticketPrefix": "Prefijo de ticket",
+      "ticketPrefixHint": "Letras o números, hasta 10 caracteres."
+    },
+    "summary": {
+      "terminalNotice": "Este navegador quedará emparejado como la Terminal 1 de la primera caja y podrás ingresar con PIN."
+    },
+    "done": {
+      "title": "Instalación completada",
+      "terminalNotice": "Este navegador quedó emparejado como Terminal 1. Para usar otro dispositivo, genera un código de emparejamiento en Administración.",
+      "loginFailed": "La instalación terminó, pero no se pudo iniciar sesión automáticamente. Ingresa con tu usuario y contraseña."
+    },
+    "errors": {
+      "currencies": "No se pudo cargar la lista de monedas.",
+      "alreadyCompleted": "La instalación ya fue completada. Inicia sesión."
+    }
+  },
+  "admin": {
+    "common": {
+      "readOnly": "Tienes acceso de solo lectura a esta sección.",
+      "saved": "Cambios guardados",
+      "noChanges": "No hay cambios por guardar.",
+      "stale": "Otra persona modificó este registro. Se recargó la versión actual; revisa y vuelve a aplicar tus cambios.",
+      "loadError": "No se pudo cargar la información.",
+      "statusLabel": "Estado",
+      "status": {
+        "ACTIVE": "Activo",
+        "INACTIVE": "Inactivo"
+      }
+    },
+    "home": {
+      "title": "Administración",
+      "subtitle": "Configura el negocio, las personas y los equipos.",
+      "comingSoon": "Próximamente"
+    },
+    "sections": {
+      "business": {
+        "title": "Negocio",
+        "description": "Datos fiscales, moneda, zona horaria y logo."
+      },
+      "users": {
+        "title": "Usuarios",
+        "description": "Cuentas, roles, PIN y contraseñas."
+      },
+      "roles": {
+        "title": "Roles y permisos",
+        "description": "Matriz de permisos y límites por rol."
+      },
+      "branches": {
+        "title": "Sucursales y cajas",
+        "description": "Cajas, terminales, emparejamiento y reglas de caja."
+      },
+      "paymentMethods": {
+        "title": "Medios de pago",
+        "description": "Efectivo, tarjeta, transferencias y más."
+      },
+      "security": {
+        "title": "Seguridad",
+        "description": "Política de contraseñas y bloqueo de cuentas."
+      },
+      "printing": {
+        "title": "Impresoras y plantillas",
+        "description": "Impresoras y plantillas de impresión Mustache."
+      },
+      "apiKeys": {
+        "title": "Claves de API",
+        "description": "Llaves de API para integraciones (cuentas de servicio)."
+      },
+      "audit": {
+        "title": "Auditoría",
+        "description": "Registro de auditoría, verificación de la cadena y exportación."
+      },
+      "backups": {
+        "title": "Respaldos",
+        "description": "Respaldos, restauración y programación."
+      },
+      "exportAll": {
+        "title": "Exportar todos los datos",
+        "description": "Exportación completa de los datos (ZIP) para llevártelos a otro lugar."
+      }
+    },
+    "business": {
+      "title": "Negocio",
+      "subtitle": "Datos del negocio usados en recibos, impuestos y reportes.",
+      "legalName": "Razón social",
+      "tradeName": "Nombre comercial",
+      "taxId": "NIT / identificación tributaria",
+      "country": "País",
+      "address": "Dirección",
+      "city": "Ciudad",
+      "currency": "Moneda base",
+      "currencyLocked": "La moneda base está bloqueada porque ya hay ventas registradas.",
+      "timezone": "Zona horaria",
+      "locale": "Idioma y formato regional",
+      "roundingMode": "Modo de redondeo",
+      "cashRounding": "Redondeo de efectivo",
+      "cashRoundingHint": "Múltiplo al que se redondea el total en efectivo (vacío = sin redondeo).",
+      "pricesIncludeTax": "Los precios incluyen impuestos",
+      "pricesIncludeTaxHint": "Afecta solo las ventas nuevas; las ya registradas no cambian.",
+      "requireDiscountReason": "Exigir motivo en los descuentos",
+      "logo": "Logo",
+      "logoColor": "Color",
+      "logoMono": "Monocromo (térmica)",
+      "logoHint": "PNG, JPG o SVG de hasta 1 MB. Se genera automáticamente una versión monocromo para impresoras térmicas.",
+      "uploadLogo": "Subir logo",
+      "logoSaved": "Logo actualizado"
+    },
+    "users": {
+      "title": "Usuarios",
+      "subtitle": "Personas y cuentas con acceso al sistema.",
+      "create": "Nuevo usuario",
+      "search": "Buscar por usuario o nombre",
+      "statusFilter": "Filtrar por estado",
+      "statusLabel": "Estado",
+      "empty": "No hay usuarios que coincidan.",
+      "status": {
+        "ALL": "Todos",
+        "ACTIVE": "Activo",
+        "LOCKED": "Bloqueado",
+        "DISABLED": "Deshabilitado"
+      },
+      "username": "Usuario",
+      "fullName": "Nombre completo",
+      "email": "Correo electrónico",
+      "password": "Contraseña",
+      "passwordHint": "Mínimo según la política de seguridad. Puedes generar una y copiarla.",
+      "generate": "Generar",
+      "togglePassword": "Mostrar u ocultar contraseña",
+      "pin": "PIN (opcional)",
+      "pinHint": "4 a 6 dígitos, único en la sucursal. Permite entrar en cajas emparejadas.",
+      "pinTrivial": "Este PIN es fácil de adivinar (secuencias o repetidos). Considera uno distinto.",
+      "mustChange": "Debe cambiar la contraseña al primer ingreso",
+      "mustChangeBadge": "Debe cambiar la contraseña",
+      "roles": "Roles",
+      "role": "Rol",
+      "branchScope": "Alcance (sucursal)",
+      "addRole": "Agregar rol",
+      "noRoles": "Sin roles asignados.",
+      "rolesUnavailable": "No tienes permiso para listar roles; no se pueden asignar desde aquí.",
+      "saveRoles": "Guardar roles",
+      "created": "Usuario creado",
+      "lastLogin": "Último ingreso",
+      "profile": "Perfil",
+      "security": "Seguridad de la cuenta",
+      "disable": "Deshabilitar",
+      "enable": "Habilitar",
+      "disableConfirm": "¿Deshabilitar a {{name}}? No podrá iniciar sesión.",
+      "disabled": "Usuario deshabilitado",
+      "enabled": "Usuario habilitado",
+      "unlock": "Desbloquear",
+      "unlocked": "Cuenta desbloqueada",
+      "resetPassword": "Restablecer contraseña",
+      "resetPasswordConfirm": "¿Restablecer la contraseña de {{name}}? Se cerrarán sus sesiones y deberá cambiarla al ingresar.",
+      "temporaryPassword": "Contraseña temporal",
+      "temporaryPasswordHint": "Cópiala ahora: no se volverá a mostrar. El usuario deberá cambiarla al ingresar.",
+      "newPin": "Nuevo PIN",
+      "setPin": "Asignar PIN",
+      "clearPin": "Quitar PIN",
+      "pinSet": "PIN actualizado",
+      "pinCleared": "PIN eliminado"
+    },
+    "roles": {
+      "title": "Roles y permisos",
+      "subtitle": "Define qué puede hacer cada rol.",
+      "create": "Nuevo rol",
+      "edit": "Rol",
+      "empty": "No hay roles.",
+      "name": "Nombre",
+      "code": "Código",
+      "permissions": "Permisos",
+      "userCount": "Usuarios",
+      "system": "Sistema",
+      "cloneFrom": "Clonar desde",
+      "cloneNone": "Empezar vacío",
+      "cloneNote": "El rol copiará los permisos del rol elegido; podrás ajustarlos después de crearlo.",
+      "maxDiscount": "Descuento máximo",
+      "maxVoid": "Monto máximo de anulación",
+      "unlimited": "Sin límite",
+      "unlimitedHint": "Déjalo vacío para no limitar.",
+      "adminImmutable": "El rol administrador no se puede modificar.",
+      "sensitive": "Permiso sensible",
+      "sensitiveHint": "Permiso sensible: puede autorizarse con la clave de un supervisor.",
+      "deleteConfirm": "¿Eliminar el rol {{name}}?",
+      "deleted": "Rol eliminado",
+      "modules": {
+        "users": "Usuarios y roles",
+        "catalog": "Catálogo",
+        "integrations": "Integraciones",
+        "system": "Sistema",
+        "settings": "Configuración",
+        "sales": "Ventas",
+        "cash": "Caja",
+        "inventory": "Inventario",
+        "customers": "Clientes",
+        "purchasing": "Compras",
+        "reports": "Reportes",
+        "fiscal": "Fiscal",
+        "marketing": "Mercadeo"
+      }
+    },
+    "branches": {
+      "title": "Sucursales y cajas",
+      "subtitle": "Estructura del negocio, terminales emparejadas y reglas de caja.",
+      "empty": "No hay sucursales.",
+      "main": "Principal",
+      "noRegisters": "Esta sucursal no tiene cajas.",
+      "ticketPrefix": "Prefijo de ticket",
+      "nextTicket": "Siguiente número",
+      "cash": {
+        "open": "Reglas de caja",
+        "title": "Reglas de caja",
+        "allowShared": "Permitir sesión compartida",
+        "allowSharedHint": "Varios cajeros pueden usar la misma sesión de caja abierta.",
+        "sharedWarning": "Con la sesión compartida desactivada (valor por defecto), cambiar de cajero en esta caja no es posible sin cerrar la sesión de caja.",
+        "blindClose": "Cierre ciego",
+        "blindCloseHint": "El cajero declara el efectivo sin ver el esperado.",
+        "openingThreshold": "Umbral de diferencia en apertura",
+        "closingTolerance": "Tolerancia de cierre",
+        "withdrawalThreshold": "Umbral de aprobación de retiros",
+        "withdrawalHint": "Retiros por encima de este monto requieren aprobación (vacío = sin umbral)."
+      },
+      "pairing": {
+        "generate": "Generar código de emparejamiento",
+        "title": "Código de emparejamiento",
+        "regenerate": "Generar otro",
+        "expiresIn": "Vence en",
+        "expired": "El código venció. Genera otro.",
+        "step1": "En el dispositivo nuevo, abre el navegador.",
+        "step2": "Ve a",
+        "step3": "Escribe el código y un nombre para la terminal."
+      },
+      "terminal": {
+        "name": "Terminal",
+        "platform": "Plataforma",
+        "version": "Versión",
+        "lastSeen": "Última conexión",
+        "status": "Estado",
+        "ACTIVE": "Activa",
+        "REVOKED": "Revocada",
+        "revoke": "Revocar",
+        "revokeConfirm": "¿Revocar la terminal {{name}}? Se cerrarán sus sesiones y deberá emparejarse de nuevo.",
+        "revoked": "Terminal revocada",
+        "empty": "Sin terminales emparejadas."
+      }
+    },
+    "payments": {
+      "title": "Medios de pago",
+      "subtitle": "Formas de pago disponibles en el punto de venta.",
+      "create": "Nuevo medio de pago",
+      "edit": "Editar medio de pago",
+      "empty": "No hay medios de pago.",
+      "code": "Código",
+      "name": "Nombre",
+      "kind": "Tipo",
+      "sortOrder": "Orden",
+      "flags": "Opciones",
+      "active": "Activo",
+      "requiresReference": "Requiere referencia",
+      "requiresReferenceShort": "Referencia",
+      "opensDrawer": "Abre el cajón",
+      "opensDrawerShort": "Cajón",
+      "allBranches": "Disponible en todas las sucursales",
+      "branches": "Sucursales",
+      "deleteConfirm": "¿Eliminar {{name}}? Si ya tiene pagos registrados, desactívalo en su lugar.",
+      "kinds": {
+        "CASH": "Efectivo",
+        "CARD": "Tarjeta",
+        "TRANSFER": "Transferencia",
+        "VOUCHER": "Bono",
+        "STORE_CREDIT": "Saldo a favor",
+        "OTHER": "Otro"
+      }
+    },
+    "security": {
+      "title": "Seguridad",
+      "subtitle": "Política de contraseñas y bloqueo de cuentas.",
+      "minLength": "Longitud mínima de contraseña",
+      "minLengthHint": "Se aplica a contraseñas nuevas o restablecidas.",
+      "lockoutThreshold": "Intentos fallidos para bloquear",
+      "lockoutWindow": "Ventana de conteo",
+      "lockoutDuration": "Duración del bloqueo",
+      "require2fa": "Exigir 2FA a administradores",
+      "require2faHint": "Disponible en una fase posterior."
+    },
+    "audit": {
+      "title": "Auditoría",
+      "subtitle": "Quién hizo qué y cuándo. Los registros se encadenan con hashes para detectar alteraciones.",
+      "verify": "Verificar cadena",
+      "exportCsv": "Exportar CSV",
+      "exportPdf": "Exportar PDF",
+      "exportError": "Falló la exportación de auditoría.",
+      "system": "Sistema",
+      "empty": "Ningún registro de auditoría coincide con estos filtros.",
+      "rangeError": "La fecha final no puede ser anterior a la inicial.",
+      "verifyOk": "Cadena verificada: {{count}} registros revisados, sin alteraciones.",
+      "verifyBroken": "Cadena rota en el registro #{{seq}} ({{id}}). La auditoría fue alterada desde este punto.",
+      "filters": {
+        "actor": "Usuario",
+        "anyone": "Cualquiera",
+        "action": "Acción",
+        "entityType": "Tipo de entidad",
+        "entityId": "Id de entidad",
+        "from": "Desde",
+        "to": "Hasta"
+      },
+      "cols": {
+        "when": "Fecha",
+        "actor": "Usuario",
+        "action": "Acción",
+        "entity": "Entidad"
+      },
+      "detail": {
+        "title": "Registro de auditoría",
+        "open": "Ver detalle",
+        "authorizedBy": "Autorizado por",
+        "requestId": "Solicitud",
+        "changes": "Cambios",
+        "field": "Campo",
+        "before": "Antes",
+        "after": "Después",
+        "noChanges": "Este registro no tiene valores guardados.",
+        "hashes": "Cadena de hashes"
+      }
+    },
+    "backups": {
+      "title": "Respaldos",
+      "subtitle": "Respaldos cifrados de la base de datos y los archivos.",
+      "create": "Respaldar ahora",
+      "created": "Respaldo creado",
+      "empty": "Aún no hay respaldos.",
+      "download": "Descargar respaldo",
+      "cols": {
+        "started": "Inicio",
+        "kind": "Tipo",
+        "status": "Estado",
+        "size": "Tamaño",
+        "verified": "Verificado"
+      },
+      "kind": {
+        "MANUAL": "Manual",
+        "SCHEDULED": "Programado",
+        "PRE_RESTORE": "Previo a restaurar"
+      },
+      "status": {
+        "RUNNING": "En curso",
+        "COMPLETED": "Completado",
+        "FAILED": "Fallido",
+        "PRUNED": "Depurado"
+      },
+      "restore": {
+        "action": "Restaurar este respaldo",
+        "title": "Restaurar respaldo",
+        "warning": "Restaurar {{name}} reemplaza TODOS los datos actuales. El sistema hace antes un respaldo de seguridad, entra en modo mantenimiento (todo queda no disponible) y puede reiniciarse.",
+        "password": "Tu contraseña de administrador",
+        "typePrompt": "Escribe {{word}} para confirmar",
+        "confirm": "Restaurar",
+        "done": "El respaldo fue restaurado.",
+        "restoredFrom": "Respaldo tomado",
+        "tables": "{{tables}} tablas, {{rows}} filas recargadas",
+        "preRestore": "Respaldo de seguridad",
+        "reloadHint": "El sistema puede reiniciarse. Recarga la aplicación e inicia sesión de nuevo.",
+        "reload": "Recargar aplicación"
+      },
+      "settings": {
+        "title": "Programación y retención",
+        "hour": "Hora del respaldo diario",
+        "hourHint": "Zona horaria del negocio, de 0 a 23.",
+        "destination": "Carpeta de destino adicional",
+        "destinationHint": "Ruta opcional en el servidor donde también se escribe una copia.",
+        "daily": "Conservar respaldos diarios",
+        "weekly": "Conservar respaldos semanales",
+        "monthly": "Conservar respaldos mensuales",
+        "testRestore": "Verificar cada respaldo restaurándolo de prueba"
+      }
+    },
+    "exportAll": {
+      "title": "Exportar todos los datos",
+      "subtitle": "Una copia completa de tus datos, sin ataduras.",
+      "description": "Genera un ZIP con un CSV por entidad, un manifiesto, el esquema y los archivos. Nunca incluye secretos (hashes de contraseñas, llaves).",
+      "password": "Contraseña de cifrado (opcional)",
+      "passwordHint": "Si la indicas, el archivo se cifra (AES-256-GCM) y necesitarás esta contraseña para abrirlo. De 10 a 128 caracteres.",
+      "passwordLength": "La contraseña debe tener de 10 a 128 caracteres.",
+      "start": "Generar exportación"
+    },
+    "apiKeys": {
+      "title": "Llaves de API",
+      "subtitle": "Las llaves permiten que sistemas externos usen la API en nombre de una cuenta de servicio.",
+      "create": "Nueva llave de API",
+      "edit": "Editar llave de API",
+      "name": "Nombre",
+      "prefix": "Llave",
+      "owner": "Cuenta de servicio",
+      "ownerPlaceholder": "Elige una cuenta de servicio",
+      "ownerHint": "Las llaves pertenecen a una cuenta de servicio, no a una persona.",
+      "newAccountName": "Nombre de la nueva cuenta de servicio",
+      "createAccount": "Crear cuenta",
+      "scopes": "Alcances",
+      "scopesPlaceholder": "Igual que la cuenta",
+      "scopesHint": "Limita la llave a permisos concretos. Déjalo vacío para no restringir más allá de los roles de la cuenta.",
+      "allScopes": "Sin restricción",
+      "lastUsed": "Último uso",
+      "expiry": "Vence",
+      "expiryHint": "Opcional, debe ser una fecha futura.",
+      "expiryPast": "El vencimiento debe ser en el futuro.",
+      "active": "Activa",
+      "revoked": "Revocada",
+      "empty": "Aún no hay llaves de API.",
+      "revoke": "Revocar",
+      "revokeConfirm": "¿Revocar la llave \"{{name}}\"? Las integraciones que la usen dejarán de funcionar de inmediato. No se puede deshacer.",
+      "secret": {
+        "title": "Tu nueva llave de API",
+        "warning": "Copia esta llave ahora. Por seguridad se muestra una sola vez y no se podrá recuperar después.",
+        "copy": "Copiar llave de API",
+        "done": "Ya la copié, cerrar"
+      },
+      "docs": "Referencia de la API (OpenAPI)"
+    },
+    "printing": {
+      "title": "Impresoras y plantillas",
+      "subtitle": "Impresoras térmicas y plantillas Mustache de tiquetes e informes.",
+      "paperWidth": "Ancho de papel",
+      "connections": {
+        "USB": "USB",
+        "NETWORK": "Red",
+        "BLUETOOTH": "Bluetooth",
+        "SERIAL": "Serial",
+        "BROWSER": "Navegador (impresión del sistema)"
+      },
+      "templateTypes": {
+        "RECEIPT": "Tiquete",
+        "Z_REPORT": "Reporte Z",
+        "CASH_MOVEMENT": "Movimiento de caja",
+        "KITCHEN": "Cocina"
+      },
+      "printers": {
+        "title": "Impresoras",
+        "create": "Nueva impresora",
+        "edit": "Editar impresora",
+        "name": "Nombre",
+        "connection": "Conexión",
+        "address": "Dirección",
+        "codepage": "Página de códigos",
+        "branch": "Sucursal",
+        "anyBranch": "Cualquier sucursal",
+        "active": "Activa",
+        "empty": "No hay impresoras.",
+        "deleteConfirm": "¿Eliminar la impresora \"{{name}}\"?",
+        "status": {
+          "ACTIVE": "Activa",
+          "DISABLED": "Deshabilitada"
+        }
+      },
+      "templates": {
+        "title": "Plantillas de impresión",
+        "create": "Nueva plantilla",
+        "name": "Nombre",
+        "type": "Tipo",
+        "default": "Plantilla por defecto",
+        "isDefault": "Por defecto",
+        "setDefault": "Hacer por defecto",
+        "register": "Caja",
+        "allRegisters": "Todas las cajas",
+        "empty": "No hay plantillas.",
+        "deleteConfirm": "¿Eliminar la plantilla \"{{name}}\"?"
+      },
+      "editor": {
+        "title": "Editar plantilla",
+        "titleNew": "Nueva plantilla",
+        "subtitle": "Mustache sin lógica. La vista previa renderiza la plantilla guardada con una venta de ejemplo.",
+        "body": "Cuerpo de la plantilla",
+        "hint": "Haz clic en una variable de la derecha para insertarla en el cursor.",
+        "preview": "Guardar y previsualizar",
+        "previewTitle": "Vista previa",
+        "previewPrinter": "Previsualizar con la impresora",
+        "invalidAt": "Plantilla no válida en la línea {{line}}, columna {{column}}."
+      },
+      "reference": {
+        "title": "Variables y comandos",
+        "hint": "Disponibles en este tipo de plantilla.",
+        "groups": {
+          "commands": "Comandos de impresión",
+          "business": "Negocio",
+          "sale": "Venta",
+          "lists": "Listas",
+          "flags": "Condiciones",
+          "session": "Sesión de caja"
+        },
+        "items": {
+          "bold": "Texto en negrita",
+          "center": "Texto centrado",
+          "right": "Texto a la derecha",
+          "big": "Texto grande",
+          "cols": "Dos columnas (izquierda|derecha)",
+          "qr": "Código QR",
+          "rule": "Línea horizontal",
+          "cut": "Cortar papel",
+          "drawer": "Abrir cajón",
+          "logo": "Logo del negocio",
+          "legalName": "Razón social",
+          "tradeName": "Nombre comercial",
+          "taxId": "NIT",
+          "address": "Dirección",
+          "city": "Ciudad",
+          "ticketNumber": "Número de tiquete",
+          "issuedAt": "Fecha de emisión",
+          "cashier": "Cajero",
+          "register": "Caja",
+          "customerName": "Nombre del cliente",
+          "customerDocument": "Documento del cliente",
+          "subtotal": "Subtotal",
+          "discountTotal": "Descuentos",
+          "total": "Total con símbolo",
+          "roundingAdjustment": "Redondeo",
+          "changeTotal": "Cambio",
+          "lines": "Líneas de la venta",
+          "taxes": "Desglose de impuestos",
+          "payments": "Pagos",
+          "hasCustomer": "Si hay cliente",
+          "isVoided": "Si la venta está anulada",
+          "isCopy": "Si es una reimpresión",
+          "hasChange": "Si hay cambio",
+          "sessionRegister": "Caja",
+          "sessionNumber": "Número de sesión",
+          "openedAt": "Apertura",
+          "closedAt": "Cierre",
+          "openedBy": "Abierta por",
+          "salesCount": "Cantidad de ventas",
+          "salesGross": "Ventas brutas"
+        }
+      }
+    }
+  },
+  "catalog": {
+    "status": {
+      "ACTIVE": "Activo",
+      "ARCHIVED": "Archivado"
+    },
+    "taxes": {
+      "title": "Impuestos",
+      "subtitle": "Tasas, perfiles de impuestos y plantillas fiscales.",
+      "tabs": {
+        "profiles": "Perfiles",
+        "rates": "Tasas"
+      },
+      "rates": {
+        "create": "Nueva tasa",
+        "edit": "Editar tasa",
+        "name": "Nombre",
+        "type": "Tipo",
+        "types": {
+          "PERCENT": "Porcentaje",
+          "FIXED_PER_UNIT": "Monto fijo por unidad"
+        },
+        "rate": "Tasa",
+        "ratePercent": "Tasa (%)",
+        "rateAmount": "Monto por unidad",
+        "validFrom": "Vigente desde",
+        "validTo": "Vigente hasta",
+        "validity": "Vigencia",
+        "fiscalCode": "Código fiscal",
+        "compound": "Compuesto (se calcula sobre la base más los impuestos previos)",
+        "compoundShort": "compuesto",
+        "active": "Activo",
+        "datesHint": "Fechas del calendario del negocio, ambas inclusive. Déjalas vacías si no vence.",
+        "empty": "No hay tasas de impuestos.",
+        "deleteConfirm": "¿Eliminar la tasa {{name}}? Si algún perfil la usa, desactívala en su lugar."
+      },
+      "profiles": {
+        "create": "Nuevo perfil",
+        "edit": "Editar perfil",
+        "name": "Nombre",
+        "rates": "Tasas",
+        "ratesHint": "El orden importa en los impuestos compuestos.",
+        "noRates": "Sin tasas (exento o excluido).",
+        "noRatesShort": "Sin tasas",
+        "addRate": "Agregar tasa…",
+        "moveUp": "Subir",
+        "moveDown": "Bajar",
+        "default": "Perfil por defecto del negocio",
+        "defaultTag": "Por defecto",
+        "importCo": "Importar plantilla Colombia (DIAN)",
+        "importResult": "Plantilla importada: {{rates}} tasas y {{profiles}} perfiles creados, {{skipped}} ya existentes.",
+        "empty": "No hay perfiles de impuestos.",
+        "emptyHint": "Crea uno o importa la plantilla de Colombia (DIAN).",
+        "deleteConfirm": "¿Eliminar el perfil {{name}}?",
+        "inUseDeactivate": "El perfil {{name}} está en uso y no se puede eliminar. ¿Desactivarlo?",
+        "deactivate": "Desactivar"
+      }
+    },
+    "categories": {
+      "title": "Categorías",
+      "subtitle": "Organiza el catálogo en hasta 4 niveles.",
+      "createRoot": "Nueva categoría",
+      "create": "Nueva categoría",
+      "edit": "Editar categoría",
+      "name": "Nombre",
+      "parent": "Categoría padre",
+      "noParent": "Ninguna (raíz)",
+      "maxDepth": "Máximo {{n}} niveles.",
+      "codePrefix": "Prefijo de SKU",
+      "codePrefixHint": "Se usa al generar SKU automáticos.",
+      "sortOrder": "Orden",
+      "taxProfile": "Perfil de impuestos",
+      "inheritTax": "Heredar",
+      "color": "Color",
+      "active": "Activa",
+      "addChild": "Agregar subcategoría",
+      "depthReached": "Se alcanzó el máximo de 4 niveles",
+      "deleteConfirm": "¿Eliminar la categoría {{name}}?",
+      "empty": "Aún no hay categorías.",
+      "emptyHint": "Crea la primera para organizar tus productos."
+    },
+    "products": {
+      "title": "Productos",
+      "subtitle": "Catálogo de productos y variantes.",
+      "create": "Nuevo producto",
+      "new": "Nuevo producto",
+      "export": "Exportar CSV",
+      "search": "Buscar por nombre, marca o SKU",
+      "status": "Estado",
+      "statusFilter": {
+        "all": "Todos",
+        "active": "Activos",
+        "archived": "Archivados"
+      },
+      "allCategories": "Todas las categorías",
+      "sku": "SKU",
+      "name": "Nombre",
+      "category": "Categoría",
+      "price": "Precio",
+      "cost": "Costo",
+      "brand": "Marca",
+      "description": "Descripción",
+      "noCategory": "Sin categoría",
+      "taxProfile": "Perfil de impuestos",
+      "inheritTax": "Heredar de la categoría",
+      "sectionSelling": "Venta",
+      "sectionVariant": "Variante por defecto",
+      "sellBy": "Se vende por",
+      "sellByOptions": {
+        "UNIT": "Unidad",
+        "WEIGHT": "Peso / volumen"
+      },
+      "uom": "Unidad de medida",
+      "trackStock": "Controlar inventario",
+      "allowNegativeStock": "Permitir stock negativo",
+      "allowZeroPrice": "Permitir precio cero",
+      "noDiscount": "No admite descuentos",
+      "skuAuto": "Se genera automáticamente",
+      "nameSuffix": "Sufijo del nombre",
+      "lowStock": "Alerta de stock bajo",
+      "barcodes": "Códigos de barras",
+      "barcode": "Código de barras",
+      "barcodePlaceholder": "Escanea o escribe el código",
+      "addBarcode": "Agregar código",
+      "barcodeFormat": "El código no tiene un formato válido para su simbología.",
+      "barcodeTakenBy": "Este código ya pertenece al SKU {{sku}}.",
+      "imageNote": "La carga de imágenes aún no está disponible en la API.",
+      "archive": "Archivar",
+      "restore": "Restaurar",
+      "deleteConfirm": "¿Eliminar {{name}}? Su SKU y códigos de barras quedarán libres.",
+      "empty": "No hay productos.",
+      "emptyHint": "Crea un producto o importa un CSV.",
+      "backToList": "Volver a productos",
+      "symbology": "Tipo de código de barras"
+    },
+    "price": {
+      "title": "Precio",
+      "change": "Cambiar precio",
+      "price": "Precio de venta",
+      "cost": "Costo",
+      "includesTax": "Los precios incluyen impuesto.",
+      "excludesTax": "Los precios no incluyen impuesto.",
+      "history": "Historial de precios",
+      "when": "Fecha",
+      "oldPrice": "Precio anterior",
+      "newPrice": "Precio nuevo",
+      "newCost": "Costo nuevo",
+      "newCostOptional": "Nuevo costo (opcional)",
+      "reason": "Motivo",
+      "noHistory": "Aún no hay cambios de precio.",
+      "changed": "Precio actualizado"
+    },
+    "effectiveTax": {
+      "title": "Impuesto efectivo",
+      "source": {
+        "PRODUCT": "Del producto",
+        "CATEGORY": "De la categoría",
+        "PARENT_CATEGORY": "De una categoría superior",
+        "DEFAULT": "Perfil por defecto"
+      },
+      "noRates": "Este perfil no aplica tasas (exento o excluido).",
+      "none": "No hay un perfil de impuestos aplicable. Define uno por defecto en Impuestos."
+    },
+    "import": {
+      "title": "Importar productos",
+      "subtitle": "Carga un CSV, revisa la validación y aplícalo.",
+      "template": "Descargar plantilla",
+      "step1": "1. Archivo",
+      "step2": "2. Validación y aplicación",
+      "file": "Archivo CSV",
+      "fileHint": "Máximo {{mb}} MB, codificación UTF-8.",
+      "mode": "Modo",
+      "modes": {
+        "CREATE_ONLY": "Solo crear",
+        "UPDATE_ONLY": "Solo actualizar",
+        "UPSERT": "Crear o actualizar"
+      },
+      "delimiter": "Separador",
+      "delimiters": {
+        "comma": "Coma (,)",
+        "semicolon": "Punto y coma (;)"
+      },
+      "skipInvalid": "Omitir filas inválidas y aplicar el resto",
+      "createCategories": "Crear categorías faltantes",
+      "upload": "Subir y validar",
+      "validating": "Validando el archivo…",
+      "applying": "Aplicando cambios…",
+      "total": "Filas",
+      "valid": "Válidas",
+      "errors": "Con error",
+      "warnings": "Con aviso",
+      "created": "Creados",
+      "updated": "Actualizados",
+      "unchanged": "Sin cambios",
+      "errorsCsv": "Descargar reporte de errores",
+      "apply": "Aplicar importación",
+      "blockedByErrors": "Hay filas con error. Corrige el archivo y vuelve a subirlo, o repite la carga omitiendo las filas inválidas.",
+      "willSkip": "Se omitirán {{n}} filas con error.",
+      "viewProducts": "Ver productos",
+      "another": "Importar otro archivo",
+      "status": {
+        "UPLOADED": "Subido",
+        "VALIDATING": "Validando",
+        "VALIDATED": "Validado",
+        "APPLYING": "Aplicando",
+        "COMPLETED": "Completado",
+        "FAILED": "Fallido"
+      }
+    }
+  },
+  "shared": {
+    "variantPicker": {
+      "placeholder": "Buscar por SKU o nombre…",
+      "none": "Sin resultados"
+    }
+  },
+  "inventory": {
+    "branch": "Sucursal",
+    "direction": {
+      "IN": "Este motivo solo admite entradas (+).",
+      "OUT": "Este motivo solo admite salidas (−).",
+      "BOTH": "Admite entradas y salidas."
+    },
+    "movementType": {
+      "INITIAL": "Carga inicial",
+      "SALE": "Venta",
+      "SALE_VOID": "Anulación de venta",
+      "RETURN": "Devolución",
+      "ADJUSTMENT_IN": "Ajuste (entrada)",
+      "ADJUSTMENT_OUT": "Ajuste (salida)",
+      "COUNT_ADJUST": "Ajuste por conteo",
+      "TRANSFER_OUT": "Traslado (salida)",
+      "TRANSFER_IN": "Traslado (entrada)",
+      "PURCHASE_RECEIPT": "Recepción de compra",
+      "MODIFIER_CONSUMPTION": "Consumo de modificadores"
+    },
+    "source": {
+      "ADJUSTMENT": "Ajuste",
+      "SALE": "Venta",
+      "INITIAL_IMPORT": "Carga inicial"
+    },
+    "errors": {
+      "insufficientItem": "pedido {{requested}}, disponible {{available}}",
+      "approvalRequired": "El ajuste vale {{value}} y supera el umbral de aprobación ({{threshold}}). Requiere autorización de un supervisor."
+    },
+    "stock": {
+      "title": "Existencias",
+      "subtitle": "Existencias por producto en la sucursal, kardex y umbrales.",
+      "search": "Buscar por SKU o nombre",
+      "lowOnly": "Solo stock bajo",
+      "sku": "SKU",
+      "name": "Producto",
+      "onHand": "Existencia",
+      "reserved": "Reservado",
+      "available": "Disponible",
+      "avgCost": "Costo promedio",
+      "threshold": "Umbral",
+      "low": "Bajo",
+      "overrideHint": "Umbral propio de esta sucursal",
+      "movements": "Ver movimientos",
+      "editThreshold": "Editar umbral",
+      "empty": "No hay existencias para mostrar.",
+      "emptyHint": "Solo aparecen los productos que ya tienen movimientos. Carga el stock inicial o registra un ajuste."
+    },
+    "movements": {
+      "date": "Fecha",
+      "type": "Tipo",
+      "quantity": "Cantidad",
+      "unitCost": "Costo unitario",
+      "balance": "Saldo",
+      "source": "Origen",
+      "reason": "Motivo",
+      "user": "Usuario",
+      "offline": "Offline",
+      "empty": "Sin movimientos."
+    },
+    "threshold": {
+      "title": "Umbral de stock bajo",
+      "value": "Umbral en esta sucursal",
+      "useDefault": "Usar el del producto",
+      "hint": "Déjalo vacío para usar el umbral del producto. Con 0 se desactivan las alertas."
+    },
+    "adjustments": {
+      "title": "Ajustes de inventario",
+      "subtitle": "Entradas y salidas manuales con motivo y trazabilidad.",
+      "new": "Nuevo ajuste",
+      "newSubtitle": "Registra un ajuste como borrador o publícalo de inmediato.",
+      "back": "Volver",
+      "detail": "Ajuste",
+      "code": "Código",
+      "date": "Fecha",
+      "postedAt": "Publicado",
+      "reason": "Motivo",
+      "reasonPlaceholder": "Selecciona un motivo",
+      "note": "Nota",
+      "noteRequired": "Obligatoria para este motivo (mínimo {{n}} caracteres).",
+      "lines": "Productos",
+      "quantity": "Cantidad",
+      "unitCost": "Costo unitario",
+      "avgCost": "Costo promedio",
+      "totalValue": "Valor total",
+      "estimate": "Valor estimado",
+      "estimateNote": "{{n}} línea(s) sin costo usarán el costo promedio; el valor final puede ser mayor.",
+      "saveDraft": "Guardar borrador",
+      "publish": "Publicar",
+      "reverse": "Revertir",
+      "reversed": "Ajuste revertido",
+      "reverses": "Revierte a",
+      "reverseConfirm": "Se creará un ajuste inverso y este quedará como revertido. Esta acción no se puede deshacer.",
+      "reverseNote": "Nota (opcional)",
+      "postConfirm": "¿Publicar el ajuste {{code}}? Moverá las existencias.",
+      "published": "Ajuste publicado",
+      "draftSaved": "Borrador guardado",
+      "allStatuses": "Todos los estados",
+      "empty": "No hay ajustes.",
+      "status": {
+        "DRAFT": "Borrador",
+        "POSTED": "Publicado",
+        "REVERSED": "Revertido"
+      },
+      "issues": {
+        "reason_required": "Selecciona un motivo.",
+        "note_required": "Este motivo exige una nota de al menos {{n}} caracteres.",
+        "lines_required": "Agrega al menos un producto.",
+        "quantity_invalid": "Cantidad mayor que cero, máximo 3 decimales.",
+        "direction_mismatch": "El signo no corresponde al motivo.",
+        "cost_invalid": "Costo no válido.",
+        "duplicate": "El producto ya está en la lista."
+      }
+    },
+    "initial": {
+      "title": "Carga inicial de stock",
+      "subtitle": "Carga las existencias de apertura desde un CSV. Todo o nada.",
+      "template": "Descargar plantilla",
+      "columns": "Columnas",
+      "colSku": "SKU del producto (obligatorio)",
+      "colQuantity": "cantidad inicial, mayor que cero (obligatorio)",
+      "colCost": "costo unitario (opcional; vacío = costo del catálogo)",
+      "rules": "Máximo {{rows}} filas y {{mb}} MB, codificación UTF-8, separador coma o punto y coma. Solo productos sin movimientos previos.",
+      "file": "Archivo CSV",
+      "upload": "Cargar",
+      "done": "{{applied}} de {{rows}} filas aplicadas.",
+      "viewStock": "Ver existencias",
+      "row": "Fila",
+      "column": "Columna",
+      "problem": "Problema",
+      "fileIssue": {
+        "NOT_CSV": "El archivo debe tener extensión .csv.",
+        "FILE_TOO_LARGE": "El archivo supera el máximo de {{mb}} MB.",
+        "EMPTY": "El archivo está vacío."
+      }
+    },
+    "alerts": {
+      "title": "Alertas de stock",
+      "subtitle": "Productos que cruzaron su umbral y sugerencias de reposición.",
+      "view": {
+        "alerts": "Alertas",
+        "reorder": "Reposición sugerida"
+      },
+      "status": {
+        "ACTIVE": "Activa",
+        "CLEARED": "Resuelta",
+        "DISMISSED": "Descartada"
+      },
+      "onHandAtTrigger": "Existencia al disparar",
+      "triggeredAt": "Disparada",
+      "dismiss": "Descartar",
+      "empty": "No hay alertas.",
+      "avgDailySales": "Venta diaria prom.",
+      "daysOfCover": "Días de cobertura",
+      "suggested": "Cantidad sugerida",
+      "exportCsv": "Exportar CSV",
+      "reorderEmpty": "Nada por reponer."
+    },
+    "discrepancies": {
+      "title": "Discrepancias de stock",
+      "subtitle": "Faltantes que dejaron las ventas offline.",
+      "short": "Faltante",
+      "sale": "Venta",
+      "resolve": "Resolver",
+      "resolved": "Discrepancia resuelta",
+      "note": "Nota",
+      "noteHint": "Opcional: explica cómo se resolvió (por ejemplo, ajuste de inventario).",
+      "empty": "No hay discrepancias.",
+      "status": {
+        "OPEN": "Abierta",
+        "RESOLVED": "Resuelta"
+      }
+    },
+    "settings": {
+      "title": "Configuración de inventario",
+      "subtitle": "Reglas de aprobación de ajustes.",
+      "approvalThreshold": "Valor desde el cual un ajuste requiere aprobación",
+      "approvalHint": "Se compara con el valor del ajuste (suma de cantidad × costo). Quien no tenga el permiso de aprobar necesitará la autorización de un supervisor."
+    }
+  },
+  "cash": {
+    "title": "Caja",
+    "subtitle": "Sesión de caja de esta terminal",
+    "refresh": "Actualizar",
+    "retry": "Reintentar",
+    "noRegister": {
+      "title": "Esta terminal no tiene una caja asignada",
+      "description": "Empareja esta terminal con una caja para abrir y cerrar sesiones de caja.",
+      "admin": "Esta terminal no está emparejada. Elige la caja de la sucursal sobre la que quieres operar.",
+      "choose": "Elegir caja"
+    },
+    "status": {
+      "OPEN": "Abierta",
+      "CLOSING": "En cierre",
+      "CLOSED": "Cerrada"
+    },
+    "none": {
+      "title": "No hay una caja abierta",
+      "description": "Abre la caja con su fondo inicial para empezar a vender.",
+      "lastZ": "Ver último reporte Z"
+    },
+    "session": {
+      "number": "Sesión n.º {{n}}",
+      "openedBy": "Abierta por",
+      "openingNote": "Nota de apertura"
+    },
+    "summary": {
+      "openingFloat": "Fondo inicial",
+      "cashSales": "Ventas en efectivo",
+      "movementsIn": "Entradas",
+      "movementsOut": "Salidas",
+      "refunds": "Devoluciones en efectivo",
+      "expected": "Efectivo esperado",
+      "blind": "Cierre ciego: el efectivo esperado se muestra al declarar el conteo."
+    },
+    "open": {
+      "title": "Abrir caja",
+      "cta": "Abrir caja",
+      "submit": "Abrir",
+      "opened": "Caja abierta",
+      "suggested": "Fondo sugerido",
+      "mode": "Forma de ingreso",
+      "modeAmount": "Monto total",
+      "modeCount": "Contar billetes y monedas",
+      "float": "Fondo inicial",
+      "floatRequired": "Indica el fondo inicial o cuenta los billetes y monedas.",
+      "note": "Nota (el fondo difiere del sugerido)",
+      "noteHint": "Explica por qué el fondo es distinto al sugerido; es obligatoria si la diferencia supera el umbral."
+    },
+    "count": {
+      "total": "Total contado"
+    },
+    "movements": {
+      "title": "Movimientos de efectivo",
+      "new": "Nuevo movimiento",
+      "withdrawal": "Retiro",
+      "deposit": "Depósito",
+      "IN": "Entrada",
+      "OUT": "Salida",
+      "type": "Tipo",
+      "reason": "Motivo",
+      "reasonPlaceholder": "Elige un motivo",
+      "amount": "Monto",
+      "note": "Nota",
+      "save": "Registrar",
+      "saved": "Movimiento registrado",
+      "when": "Hora",
+      "empty": "Sin movimientos en esta sesión.",
+      "reverse": "Reversar",
+      "reversal": "reverso",
+      "reversed": "reversado",
+      "reverseConfirm": "¿Reversar el movimiento n.º {{n}}? Se registrará el movimiento inverso.",
+      "reversedOk": "Movimiento reversado"
+    },
+    "reasons": {
+      "VAULT_DROP": "Retiro a bóveda",
+      "SUPPLIER_PAYMENT": "Pago a proveedor",
+      "PETTY_EXPENSE": "Gasto menor",
+      "FLOAT_IN": "Ingreso de base",
+      "OTHER": "Otro"
+    },
+    "closing": {
+      "open": "Cerrar caja",
+      "step1": "Iniciar cierre",
+      "step2": "Declarar conteo",
+      "step3": "Cerrar",
+      "startHelp": "Al iniciar el cierre dejarán de aceptarse ventas nuevas en esta caja.",
+      "start": "Iniciar cierre",
+      "startConfirm": "Al iniciar el cierre no se podrán hacer más ventas en esta caja. ¿Continuar?",
+      "banner": "La caja está en cierre: no se aceptan ventas nuevas.",
+      "cashTitle": "Efectivo",
+      "blindHelp": "Cierre ciego: cuenta el efectivo sin ver el monto esperado.",
+      "counted": "Efectivo contado",
+      "floatLeft": "Fondo que se deja en caja",
+      "floatLeftHint": "Lo demás se retira a bóveda al cerrar.",
+      "floatTooHigh": "El fondo que se deja no puede superar el efectivo contado.",
+      "countRequired": "Indica el efectivo contado.",
+      "otherMethods": "Otros medios de pago",
+      "otherHint": "Ingresa el total de comprobantes de cada medio; los vacíos no se declaran.",
+      "declare": "Declarar",
+      "cancel": "Cancelar cierre",
+      "cancelConfirm": "¿Cancelar el cierre? Se descarta la declaración y la caja vuelve a vender.",
+      "redeclare": "Volver a declarar",
+      "close": "Cerrar caja",
+      "difference": "Diferencia",
+      "tolerance": "Tolerancia",
+      "needsApproval": "La diferencia supera la tolerancia: requiere una nota y la autorización de un supervisor.",
+      "note": "Nota de cierre",
+      "resumeNoData": "Declaración registrada. Puedes cerrar la caja o volver a declarar.",
+      "openSales": "Hay {{count}} venta(s) abiertas o pausadas: descártalas o transfiérelas antes de cerrar."
+    },
+    "difference": {
+      "exact": "Cuadra",
+      "surplus": "Sobrante",
+      "shortage": "Faltante"
+    },
+    "z": {
+      "title": "Reporte Z",
+      "back": "Volver a Caja",
+      "pdf": "Descargar PDF",
+      "register": "Caja",
+      "opened": "Apertura",
+      "closed": "Cierre",
+      "approvedBy": "Aprobó la diferencia",
+      "cash": "Efectivo",
+      "vaultDrop": "Retiro a bóveda al cierre",
+      "methods": "Por medio de pago",
+      "method": "Medio",
+      "sales": "Ventas",
+      "salesCount": "N.º de ventas",
+      "gross": "Total bruto",
+      "discounts": "Descuentos",
+      "voids": "Anuladas",
+      "tickets": "Rango de tiquetes",
+      "byCashier": "Por cajero"
+    }
+  },
+  "pos": {
+    "title": "Punto de venta",
+    "discard": "Descartar",
+    "discardConfirm": "¿Descartar la venta en curso? Se perderán sus líneas.",
+    "pay": "Cobrar",
+    "versionConflict": "La venta cambió en otro dispositivo",
+    "error": "No se pudo completar la acción",
+    "noTerminal": {
+      "title": "Esta terminal no está emparejada",
+      "description": "Las ventas se hacen desde una terminal emparejada con una caja. Empareja este navegador en Administración > Sucursales y cajas."
+    },
+    "noSession": {
+      "title": "No hay una caja abierta",
+      "description": "Abre la sesión de caja para empezar a vender.",
+      "closing": "La caja está en proceso de cierre y no admite ventas nuevas.",
+      "cta": "Ir a Caja"
+    },
+    "scan": {
+      "notFound": "El código {{code}} no está registrado.",
+      "createProduct": "Crear producto",
+      "ambiguous": "El código {{code}} coincide con varios productos: elige uno."
+    },
+    "tabs": {
+      "label": "Vista del punto de venta",
+      "products": "Productos",
+      "cart": "Carrito"
+    },
+    "search": {
+      "placeholder": "Buscar producto por nombre o SKU (F2)",
+      "category": "Categoría",
+      "none": "Sin resultados.",
+      "hint": "Escribe para buscar o escanea un código de barras."
+    },
+    "customer": {
+      "final": "Consumidor final",
+      "title": "Cliente",
+      "searchPlaceholder": "Nombre, documento, teléfono o correo",
+      "none": "No hay clientes con esa búsqueda.",
+      "new": "Cliente nuevo",
+      "useExisting": "Usar el cliente existente",
+      "fullName": "Nombre completo",
+      "docType": "Tipo de documento",
+      "docNumber": "Número de documento",
+      "phone": "Teléfono",
+      "email": "Correo",
+      "create": "Crear y usar"
+    },
+    "cart": {
+      "empty": "El carrito está vacío. Escanea o busca un producto.",
+      "manualPrice": "Precio manual",
+      "quantity": "Cantidad",
+      "decrease": "Disminuir cantidad",
+      "increase": "Aumentar cantidad",
+      "edit": "Editar línea",
+      "discount": "Descuento de la línea",
+      "docDiscount": "Descuento: -{{amount}}",
+      "docDiscountBtn": "Descuento",
+      "unitPrice": "Precio unitario",
+      "needsSupervisor": "Requiere autorización de un supervisor",
+      "note": "Nota",
+      "qtyError": {
+        "invalid": "Cantidad no válida (máximo 99.999, hasta 3 decimales).",
+        "integer": "Este producto se vende por unidades enteras."
+      }
+    },
+    "totals": {
+      "subtotal": "Subtotal",
+      "discount": "Descuentos",
+      "total": "Total"
+    },
+    "discount": {
+      "lineTitle": "Descuento de la línea",
+      "docTitle": "Descuento de la venta",
+      "type": "Tipo de descuento",
+      "kindPercent": "Porcentaje",
+      "kindAmount": "Monto",
+      "percent": "Porcentaje (%)",
+      "amount": "Monto",
+      "yourLimit": "Tu límite es {{max}} %: por encima se pide autorización.",
+      "reason": "Motivo",
+      "reasonPlaceholder": "Elige un motivo",
+      "clear": "Quitar descuento",
+      "apply": "Aplicar",
+      "limitExceeded": "El descuento ({{requested}} %) supera tu límite ({{limit}} %) y no se autorizó."
+    },
+    "weight": {
+      "label": "Cantidad",
+      "add": "Agregar"
+    },
+    "checkout": {
+      "title": "Cobrar",
+      "total": "Total",
+      "rounding": "Redondeo del efectivo",
+      "payable": "A cobrar",
+      "methods": "Medios de pago",
+      "received": "Recibido",
+      "amount": "Monto",
+      "exact": "Exacto",
+      "reference": "Referencia",
+      "referenceHint": "4 a 12 caracteres (últimos dígitos del voucher o comprobante). Nunca el número de la tarjeta.",
+      "panRejected": "Parece un número de tarjeta: escribe solo una referencia del comprobante.",
+      "remaining": "Falta",
+      "change": "Cambio",
+      "print": "Imprimir ticket",
+      "confirm": "Confirmar cobro",
+      "insufficient": "Los pagos no cubren la venta: faltan {{pending}}."
+    },
+    "receipt": {
+      "title": "Venta completada",
+      "print": "Imprimir",
+      "newSale": "Nueva venta",
+      "printFailed": "No se pudo imprimir el ticket"
+    }
+  },
+  "receipt": {
+    "title": "Ticket de venta",
+    "voided": "ANULADA",
+    "copy": "COPIA",
+    "ticket": "Ticket",
+    "date": "Fecha",
+    "cashier": "Cajero",
+    "customer": "Cliente",
+    "discount": "Descuento",
+    "subtotal": "Subtotal",
+    "rounding": "Redondeo",
+    "total": "TOTAL",
+    "reference": "Ref.",
+    "change": "Cambio",
+    "thanks": "¡Gracias por su compra!"
+  },
+  "salesHistory": {
+    "title": "Ventas",
+    "subtitle": "Busca ventas por ticket, fecha, total, cliente o últimos 4 dígitos de la referencia del pago.",
+    "subtitleOwn": "Tus ventas. Busca por ticket, fecha, total, cliente o últimos 4 dígitos de la referencia del pago.",
+    "empty": "No hay ventas con esos filtros.",
+    "filters": {
+      "ticket": "Número de ticket",
+      "from": "Desde",
+      "to": "Hasta",
+      "total": "Total exacto",
+      "last4": "Últimos 4 de la referencia",
+      "status": "Estado",
+      "allStatuses": "Todos",
+      "customer": "Cliente",
+      "search": "Buscar",
+      "clear": "Limpiar",
+      "rangeError": "La fecha final no puede ser anterior a la inicial."
+    },
+    "cols": {
+      "ticket": "Ticket",
+      "date": "Fecha",
+      "total": "Total",
+      "status": "Estado",
+      "reprints": "Reimpresiones"
+    },
+    "status": {
+      "COMPLETED": "Completada",
+      "VOIDED": "Anulada",
+      "VOID_PENDING_FISCAL": "Anulación pendiente (fiscal)",
+      "PARTIALLY_PAID": "Pago parcial"
+    },
+    "detail": {
+      "title": "Venta",
+      "back": "Volver",
+      "reprint": "Reimprimir",
+      "void": "Anular venta",
+      "customer": "Cliente",
+      "note": "Nota",
+      "voidInfo": "Anulación",
+      "voidedAt": "Anulada el",
+      "voidedOk": "La venta quedó anulada.",
+      "lines": "Productos",
+      "product": "Producto",
+      "qty": "Cant.",
+      "unitPrice": "Precio",
+      "discount": "Descuento",
+      "payments": "Pagos",
+      "refunded": "reembolsado",
+      "receipt": "Ticket"
+    },
+    "void": {
+      "title": "Anular venta",
+      "lead": "Se anulará la venta {{ticket}} por",
+      "reason": "Motivo",
+      "reasonPlaceholder": "Elige un motivo",
+      "note": "Nota (opcional)",
+      "effects": "La anulación es total: devuelve el inventario, reembolsa los pagos y conserva el número de ticket. Si no tienes permiso para anular o el monto supera tu límite, un supervisor deberá autorizarla.",
+      "confirm": "Anular venta"
+    },
+    "reprint": {
+      "title": "Copia del ticket",
+      "failed": "No se pudo reimprimir"
+    }
+  },
+  "customers": {
+    "title": "Clientes",
+    "subtitle": "Busca por nombre, documento, teléfono o correo.",
+    "new": "Cliente nuevo",
+    "searchPlaceholder": "Nombre, documento, teléfono o correo",
+    "hintTitle": "Busca un cliente",
+    "hint": "Escribe al menos 2 caracteres. No hay listado completo de clientes.",
+    "none": "No hay clientes con esa búsqueda.",
+    "cols": {
+      "name": "Nombre",
+      "document": "Documento",
+      "phone": "Teléfono",
+      "email": "Correo"
+    },
+    "type": {
+      "PERSON": "Persona",
+      "COMPANY": "Empresa"
+    },
+    "picker": {
+      "placeholder": "Buscar cliente…",
+      "none": "Sin resultados"
+    },
+    "form": {
+      "newTitle": "Cliente nuevo",
+      "editTitle": "Editar cliente",
+      "fullName": "Nombre completo",
+      "type": "Tipo",
+      "docType": "Tipo de documento",
+      "docNumber": "Número de documento",
+      "docPair": "El tipo y el número de documento van juntos.",
+      "phone": "Teléfono",
+      "email": "Correo",
+      "city": "Ciudad",
+      "address": "Dirección",
+      "taxRegime": "Régimen tributario",
+      "notes": "Notas",
+      "marketing": "Acepta comunicaciones comerciales",
+      "policyVersion": "Versión de la política de privacidad aceptada",
+      "policyRequired": "Indica la versión de la política aceptada.",
+      "openExisting": "Abrir el cliente existente",
+      "duplicateField": "Ya existe otro cliente con este {{field}}.",
+      "dupFields": {
+        "document": "documento",
+        "phone": "teléfono",
+        "email": "correo"
+      },
+      "saved": "Cliente guardado"
+    },
+    "detail": {
+      "back": "Volver",
+      "data": "Datos",
+      "export": "Exportar datos",
+      "exportFailed": "No se pudo exportar",
+      "anonymize": "Anonimizar",
+      "anonymized": "Los datos personales de este cliente fueron eliminados. Sus ventas se conservan.",
+      "yes": "Sí",
+      "no": "No"
+    },
+    "stats": {
+      "title": "Estadísticas",
+      "purchases": "Compras",
+      "spent": "Total gastado",
+      "avg": "Ticket promedio",
+      "last": "Última compra",
+      "top": "Productos más comprados"
+    },
+    "history": {
+      "title": "Historial de compras",
+      "empty": "Este cliente aún no tiene compras."
+    },
+    "anonymize": {
+      "title": "Anonimizar cliente",
+      "warning": "Se borrarán de forma irreversible los datos personales de {{name}}. Las ventas conservan el vínculo sin datos personales.",
+      "typePrompt": "Escribe {{word}} para confirmar",
+      "keyword": "ANONIMIZAR",
+      "confirm": "Anonimizar",
+      "done": "Cliente anonimizado"
+    }
+  },
+  "exports": {
+    "generating": "Generando la exportación…",
+    "downloading": "Descargando…",
+    "done": "Exportación descargada.",
+    "cancelled": "Exportación cancelada.",
+    "expired": "El archivo expiró (se conserva 24 horas). Genera la exportación de nuevo.",
+    "failed": "La exportación falló.",
+    "retry": "Reintentar"
+  },
+  "dashboard": {
+    "title": "Inicio",
+    "period": {
+      "label": "Período",
+      "today": "Hoy",
+      "7d": "7 días",
+      "30d": "30 días",
+      "mtd": "Mes actual"
+    },
+    "branch": "Sucursal",
+    "allBranches": "Todas las sucursales",
+    "refresh": "Actualizar",
+    "noAccess": "No tienes acceso al panel de inicio.",
+    "backupOverdue": "El respaldo automático está vencido.",
+    "lastBackup": "último",
+    "goAdmin": "Ir a administración",
+    "kpi": {
+      "netSales": "Ventas netas",
+      "salesCount": "Ventas",
+      "avgTicket": "Ticket promedio",
+      "units": "Unidades",
+      "margin": "Margen bruto"
+    },
+    "noComparison": "Sin base de comparación",
+    "vsPrevious": "vs. misma ventana de la semana anterior",
+    "prevWindow": "Semana anterior",
+    "salesByHour": "Ventas por hora",
+    "salesByHourHint": "Ventas netas de hoy por hora (zona horaria del negocio).",
+    "noSales": "Aún no hay ventas.",
+    "paymentMix": "Mezcla de pagos",
+    "viewPayments": "Ver reporte de pagos",
+    "topProducts": "Productos más vendidos",
+    "viewSales": "Ver reporte de ventas",
+    "openRegisters": "Cajas abiertas",
+    "noOpenRegisters": "No hay cajas abiertas.",
+    "goCash": "Ir a caja",
+    "stockAlerts": "Alertas de stock",
+    "viewAlerts": "Ver alertas",
+    "cashDifferences": "Diferencias de caja (semana)",
+    "sinceWeek": "Desde",
+    "surplus": "Sobrantes",
+    "shortage": "Faltantes",
+    "net": "Neto",
+    "outOfTolerance": "Fuera de tolerancia",
+    "viewDifferences": "Ver reporte de diferencias",
+    "goBackups": "Ir a respaldos"
+  },
+  "reports": {
+    "sales": {
+      "title": "Reporte de ventas",
+      "subtitle": "Ventas netas por día, sucursal, caja, cajero, categoría o producto."
+    },
+    "payments": {
+      "title": "Reporte de pagos",
+      "subtitle": "Lo cobrado por método de pago, neto de ventas anuladas."
+    },
+    "filters": {
+      "from": "Desde",
+      "to": "Hasta",
+      "groupBy": "Agrupar por",
+      "groupByHint": "Máximo 2 dimensiones.",
+      "metrics": "Métricas",
+      "basis": "Base de fecha",
+      "branch": "Sucursal",
+      "allBranches": "Todas",
+      "run": "Consultar"
+    },
+    "errors": {
+      "rangeRequired": "Indica las fechas desde y hasta.",
+      "rangeOrder": "La fecha inicial no puede ser posterior a la final.",
+      "rangeTooLarge": "El rango no puede superar 366 días.",
+      "tooManyDimensions": "Máximo 2 dimensiones.",
+      "invalidDimension": "Dimensión no válida.",
+      "noMetrics": "Elige al menos una métrica.",
+      "invalidMetric": "Métrica no válida."
+    },
+    "dimension": {
+      "day": "Día",
+      "week": "Semana",
+      "month": "Mes",
+      "branch": "Sucursal",
+      "register": "Caja",
+      "cashier": "Cajero",
+      "category": "Categoría",
+      "variant": "Producto",
+      "method": "Método de pago"
+    },
+    "metric": {
+      "sales_count": "Ventas",
+      "units": "Unidades",
+      "gross": "Bruto",
+      "discounts": "Descuentos",
+      "net": "Neto",
+      "tax": "Impuestos",
+      "total": "Total",
+      "avg_ticket": "Ticket promedio",
+      "voids_count": "Anulaciones",
+      "voids_amount": "Valor anulado",
+      "amount": "Monto",
+      "count": "Pagos",
+      "refunded_amount": "Reembolsado"
+    },
+    "basis": {
+      "sale_date": "Fecha de venta",
+      "accounting_date": "Fecha contable (anulaciones)"
+    },
+    "totals": "Total",
+    "empty": "No hay datos para el rango elegido.",
+    "export": {
+      "csv": "CSV",
+      "pdf": "PDF",
+      "delimiter": "Separador del CSV",
+      "pageSize": "Tamaño del PDF",
+      "error": "No se pudo exportar",
+      "delimiters": {
+        "comma": "Coma (,)",
+        "semicolon": "Punto y coma (;)",
+        "tab": "Tab",
+        "pipe": "Barra (|)"
+      }
+    },
+    "cashDifferences": {
+      "title": "Diferencias de caja",
+      "subtitle": "Sesiones cerradas con su sobrante o faltante.",
+      "onlyOut": "Solo fuera de tolerancia",
+      "views": {
+        "sessions": "Por sesión",
+        "cashier": "Por cajero"
+      },
+      "cols": {
+        "register": "Caja",
+        "cashier": "Cajero",
+        "closedAt": "Cierre",
+        "expected": "Esperado",
+        "counted": "Contado",
+        "difference": "Diferencia",
+        "status": "Estado",
+        "approvedBy": "Aprobó",
+        "sessions": "Sesiones",
+        "voids": "Anulaciones autorizadas"
+      },
+      "surplus": "Sobrantes",
+      "shortage": "Faltantes",
+      "net": "Neto",
+      "outCount": "Fuera de tolerancia",
+      "outOfTolerance": "Fuera de tolerancia",
+      "withinTolerance": "En tolerancia"
+    }
+  }
+}

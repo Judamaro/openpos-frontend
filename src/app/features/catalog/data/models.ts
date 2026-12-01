@@ -1,0 +1,272 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { BarcodeSymbology } from '@shared/util/barcode';
+
+export type { Category } from '@shared/catalog/category-tree';
+
+export type ItemStatus = 'ACTIVE' | 'ARCHIVED';
+export type TaxStatus = 'ACTIVE' | 'INACTIVE';
+export type TaxRateType = 'PERCENT' | 'FIXED_PER_UNIT';
+export type SellBy = 'UNIT' | 'WEIGHT';
+export type TaxSource = 'PRODUCT' | 'CATEGORY' | 'PARENT_CATEGORY' | 'DEFAULT';
+
+export const WEIGHT_UOMS = ['kg', 'g', 'lb', 'L'] as const;
+
+/* ---------- taxes ---------- */
+
+export interface TaxRate {
+  id: string;
+  name: string;
+  type: TaxRateType;
+  /** Percent units for PERCENT (`"19.000000"` = 19 %), amount per unit for FIXED_PER_UNIT. */
+  rate: string;
+  is_compound: boolean;
+  fiscal_code: string | null;
+  /** Business-local calendar dates (YYYY-MM-DD), both inclusive. */
+  valid_from: string | null;
+  valid_to: string | null;
+  status: TaxStatus;
+  version: number;
+}
+
+export interface CreateTaxRateRequest {
+  name: string;
+  type: TaxRateType;
+  rate: string;
+  is_compound: boolean;
+  fiscal_code?: string | null;
+  valid_from?: string | null;
+  valid_to?: string | null;
+}
+
+export type UpdateTaxRateRequest = Partial<CreateTaxRateRequest> & { status?: TaxStatus };
+
+export interface TaxProfileRate {
+  rate_id: string;
+  name: string;
+  sequence: number;
+  type: TaxRateType;
+  rate: string;
+  is_compound: boolean;
+  fiscal_code: string | null;
+}
+
+export interface TaxProfile {
+  id: string;
+  name: string;
+  is_default: boolean;
+  status: TaxStatus;
+  rates: TaxProfileRate[];
+  version: number;
+}
+
+export interface CreateTaxProfileRequest {
+  name: string;
+  rate_ids: string[];
+  is_default: boolean;
+}
+
+export type UpdateTaxProfileRequest = Partial<CreateTaxProfileRequest> & { status?: TaxStatus };
+
+export interface TaxTemplateImportResult {
+  template: string;
+  rates_created: number;
+  profiles_created: number;
+  skipped: number;
+  default_profile_id: string | null;
+}
+
+export interface EffectiveTaxRate {
+  rate_id: string;
+  name: string;
+  type: TaxRateType;
+  rate: string;
+  is_compound: boolean;
+  fiscal_code: string | null;
+  sequence: number;
+}
+
+export interface EffectiveTax {
+  product_id: string;
+  at: string;
+  local_date: string;
+  profile_id: string | null;
+  profile_name: string | null;
+  source: TaxSource | null;
+  rates: EffectiveTaxRate[];
+}
+
+/* ---------- categories ---------- */
+
+export interface CreateCategoryRequest {
+  id?: string;
+  name: string;
+  parent_id?: string | null;
+  code_prefix?: string | null;
+  tax_profile_id?: string | null;
+  sort_order?: number | null;
+  color?: string | null;
+}
+
+export interface UpdateCategoryRequest {
+  name?: string;
+  parent_id?: string | null;
+  code_prefix?: string;
+  tax_profile_id?: string | null;
+  sort_order?: number;
+  color?: string | null;
+  status?: ItemStatus;
+}
+
+/* ---------- products ---------- */
+
+export interface Barcode {
+  code: string;
+  symbology: BarcodeSymbology;
+}
+
+export interface Variant {
+  id: string;
+  sku: string;
+  name_suffix: string | null;
+  price: string;
+  cost: string;
+  is_default: boolean;
+  low_stock_threshold: string | null;
+  status: ItemStatus;
+  barcodes: Barcode[];
+  version: number;
+}
+
+export interface Product {
+  id: string;
+  category_id: string | null;
+  name: string;
+  description: string | null;
+  brand: string | null;
+  tax_profile_id: string | null;
+  track_stock: boolean;
+  sell_by: SellBy;
+  uom: string;
+  allow_zero_price: boolean;
+  allow_negative_stock: boolean;
+  no_discount: boolean;
+  image_asset_id: string | null;
+  status: ItemStatus;
+  variant: Variant;
+  updated_at: string;
+  version: number;
+}
+
+export interface CreateVariantRequest {
+  id?: string;
+  sku?: string | null;
+  name_suffix?: string | null;
+  price: string;
+  cost?: string | null;
+  low_stock_threshold?: string | null;
+  barcodes?: Barcode[];
+}
+
+export interface CreateProductRequest {
+  id?: string;
+  category_id?: string | null;
+  name: string;
+  description?: string | null;
+  brand?: string | null;
+  tax_profile_id?: string | null;
+  track_stock: boolean;
+  sell_by: SellBy;
+  uom: string;
+  allow_zero_price: boolean;
+  allow_negative_stock: boolean;
+  no_discount: boolean;
+  variant: CreateVariantRequest;
+}
+
+/** PATCH body: absent = unchanged, `null` clears nullable fields. Never carries price or cost. */
+export interface UpdateProductRequest {
+  name?: string;
+  description?: string | null;
+  brand?: string | null;
+  category_id?: string | null;
+  tax_profile_id?: string | null;
+  track_stock?: boolean;
+  sell_by?: SellBy;
+  uom?: string;
+  allow_zero_price?: boolean;
+  allow_negative_stock?: boolean;
+  no_discount?: boolean;
+  variant?: {
+    sku?: string;
+    name_suffix?: string | null;
+    /** JSON number on PATCH (backend quirk). */
+    low_stock_threshold?: number | null;
+    barcodes?: Barcode[];
+  };
+}
+
+export interface ChangePriceRequest {
+  price: string;
+  cost?: string | null;
+  reason?: string | null;
+}
+
+export interface PriceHistoryEntry {
+  id: string;
+  variant_id: string;
+  old_price: string;
+  new_price: string;
+  old_cost: string;
+  new_cost: string;
+  changed_by: string | null;
+  changed_at: string;
+  reason: string | null;
+}
+
+export interface ProductListQuery {
+  q?: string;
+  status?: 'active' | 'archived' | '';
+  category?: string | null;
+  cursor?: string | null;
+  limit?: number;
+}
+
+/* ---------- imports ---------- */
+
+export type ImportMode = 'CREATE_ONLY' | 'UPDATE_ONLY' | 'UPSERT';
+export type ImportStatus =
+  'UPLOADED' | 'VALIDATING' | 'VALIDATED' | 'APPLYING' | 'COMPLETED' | 'FAILED';
+
+export interface ImportOptionsDto {
+  delimiter: string;
+  skip_invalid: boolean;
+  create_missing_categories: boolean;
+}
+
+export interface ImportJob {
+  id: string;
+  type: string;
+  mode: ImportMode;
+  status: ImportStatus;
+  total_rows: number;
+  valid_rows: number;
+  error_rows: number;
+  warning_rows: number;
+  created_rows: number;
+  updated_rows: number;
+  unchanged_rows: number;
+  options: ImportOptionsDto;
+  error_report_asset_id: string | null;
+  failure_reason: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  version: number;
+}
+
+export interface ImportUploadOptions {
+  mode: ImportMode;
+  delimiter: ',' | ';';
+  skipInvalid: boolean;
+  createMissingCategories: boolean;
+}

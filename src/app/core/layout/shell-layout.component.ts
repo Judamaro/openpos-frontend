@@ -1,0 +1,271 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { BreakpointObserver } from '@angular/cdk/layout';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { RouterOutlet } from '@angular/router';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { MenuItem } from 'primeng/api';
+import { AvatarModule } from 'primeng/avatar';
+import { ButtonModule } from 'primeng/button';
+import { DrawerModule } from 'primeng/drawer';
+import { MenuModule } from 'primeng/menu';
+import { map } from 'rxjs';
+import { AuthStore } from '@core/auth/auth.store';
+import { SessionService } from '@core/auth/session.service';
+import { TerminalStore } from '@core/terminal/terminal.store';
+import { LanguageSelectorComponent } from '@core/i18n/language-selector.component';
+import { ThemeToggleComponent } from '@core/theme/theme-toggle.component';
+import { NAV_ITEMS, NavItem } from './nav-items';
+
+/** Application shell: topbar + sidebar (fixed at >= lg, p-drawer below). */
+@Component({
+  selector: 'app-shell-layout',
+  imports: [
+    RouterOutlet,
+    TranslocoPipe,
+    AvatarModule,
+    ButtonModule,
+    DrawerModule,
+    MenuModule,
+    LanguageSelectorComponent,
+    ThemeToggleComponent,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <a class="skip-link" href="#main-content" (click)="focusMain($event)">{{
+      'common.skipToContent' | transloco
+    }}</a>
+    <header class="topbar">
+      @if (!isDesktop()) {
+        <p-button
+          icon="pi pi-bars"
+          [text]="true"
+          severity="secondary"
+          [rounded]="true"
+          [ariaLabel]="'common.menu' | transloco"
+          (onClick)="drawerOpen.set(true)"
+        />
+      }
+      <span class="topbar__brand"
+        ><i class="pi pi-shop" aria-hidden="true"></i> {{ 'app.name' | transloco }}</span
+      >
+      <span class="topbar__spacer"></span>
+      <app-language-selector />
+      <app-theme-toggle />
+      @if (auth.user(); as user) {
+        <button
+          type="button"
+          class="topbar__account"
+          aria-haspopup="menu"
+          data-testid="user-menu"
+          (click)="userMenu.toggle($event)"
+        >
+          <p-avatar [label]="initials()" shape="circle" size="normal" />
+          <span class="topbar__user">
+            <strong>{{ user.full_name }}</strong>
+            @if (session.branchName(); as branch) {
+              <small>{{ branch }}</small>
+            }
+          </span>
+          <i class="pi pi-chevron-down" aria-hidden="true"></i>
+        </button>
+        <p-menu #userMenu [model]="userItems()" [popup]="true" appendTo="body" />
+      }
+    </header>
+
+    <div class="body">
+      @if (isDesktop()) {
+        <nav class="sidebar" [attr.aria-label]="'common.menu' | transloco">
+          <p-menu [model]="menu()" styleClass="sidebar__menu" />
+        </nav>
+      } @else {
+        <p-drawer [(visible)]="drawerOpen" [header]="'app.name' | transloco">
+          <p-menu [model]="menu()" styleClass="sidebar__menu" (click)="drawerOpen.set(false)" />
+        </p-drawer>
+      }
+      <main id="main-content" class="content" tabindex="-1"><router-outlet /></main>
+    </div>
+  `,
+  styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      height: 3.5rem;
+      padding: 0 1rem;
+      background: var(--p-content-background);
+      border-bottom: 1px solid var(--p-content-border-color);
+    }
+    .topbar__brand {
+      font-weight: 700;
+      color: var(--p-primary-color);
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+    .topbar__spacer {
+      flex: 1;
+    }
+    .topbar__account {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.25rem 0.5rem;
+      background: transparent;
+      border: 0;
+      border-radius: var(--p-content-border-radius);
+      color: var(--p-text-color);
+      cursor: pointer;
+    }
+    .topbar__account:hover,
+    .topbar__account:focus-visible {
+      background: var(--p-surface-100);
+    }
+    :host-context(.app-dark) .topbar__account:hover,
+    :host-context(.app-dark) .topbar__account:focus-visible {
+      background: var(--p-surface-800);
+    }
+    .topbar__user {
+      display: none;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.2;
+    }
+    .topbar__user small {
+      color: var(--p-text-muted-color);
+    }
+    @media (min-width: 768px) {
+      .topbar__user {
+        display: flex;
+      }
+    }
+    .body {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+    }
+    .sidebar {
+      position: sticky;
+      top: 3.5rem;
+      align-self: flex-start;
+      max-height: calc(100dvh - 3.5rem);
+      overflow-y: auto;
+      width: 15rem;
+      flex: none;
+      padding: 0.75rem;
+      background: var(--p-content-background);
+      border-right: 1px solid var(--p-content-border-color);
+    }
+    :host ::ng-deep .sidebar__menu {
+      width: 100%;
+      border: 0;
+    }
+    .content:focus {
+      outline: none;
+    }
+    .content {
+      flex: 1;
+      min-width: 0;
+      padding: 1rem;
+      background: var(--p-surface-50);
+    }
+    :host-context(.app-dark) .content {
+      background: var(--p-surface-950);
+    }
+    @media (min-width: 768px) {
+      .content {
+        padding: 1.5rem;
+      }
+    }
+  `,
+})
+export class ShellLayoutComponent {
+  protected readonly auth = inject(AuthStore);
+  protected readonly session = inject(SessionService);
+  private readonly terminal = inject(TerminalStore);
+  private readonly i18n = inject(TranslocoService);
+  private readonly breakpoints = inject(BreakpointObserver);
+
+  protected readonly drawerOpen = signal(false);
+
+  /** Skip link: moves focus to the main region (an in-page anchor alone does not move focus with the router). */
+  protected focusMain(event: Event): void {
+    event.preventDefault();
+    document.getElementById('main-content')?.focus();
+  }
+  protected readonly isDesktop = toSignal(
+    this.breakpoints.observe('(min-width: 992px)').pipe(map((s) => s.matches)),
+    {
+      initialValue: this.breakpoints.isMatched('(min-width: 992px)'),
+    },
+  );
+  /** Emits once the active language's translations are loaded (and on every language change), so the menus
+   *  re-translate: `translate()` returns the raw key while the file is still loading. */
+  private readonly lang = toSignal(this.i18n.selectTranslation());
+
+  protected readonly initials = computed(() =>
+    (this.auth.user()?.full_name ?? '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0].toUpperCase())
+      .join(''),
+  );
+
+  /** User menu: switch cashier (paired terminal only; the cash session is untouched) and sign out. */
+  protected readonly userItems = computed<MenuItem[]>(() => {
+    this.lang();
+    const items: MenuItem[] = [];
+    if (this.terminal.isPaired())
+      items.push({
+        label: this.i18n.translate('auth.menu.switchCashier'),
+        icon: 'pi pi-users',
+        command: () => void this.session.switchCashier(),
+      });
+    items.push({
+      label: this.i18n.translate('common.logout'),
+      icon: 'pi pi-sign-out',
+      command: () => void this.session.signOut(),
+    });
+    return items;
+  });
+
+  constructor() {
+    effect(() => this.session.loadBranchName(this.auth.branchId()));
+  }
+
+  /** Entries the current user may see (permission-filtered), translated. Entries with children become groups. */
+  protected readonly menu = computed<MenuItem[]>(() => {
+    this.lang();
+    const visible = (i: NavItem): boolean =>
+      i.children
+        ? i.children.some(visible)
+        : i.anyPermission
+          ? this.auth.hasAnyPermission(i.anyPermission)
+          : this.auth.hasPermission(i.permission);
+    const toItem = (i: NavItem): MenuItem =>
+      i.children
+        ? {
+            label: this.i18n.translate(i.key),
+            icon: i.icon,
+            items: i.children.filter(visible).map(toItem),
+          }
+        : { label: this.i18n.translate(i.key), icon: i.icon, routerLink: i.route };
+    return NAV_ITEMS.filter(visible).map(toItem);
+  });
+}

@@ -1,0 +1,196 @@
+@layer app-base, primeng, app;
+
+@layer app-base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+  }
+  body {
+    font-family: var(--p-font-family, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+    background: var(--p-surface-50);
+    color: var(--p-text-color);
+    -webkit-font-smoothing: antialiased;
+  }
+  html.app-dark body {
+    background: var(--p-surface-950);
+  }
+  /* Visible keyboard focus everywhere; PrimeNG components draw their own ring and are not affected. */
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--p-primary-color);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer app {
+  /* Text colors for status messages: AA contrast on the light and dark content backgrounds. */
+  :root {
+    --app-danger-text: var(--p-red-700);
+    --app-warn-text: var(--p-orange-700);
+    --app-success-text: var(--p-green-700);
+    --app-info-text: var(--p-blue-700);
+  }
+  html.app-dark {
+    --app-danger-text: var(--p-red-400);
+    --app-warn-text: var(--p-orange-400);
+    --app-success-text: var(--p-green-400);
+    --app-info-text: var(--p-blue-400);
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .form-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .auth-title {
+    margin: 0 0 1rem;
+    font-size: 1.35rem;
+  }
+  .auth-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    justify-content: center;
+    margin-top: 1.25rem;
+    a {
+      color: var(--p-primary-color);
+    }
+  }
+}
+
+@layer app {
+  /* Tables that become stacked cards below md: cells carry `data-label`. */
+  .stack-table {
+    @media (max-width: 767px) {
+      .p-datatable-thead {
+        display: none;
+      }
+      .p-datatable-tbody > tr,
+      .p-datatable-tfoot > tr {
+        display: block;
+        margin-bottom: 0.75rem;
+        border: 1px solid var(--p-content-border-color);
+        border-radius: var(--p-content-border-radius);
+      }
+      .p-datatable-tbody > tr > td,
+      .p-datatable-tfoot > tr > td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        border: 0;
+        text-align: right;
+        &::before {
+          content: attr(data-label);
+          font-weight: 600;
+          color: var(--p-text-muted-color);
+          text-align: left;
+        }
+        &:empty {
+          display: none;
+        }
+      }
+    }
+  }
+  /* Empty-state row of a p-table (#emptymessage): a real row/cell so the table keeps valid ARIA children. */
+  .p-datatable-tbody > tr > td.table-empty {
+    text-align: center;
+    &:empty {
+      padding: 0;
+      border: 0;
+    }
+  }
+  @media (max-width: 767px) {
+    .stack-table .p-datatable-tbody > tr:has(> td.table-empty) {
+      border: 0;
+    }
+    .stack-table .p-datatable-tbody > tr > td.table-empty {
+      display: block;
+      text-align: center;
+      &::before {
+        content: none;
+      }
+    }
+  }
+  /* Wide tables scroll horizontally between the stacked-card breakpoint and large screens. */
+  .stack-table .p-datatable-table-container {
+    overflow-x: auto;
+  }
+  .skip-link {
+    position: absolute;
+    left: 0.5rem;
+    top: -4rem;
+    z-index: 1000;
+    padding: 0.5rem 1rem;
+    background: var(--p-primary-color);
+    color: var(--p-primary-contrast-color);
+    border-radius: var(--p-content-border-radius);
+    text-decoration: none;
+    &:focus {
+      top: 0.5rem;
+    }
+  }
+  .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    justify-content: flex-end;
+  }
+  .panel {
+    background: var(--p-content-background);
+    border: 1px solid var(--p-content-border-color);
+    border-radius: var(--p-content-border-radius);
+    padding: 1rem;
+  }
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    @media (min-width: 768px) {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  .field-hint {
+    color: var(--p-text-muted-color);
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 1rem;
+  }
+}

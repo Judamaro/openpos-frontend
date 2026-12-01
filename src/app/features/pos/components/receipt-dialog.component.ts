@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  input,
+  model,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { MessageService } from 'primeng/api';
+import { ButtonModule } from 'primeng/button';
+import { DialogModule } from 'primeng/dialog';
+import { MessageModule } from 'primeng/message';
+import { firstValueFrom } from 'rxjs';
+import { apiErrorMessage } from '@shared/forms/api-error-message';
+import { MoneyPipe } from '@shared/pipes/money.pipe';
+import { ReceiptDocument, Sale } from '@shared/sales/sale.models';
+import { ReceiptComponent } from '@shared/sales/receipt/receipt.component';
+import { ReceiptPrinter } from '@shared/sales/receipt/receipt-printer';
+import { SalesApi } from '@shared/sales/sales.api';
+import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
+import { isZero } from '@shared/util/decimal';
+
+/** TIC-01: the completed sale's ticket on screen, `window.print()` + print-status, and "Nueva venta". */
+@Component({
+  selector: 'app-receipt-dialog',
+  imports: [TranslocoPipe, ButtonModule, DialogModule, MessageModule, MoneyPipe, ReceiptComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <p-dialog
+      [(visible)]="visible"
+      [modal]="true"
+      [closable]="false"
+      [closeOnEscape]="false"
+      [header]="'pos.receipt.title' | transloco"
+      [style]="{ width: '26rem' }"
+      [breakpoints]="breakpoints"
+      data-testid="receipt-dialog"
+    >
+      @if (sale(); as s) {
+        @if (!isZero(s.change_total)) {
+          <div class="change" data-testid="receipt-change-big">
+            {{ 'pos.checkout.change' | transloco }}: <strong>{{ s.change_total | money }}</strong>
+          </div>
+        }
+      }
+      @if (error(); as e) {
+        <p-message severity="error" data-testid="receipt-error">{{ e }}</p-message>
+      }
+      @if (receipt(); as r) {
+        <div #paper class="paper"><app-receipt [receipt]="r" /></div>
+      } @else if (!error()) {
+        <p>{{ 'common.loading' | transloco }}</p>
+      }
+      <ng-template #footer>
+        <div class="actions">
+          <p-button
+            type="button"
+            icon="pi pi-print"
+            severity="secondary"
+            [outlined]="true"
+            [label]="'pos.receipt.print' | transloco"
+            [disabled]="!receipt()"
+            [loading]="printing()"
+            data-testid="receipt-print"
+            (onClick)="print()"
+          />
+          <p-button
+            type="button"
+            icon="pi pi-plus"
+            [label]="'pos.receipt.newSale' | transloco"
+            data-testid="receipt-new-sale"
+            (onClick)="newSale.emit()"
+          />
+        </div>
+      </ng-template>
+    </p-dialog>
+  `,
+  styles: `
+    .change {
+      text-align: center;
+      font-size: 1.1rem;
+      margin-bottom: 0.5rem;
+    }
+    .change strong {
+      font-size: 1.8rem;
+      color: var(--p-primary-color);
+    }
+    .paper {
+      background: #fff;
+      border: 1px solid var(--p-content-border-color);
+      overflow-x: auto;
+    }
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+    }
+  `,
+})
+export class ReceiptDialogComponent {
+  private readonly sales = inject(SalesApi);
+  private readonly printer = inject(ReceiptPrinter);
+  private readonly toast = inject(MessageService);
+  private readonly i18n = inject(TranslocoService);
+  private readonly paper = viewChild<ElementRef<HTMLElement>>('paper');
+
+  readonly visible = model(false);
+  readonly sale = input<Sale | null>(null);
+  /** Print as soon as the ticket is rendered (the cashier ticked "Imprimir ticket"). */
+  readonly autoPrint = input(false);
+  readonly newSale = output<void>();
+
+  protected readonly breakpoints = DIALOG_BREAKPOINTS;
+  protected readonly receipt = signal<ReceiptDocument | null>(null);
+  protected readonly error = signal<string | null>(null);
+  protected readonly printing = signal(false);
+  protected readonly isZero = isZero;
+  private readonly width = computed(() => this.receipt()?.template?.paper_width ?? 80);
+
+  constructor() {
+    effect(() => {
+      const s = this.sale();
+      if (!this.visible() || !s) return;
+      untracked(() => void this.load(s));
+    });
+  }
+
+  private async load(s: Sale): Promise<void> {
+    this.receipt.set(null);
+    this.error.set(null);
+    try {
+      this.receipt.set(await firstValueFrom(this.sales.receipt(s.id)));
+      if (this.autoPrint()) setTimeout(() => void this.print(), 150);
+    } catch (e) {
+      this.error.set(apiErrorMessage(this.i18n, e));
+    }
+  }
+
+  protected async print(): Promise<void> {
+    const el = this.paper()?.nativeElement.querySelector<HTMLElement>('.rcpt');
+    const s = this.sale();
+    if (!el || !s || this.printing()) return;
+    this.printing.set(true);
+    const ok = await this.printer.print(s.id, el, this.width());
+    this.printing.set(false);
+    if (!ok) {
+      this.toast.add({
+        severity: 'error',
+        summary: this.i18n.translate('pos.receipt.printFailed'),
+        life: 5000,
+      });
+    }
+  }
+}

@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { Injectable, inject } from '@angular/core';
+import { Observable, map } from 'rxjs';
+import { ApiClient, QueryValue } from '@core/api/api-client';
+import { CursorPage } from '@core/api/pagination';
+import {
+  AddLineRequest,
+  CompleteSaleRequest,
+  CreateSaleRequest,
+  DiscountReason,
+  DiscountRequest,
+  PricingPreview,
+  PricingPreviewRequest,
+  PrintStatusRequest,
+  ReceiptDocument,
+  Sale,
+  SaleSummary,
+  UpdateLineRequest,
+  VoidReason,
+  VoidSaleRequest,
+} from './sale.models';
+
+const QUIET = { skipErrorToast: true } as const;
+
+/** Per-call extras: the supervisor override token (retry of an override-able 403) and the Idempotency-Key. */
+export interface SaleCallOptions {
+  overrideToken?: string;
+  idempotencyKey?: string;
+}
+
+/**
+ * HTTP layer of the Sales module (POS, sales history). Every mutation of a DRAFT needs `If-Match: <sale.version>`
+ * and returns the recalculated sale. Decimals travel as strings: the backend declares `[QuantityString]` on
+ * `quantity` and `[MoneyString]` on `unit_price`, discount `value`, `amount` and `tendered_amount`.
+ */
+@Injectable({ providedIn: 'root' })
+export class SalesApi {
+  private readonly api = inject(ApiClient);
+
+  /** `POST /sales` (Idempotency-Key; the client chooses the UUID v7 id). */
+  create(body: CreateSaleRequest, idempotencyKey: string): Observable<Sale> {
+    return this.api.post<Sale>('/sales', body, { idempotencyKey, ...QUIET });
+  }
+
+  /** `GET /sales` (needs `sales.create`; a caller without `sales.receipt.reprint`/`reports.sales.read` only sees his own sales). */
+  search(params: Record<string, QueryValue>): Observable<CursorPage<SaleSummary>> {
+    return this.api.get<CursorPage<SaleSummary>>('/sales', { params, ...QUIET });
+  }
+
+  get(id: string): Observable<Sale> {
+    return this.api.get<Sale>(`/sales/${id}`, QUIET);
+  }
+
+  addLine(
+    id: string,
+    version: number,
+    body: AddLineRequest,
+    o: SaleCallOptions = {},
+  ): Observable<Sale> {
+    return this.api.post<Sale>(`/sales/${id}/lines`, body, { version, ...QUIET, ...o });
+  }
+
+  updateLine(
+    id: string,
+    lineId: string,
+    version: number,
+    body: UpdateLineRequest,
+    o: SaleCallOptions = {},
+  ): Observable<Sale> {
+    return this.api.patch<Sale>(`/sales/${id}/lines/${lineId}`, body, {
+      version,
+      ...QUIET,
+      ...o,
+    });
+  }
+
+  removeLine(
+    id: string,
+    lineId: string,
+    version: number,
+    o: SaleCallOptions = {},
+  ): Observable<Sale> {
+    return this.api.delete<Sale>(`/sales/${id}/lines/${lineId}`, { version, ...QUIET, ...o });
+  }
+
+  setLineDiscount(
+    id: string,
+    lineId: string,
+    version: number,
+    body: DiscountRequest,
+    o: SaleCallOptions = {},
+  ): Observable<Sale> {
+    return this.api.put<Sale>(`/sales/${id}/lines/${lineId}/discount`, body, {
+      version,
+      ...QUIET,
+      ...o,
+    });
+  }
+
+  clearLineDiscount(id: string, lineId: string, version: number): Observable<Sale> {
+    return this.api.delete<Sale>(`/sales/${id}/lines/${lineId}/discount`, { version, ...QUIET });
+  }
+
+  setDocumentDiscount(
+    id: string,
+    version: number,
+    body: DiscountRequest,
+    o: SaleCallOptions = {},
+  ): Observable<Sale> {
+    return this.api.put<Sale>(`/sales/${id}/discount`, body, { version, ...QUIET, ...o });
+  }
+
+  clearDocumentDiscount(id: string, version: number): Observable<Sale> {
+    return this.api.delete<Sale>(`/sales/${id}/discount`, { version, ...QUIET });
+  }
+
+  setCustomer(id: string, version: number, customerId: string): Observable<Sale> {
+    return this.api.post<Sale>(
+      `/sales/${id}/customer`,
+      { customer_id: customerId },
+      { version, ...QUIET },
+    );
+  }
+
+  discard(id: string, version: number): Observable<Sale> {
+    return this.api.post<Sale>(`/sales/${id}/discard`, null, { version, ...QUIET });
+  }
+
+  /** `POST /sales/{id}/complete`: If-Match + Idempotency-Key (the same key on every retry of one attempt). */
+  complete(
+    id: string,
+    version: number,
+    body: CompleteSaleRequest,
+    idempotencyKey: string,
+    o: Pick<SaleCallOptions, 'overrideToken'> = {},
+  ): Observable<Sale> {
+    return this.api.post<Sale>(`/sales/${id}/complete`, body, {
+      version,
+      idempotencyKey,
+      ...QUIET,
+      ...o,
+    });
+  }
+
+  /** `POST /sales/{id}/void` (Idempotency-Key, no If-Match). */
+  void(
+    id: string,
+    body: VoidSaleRequest,
+    idempotencyKey: string,
+    o: Pick<SaleCallOptions, 'overrideToken'> = {},
+  ): Observable<Sale> {
+    return this.api.post<Sale>(`/sales/${id}/void`, body, { idempotencyKey, ...QUIET, ...o });
+  }
+
+  receipt(id: string): Observable<ReceiptDocument> {
+    return this.api.get<ReceiptDocument>(`/sales/${id}/receipt`, {
+      params: { format: 'json' },
+      ...QUIET,
+    });
+  }
+
+  /** `POST /sales/{id}/reprint?format=json`: the receipt as a copy (free for the last sale of the open session). */
+  reprint(id: string): Observable<ReceiptDocument> {
+    return this.api.post<ReceiptDocument>(`/sales/${id}/reprint`, null, {
+      params: { format: 'json' },
+      ...QUIET,
+    });
+  }
+
+  /** The client reports the result of `window.print()`; the sale itself never changes. */
+  printStatus(id: string, body: PrintStatusRequest): Observable<unknown> {
+    return this.api.post(`/sales/${id}/print-status`, body, QUIET);
+  }
+
+  discountReasons(): Observable<DiscountReason[]> {
+    return this.api
+      .get<{ data: DiscountReason[] }>('/discount-reasons', QUIET)
+      .pipe(map((r) => r.data));
+  }
+
+  voidReasons(): Observable<VoidReason[]> {
+    return this.api.get<{ data: VoidReason[] }>('/void-reasons', QUIET).pipe(map((r) => r.data));
+  }
+
+  /** `POST /pricing/preview`: totals + `cash_rounding_adjustment` / `payable_in_cash` without persisting anything. */
+  previewPricing(body: PricingPreviewRequest): Observable<PricingPreview> {
+    return this.api.post<PricingPreview>('/pricing/preview', body, QUIET);
+  }
+}

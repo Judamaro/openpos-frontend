@@ -1,0 +1,1825 @@
+{
+  "app": {
+    "name": "OpenPOS"
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "loading": "Loading…",
+    "comingSoon": "This section will be implemented in an upcoming phase.",
+    "language": "Language",
+    "menu": "Menu",
+    "logout": "Sign out",
+    "confirm": "Confirm",
+    "accept": "Accept",
+    "create": "Create",
+    "edit": "Edit",
+    "delete": "Delete",
+    "remove": "Remove",
+    "copy": "Copy",
+    "copied": "Copied",
+    "loadMore": "Load more",
+    "search": "Search",
+    "clear": "Clear",
+    "actions": "Actions",
+    "back": "Back",
+    "download": "Download",
+    "skipToContent": "Skip to main content"
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "lang": {
+    "es": "Español",
+    "en": "English"
+  },
+  "nav": {
+    "dashboard": "Home",
+    "pos": "Point of sale",
+    "cash": "Cash",
+    "sales": "Sales",
+    "catalog": "Catalog",
+    "inventory": "Inventory",
+    "customers": "Customers",
+    "reports": "Reports",
+    "admin": "Administration",
+    "catalogProducts": "Products",
+    "catalogCategories": "Categories",
+    "catalogTaxes": "Taxes",
+    "catalogImport": "Import",
+    "inventoryStock": "Stock",
+    "inventoryAdjustments": "Adjustments",
+    "inventoryInitial": "Initial stock",
+    "inventoryAlerts": "Alerts",
+    "inventoryDiscrepancies": "Discrepancies",
+    "inventorySettings": "Settings",
+    "reportsSales": "Sales",
+    "reportsPayments": "Payments",
+    "reportsCashDifferences": "Cash differences",
+    "adminHome": "Overview",
+    "adminBusiness": "Business",
+    "adminUsers": "Users",
+    "adminRoles": "Roles",
+    "adminBranches": "Branches and registers",
+    "adminPayments": "Payment methods",
+    "adminSecurity": "Security",
+    "adminPrinting": "Printers and templates",
+    "adminApiKeys": "API keys",
+    "adminAudit": "Audit",
+    "adminBackups": "Backups",
+    "adminExportAll": "Export all data"
+  },
+  "features": {
+    "setup": "Initial setup",
+    "auth": "Sign in",
+    "dashboard": "Home",
+    "pos": "Point of sale",
+    "cash": "Cash",
+    "sales": "Sales",
+    "catalog": "Catalog",
+    "inventory": "Inventory",
+    "customers": "Customers",
+    "reports": "Reports",
+    "admin": "Administration"
+  },
+  "errors": {
+    "generic": {
+      "title": "Something went wrong"
+    },
+    "network": {
+      "title": "No connection",
+      "detail": "The server could not be reached."
+    },
+    "maintenance": {
+      "title": "Maintenance",
+      "detail": "The system is under maintenance. Try again in a few minutes."
+    }
+  },
+  "forms": {
+    "errors": {
+      "required": "Required field",
+      "minlength": "At least {{n}} characters",
+      "maxlength": "At most {{n}} characters",
+      "email": "Invalid email address",
+      "pattern": "Invalid format",
+      "mismatch": "Values do not match",
+      "invalid": "Invalid value"
+    }
+  },
+  "apiErrors": {
+    "INVALID_TAX_ID": "The tax id is not valid for the selected country.",
+    "PASSWORD_TOO_SHORT": "The password is too short.",
+    "PASSWORD_COMPROMISED": "This password appears in known data breaches; choose another one.",
+    "PASSWORD_CONTAINS_USERNAME": "The password cannot contain the username.",
+    "VALIDATION_FAILED": "Invalid value.",
+    "CURRENCY_LOCKED": "The base currency cannot change after the first sale.",
+    "LOGO_TOO_LARGE": "The logo cannot exceed {{max}} MB.",
+    "LOGO_INVALID_TYPE": "The logo must be PNG, JPG or SVG.",
+    "LAST_ADMIN": "At least one active administrator must remain.",
+    "SYSTEM_ROLE_IMMUTABLE": "This system role cannot be modified or deleted.",
+    "USERNAME_TAKEN": "That username is already in use.",
+    "EMAIL_TAKEN": "That email is already in use.",
+    "CODE_TAKEN": "That code is already in use.",
+    "VERSION_MISMATCH": "The record changed while you were editing it. The current version was reloaded.",
+    "INVALID_STATE": "The operation is not valid in the current state (for example, a record with history cannot be deleted; deactivate it).",
+    "FORBIDDEN": "You do not have permission for this action.",
+    "NOT_FOUND": "Record not found.",
+    "ACCOUNT_LOCKED": "The account is temporarily locked.",
+    "PRECONDITION_REQUIRED": "The record version is missing; reload the page.",
+    "RATE_PERIOD_OVERLAP": "An active rate with the same name and fiscal code already overlaps these dates.",
+    "TAX_PROFILE_IN_USE": "It is used by categories, products or profiles. Deactivate it instead of deleting it.",
+    "DEFAULT_PROFILE_REQUIRED": "A default tax profile must exist. Make another profile the default first.",
+    "CATEGORY_DEPTH_EXCEEDED": "Categories can be nested up to 4 levels.",
+    "CATEGORY_NOT_EMPTY": "The category has subcategories or active products. Move or archive them before deleting it.",
+    "SKU_TAKEN": "A product with this SKU already exists.",
+    "BARCODE_TAKEN": "This barcode already belongs to another product.",
+    "BARCODE_CHECKSUM_INVALID": "The barcode check digit is not valid.",
+    "ZERO_PRICE_NOT_ALLOWED": "This product does not allow a zero price. Enable it on the product or enter a higher price.",
+    "FILE_TOO_LARGE": "The file exceeds the 20 MB limit.",
+    "INVALID_ENCODING": "The file must be UTF-8 encoded.",
+    "MISSING_HEADER": "The file lacks the expected header row (sku, name, …). Download the template.",
+    "JOB_ALREADY_APPLIED": "This import was already applied.",
+    "JOB_NOT_VALIDATED": "The import is not validated yet.",
+    "REASON_REQUIRED": "The adjustment reason or its note is missing (at least 10 characters when the reason requires one).",
+    "INSUFFICIENT_STOCK": "There is not enough stock to complete the operation.",
+    "INITIAL_STOCK_NOT_ALLOWED": "A product already has movements: initial stock only applies to products without movements.",
+    "NOT_TRACKED": "A product in the adjustment does not track stock.",
+    "ADJUSTMENT_APPROVAL_REQUIRED": "The adjustment exceeds the allowed value and needs a supervisor's approval.",
+    "VARIANT_INACTIVE": "A product in the adjustment was deleted.",
+    "SKU_NOT_FOUND": "The SKU does not exist.",
+    "INVALID_QUANTITY": "Invalid quantity (must be non-zero, up to 3 decimals).",
+    "DUPLICATE_SKU": "The SKU is repeated in the file.",
+    "LINE_LIMIT_EXCEEDED": "The file exceeds the 10,000-row limit.",
+    "FILE_REQUIRED": "Select a CSV file.",
+    "reason_direction_mismatch": "The quantity sign does not match the chosen reason.",
+    "SESSION_ALREADY_OPEN": "This register already has an open session.",
+    "SESSION_NOT_OPEN": "The cash session is not open.",
+    "SESSION_NOT_CLOSING": "The cash session is not closing; start the closing first.",
+    "NOT_DECLARED": "Declare the count before closing the register.",
+    "OPEN_SALES_PENDING": "There are open or parked sales: discard or transfer them before closing.",
+    "PENDING_PAYMENTS": "The session has pending payments.",
+    "INSUFFICIENT_CASH": "The withdrawal exceeds the cash in the drawer.",
+    "CASH_MOVEMENT_APPROVAL_REQUIRED": "The withdrawal is above the threshold: a supervisor must authorize it.",
+    "DIFFERENCE_APPROVAL_REQUIRED": "The difference exceeds the tolerance: a supervisor must authorize it.",
+    "BREAKDOWN_MISMATCH": "The denomination count does not match the declared total.",
+    "OPENING_NOTE_REQUIRED": "The float differs from the suggested one: explain it in the note.",
+    "CODE_NOT_FOUND": "The code is not registered.",
+    "CODE_AMBIGUOUS": "The code matches more than one product.",
+    "SALE_NOT_EDITABLE": "The sale can no longer be modified.",
+    "DISCOUNT_EXCEEDS_AMOUNT": "The discount is above the value of the line or the sale.",
+    "DISCOUNT_REASON_REQUIRED": "Choose a reason for the discount.",
+    "PRODUCT_NOT_DISCOUNTABLE": "This product cannot be discounted.",
+    "NO_OPEN_CASH_SESSION": "There is no open cash session on this terminal.",
+    "CASH_SESSION_CLOSED": "The register is closing and accepts no new sales.",
+    "EMPTY_SALE": "The sale has no lines.",
+    "TOO_MANY_PAYMENTS": "At most 5 payments per sale.",
+    "NON_CASH_OVERPAYMENT": "Non-cash payments exceed what is left to collect.",
+    "REFERENCE_REQUIRED": "This payment method needs a reference of 4 to 12 characters.",
+    "TENDERED_LESS_THAN_AMOUNT": "The amount received is less than the payment amount.",
+    "SENSITIVE_DATA_REJECTED": "A possible card number was detected and is not stored. Type only a receipt reference.",
+    "CUSTOMER_DUPLICATE": "A customer with that document, phone or e-mail already exists.",
+    "INVALID_DOCUMENT": "The document is not valid for the chosen type.",
+    "IDEMPOTENCY_CONFLICT": "This operation was already sent with different data. Review it and try again.",
+    "PAYMENT_INSUFFICIENT": "The payments do not cover the sale total.",
+    "SALE_NOT_VOIDABLE": "This sale cannot be voided.",
+    "VOID_REASON_REQUIRED": "Choose a void reason.",
+    "VOID_AMOUNT_ABOVE_LIMIT": "The amount is above the authorized void limit.",
+    "SESSION_CLOSED": "The sale belongs to a closed cash session.",
+    "OVERRIDE_INVALID": "The supervisor authorization was already used, expired or does not match this action. Request a new one.",
+    "SYSTEM_CUSTOMER_IMMUTABLE": "The \"Consumidor final\" customer cannot be changed or anonymized.",
+    "TOO_MANY_DIMENSIONS": "At most 2 dimensions.",
+    "INVALID_METRIC": "Invalid metric.",
+    "DATE_RANGE_TOO_LARGE": "The range cannot exceed 366 days.",
+    "EXPORT_NOT_READY": "The export is not ready yet.",
+    "EXPORT_EXPIRED": "The export file expired (24 hours).",
+    "BACKUP_IN_PROGRESS": "Another backup or restore is already running. Try again in a few minutes.",
+    "BACKUP_NOT_CONFIGURED": "Backups are not configured on the server (missing encryption key).",
+    "BACKUP_NEWER_THAN_CORE": "This backup comes from a newer version of OpenPOS and cannot be restored here.",
+    "BACKUP_CHECKSUM_MISMATCH": "The backup file is corrupted (checksum mismatch).",
+    "DECRYPTION_FAILED": "The backup or export could not be decrypted.",
+    "BACKUP_INCOMPATIBLE": "This backup is not compatible with the installed version.",
+    "INVALID_CREDENTIALS": "The password is incorrect.",
+    "TEMPLATE_INVALID": "The template is not valid Mustache.",
+    "PRINTER_NOT_FOUND": "The printer does not exist.",
+    "API_KEY_INVALID": "The API key is not valid.",
+    "API_KEY_REVOKED": "The API key was revoked.",
+    "MAINTENANCE_MODE": "The system is in maintenance mode (restoring a backup). Try again shortly."
+  },
+  "auth": {
+    "fields": {
+      "username": "Username",
+      "password": "Password"
+    },
+    "password": {
+      "hint": "At least {{n}} characters. Avoid common passwords or ones containing your username."
+    },
+    "errors": {
+      "invalidCredentials": "Wrong username or credentials, or the account is temporarily locked."
+    },
+    "login": {
+      "title": "Sign in",
+      "submit": "Sign in",
+      "usePin": "Sign in with PIN",
+      "pair": "Pair this terminal"
+    },
+    "pin": {
+      "title": "Choose your user",
+      "pickUser": "Tap your name to sign in with your PIN.",
+      "enterPin": "Enter your PIN",
+      "noCashiers": "There are no cashiers available at this branch.",
+      "changeUser": "Change user",
+      "usePassword": "Sign in with password",
+      "entered": "{{n}} digits entered",
+      "keypad": "Numeric keypad",
+      "delete": "Delete",
+      "enter": "Confirm",
+      "locked": "Too many attempts. Try again in {{seconds}} s or sign in with your password.",
+      "lockedUseWord": "PIN temporarily locked on this terminal. Sign in with your password.",
+      "notAllowed": "This browser is not paired as a terminal; PIN sign-in is not allowed. Sign in with your password or pair the terminal."
+    },
+    "changePassword": {
+      "title": "Change password",
+      "required": "You must change your password before continuing.",
+      "current": "Current password",
+      "new": "New password",
+      "confirm": "Confirm password",
+      "submit": "Change password",
+      "wrongCurrent": "The current password is not correct.",
+      "done": "Password updated"
+    },
+    "pair": {
+      "title": "Pair terminal",
+      "intro": "Enter the 8-character code an administrator generated under Administration, Registers.",
+      "code": "Pairing code",
+      "name": "Name of this terminal",
+      "submit": "Pair",
+      "back": "Back to sign in"
+    },
+    "menu": {
+      "switchCashier": "Switch cashier"
+    }
+  },
+  "terminal": {
+    "revoked": {
+      "title": "Terminal revoked",
+      "detail": "This device was revoked by an administrator. Pair it again to use PIN sign-in."
+    }
+  },
+  "override": {
+    "title": "Supervisor authorization",
+    "intro": "A supervisor must authorize this action:",
+    "supervisor": "Supervisor username",
+    "pin": "Supervisor PIN",
+    "authorize": "Authorize",
+    "invalid": "The supervisor could not authorize this action (wrong username, PIN or permission).",
+    "locked": "Too many failed attempts. Try again later."
+  },
+  "setup": {
+    "title": "Initial setup",
+    "intro": "Set up your business, the administrator account and the first register.",
+    "steps": {
+      "business": "Business",
+      "admin": "Administrator",
+      "branch": "Branch and register",
+      "summary": "Summary"
+    },
+    "next": "Next",
+    "back": "Back",
+    "submit": "Finish setup",
+    "yes": "Yes",
+    "no": "No",
+    "business": {
+      "legalName": "Legal name",
+      "tradeName": "Trade name",
+      "taxId": "Tax id",
+      "country": "Country",
+      "currency": "Base currency",
+      "timezone": "Time zone",
+      "locale": "Language and region",
+      "address": "Address",
+      "city": "City",
+      "rounding": "Rounding mode",
+      "cashRounding": "Cash rounding (optional)",
+      "cashRoundingHint": "Multiple cash totals are rounded to, e.g. 50 for COP.",
+      "pricesIncludeTax": "Prices include tax"
+    },
+    "rounding": {
+      "HALF_UP": "Half up",
+      "HALF_EVEN": "Half even (banker's)"
+    },
+    "admin": {
+      "fullName": "Full name",
+      "email": "Email (optional)",
+      "pin": "Quick-login PIN (optional)",
+      "pinHint": "4 to 6 digits. Only used on paired terminals.",
+      "pinTrivial": "This PIN is easy to guess (repeated or sequential). Consider a less predictable one."
+    },
+    "branch": {
+      "intro": "Optional: leave empty to use default names.",
+      "name": "Branch name",
+      "namePlaceholder": "Main branch",
+      "address": "Address",
+      "phone": "Phone"
+    },
+    "register": {
+      "name": "Register name",
+      "namePlaceholder": "Register 1",
+      "ticketPrefix": "Ticket prefix",
+      "ticketPrefixHint": "Letters or digits, up to 10 characters."
+    },
+    "summary": {
+      "terminalNotice": "This browser will be paired as Terminal 1 of the first register and you will be able to sign in with a PIN."
+    },
+    "done": {
+      "title": "Setup completed",
+      "terminalNotice": "This browser is now paired as Terminal 1. To use another device, generate a pairing code under Administration.",
+      "loginFailed": "Setup finished, but automatic sign-in failed. Sign in with your username and password."
+    },
+    "errors": {
+      "currencies": "Could not load the currency list.",
+      "alreadyCompleted": "Setup was already completed. Please sign in."
+    }
+  },
+  "admin": {
+    "common": {
+      "readOnly": "You have read-only access to this section.",
+      "saved": "Changes saved",
+      "noChanges": "There are no changes to save.",
+      "stale": "Someone else modified this record. The current version was reloaded; review and re-apply your changes.",
+      "loadError": "The information could not be loaded.",
+      "statusLabel": "Status",
+      "status": {
+        "ACTIVE": "Active",
+        "INACTIVE": "Inactive"
+      }
+    },
+    "home": {
+      "title": "Administration",
+      "subtitle": "Configure the business, people and devices.",
+      "comingSoon": "Coming soon"
+    },
+    "sections": {
+      "business": {
+        "title": "Business",
+        "description": "Tax data, currency, time zone and logo."
+      },
+      "users": {
+        "title": "Users",
+        "description": "Accounts, roles, PINs and passwords."
+      },
+      "roles": {
+        "title": "Roles and permissions",
+        "description": "Permission matrix and limits per role."
+      },
+      "branches": {
+        "title": "Branches and registers",
+        "description": "Registers, terminals, pairing and cash rules."
+      },
+      "paymentMethods": {
+        "title": "Payment methods",
+        "description": "Cash, card, transfers and more."
+      },
+      "security": {
+        "title": "Security",
+        "description": "Password policy and account lockout."
+      },
+      "printing": {
+        "title": "Printers and templates",
+        "description": "Printers and Mustache print templates."
+      },
+      "apiKeys": {
+        "title": "API keys",
+        "description": "API keys for integrations (service accounts)."
+      },
+      "audit": {
+        "title": "Audit",
+        "description": "Audit trail, chain verification and export."
+      },
+      "backups": {
+        "title": "Backups",
+        "description": "Backups, restore and schedule."
+      },
+      "exportAll": {
+        "title": "Export all data",
+        "description": "Full data export (ZIP) to take your data elsewhere."
+      }
+    },
+    "business": {
+      "title": "Business",
+      "subtitle": "Business data used on receipts, taxes and reports.",
+      "legalName": "Legal name",
+      "tradeName": "Trade name",
+      "taxId": "Tax ID",
+      "country": "Country",
+      "address": "Address",
+      "city": "City",
+      "currency": "Base currency",
+      "currencyLocked": "The base currency is locked because sales have already been recorded.",
+      "timezone": "Time zone",
+      "locale": "Language and regional format",
+      "roundingMode": "Rounding mode",
+      "cashRounding": "Cash rounding",
+      "cashRoundingHint": "Multiple the cash total is rounded to (empty = no rounding).",
+      "pricesIncludeTax": "Prices include tax",
+      "pricesIncludeTaxHint": "Affects new sales only; recorded sales do not change.",
+      "requireDiscountReason": "Require a reason for discounts",
+      "logo": "Logo",
+      "logoColor": "Color",
+      "logoMono": "Monochrome (thermal)",
+      "logoHint": "PNG, JPG or SVG up to 1 MB. A monochrome version for thermal printers is generated automatically.",
+      "uploadLogo": "Upload logo",
+      "logoSaved": "Logo updated"
+    },
+    "users": {
+      "title": "Users",
+      "subtitle": "People and accounts with access to the system.",
+      "create": "New user",
+      "search": "Search by username or name",
+      "statusFilter": "Filter by status",
+      "statusLabel": "Status",
+      "empty": "No matching users.",
+      "status": {
+        "ALL": "All",
+        "ACTIVE": "Active",
+        "LOCKED": "Locked",
+        "DISABLED": "Disabled"
+      },
+      "username": "Username",
+      "fullName": "Full name",
+      "email": "Email",
+      "password": "Password",
+      "passwordHint": "Minimum per the security policy. You can generate one and copy it.",
+      "generate": "Generate",
+      "togglePassword": "Show or hide password",
+      "pin": "PIN (optional)",
+      "pinHint": "4 to 6 digits, unique within the branch. Allows sign-in on paired registers.",
+      "pinTrivial": "This PIN is easy to guess (sequences or repeats). Consider a different one.",
+      "mustChange": "Must change the password at first sign-in",
+      "mustChangeBadge": "Must change password",
+      "roles": "Roles",
+      "role": "Role",
+      "branchScope": "Scope (branch)",
+      "addRole": "Add role",
+      "noRoles": "No roles assigned.",
+      "rolesUnavailable": "You do not have permission to list roles; they cannot be assigned from here.",
+      "saveRoles": "Save roles",
+      "created": "User created",
+      "lastLogin": "Last sign-in",
+      "profile": "Profile",
+      "security": "Account security",
+      "disable": "Disable",
+      "enable": "Enable",
+      "disableConfirm": "Disable {{name}}? They will not be able to sign in.",
+      "disabled": "User disabled",
+      "enabled": "User enabled",
+      "unlock": "Unlock",
+      "unlocked": "Account unlocked",
+      "resetPassword": "Reset password",
+      "resetPasswordConfirm": "Reset the password of {{name}}? Their sessions will be closed and they must change it on sign-in.",
+      "temporaryPassword": "Temporary password",
+      "temporaryPasswordHint": "Copy it now: it will not be shown again. The user must change it on sign-in.",
+      "newPin": "New PIN",
+      "setPin": "Set PIN",
+      "clearPin": "Remove PIN",
+      "pinSet": "PIN updated",
+      "pinCleared": "PIN removed"
+    },
+    "roles": {
+      "title": "Roles and permissions",
+      "subtitle": "Define what each role can do.",
+      "create": "New role",
+      "edit": "Role",
+      "empty": "No roles.",
+      "name": "Name",
+      "code": "Code",
+      "permissions": "Permissions",
+      "userCount": "Users",
+      "system": "System",
+      "cloneFrom": "Clone from",
+      "cloneNone": "Start empty",
+      "cloneNote": "The role will copy the permissions of the chosen role; you can adjust them after creating it.",
+      "maxDiscount": "Maximum discount",
+      "maxVoid": "Maximum void amount",
+      "unlimited": "Unlimited",
+      "unlimitedHint": "Leave empty for no limit.",
+      "adminImmutable": "The administrator role cannot be modified.",
+      "sensitive": "Sensitive permission",
+      "sensitiveHint": "Sensitive permission: can be authorized with a supervisor's PIN.",
+      "deleteConfirm": "Delete the role {{name}}?",
+      "deleted": "Role deleted",
+      "modules": {
+        "users": "Users and roles",
+        "catalog": "Catalog",
+        "integrations": "Integrations",
+        "system": "System",
+        "settings": "Settings",
+        "sales": "Sales",
+        "cash": "Cash",
+        "inventory": "Inventory",
+        "customers": "Customers",
+        "purchasing": "Purchasing",
+        "reports": "Reports",
+        "fiscal": "Fiscal",
+        "marketing": "Marketing"
+      }
+    },
+    "branches": {
+      "title": "Branches and registers",
+      "subtitle": "Business structure, paired terminals and cash rules.",
+      "empty": "No branches.",
+      "main": "Main",
+      "noRegisters": "This branch has no registers.",
+      "ticketPrefix": "Ticket prefix",
+      "nextTicket": "Next number",
+      "cash": {
+        "open": "Cash rules",
+        "title": "Cash rules",
+        "allowShared": "Allow shared session",
+        "allowSharedHint": "Several cashiers can use the same open cash session.",
+        "sharedWarning": "With shared sessions off (the default), switching cashiers on this register is not possible without closing the cash session.",
+        "blindClose": "Blind close",
+        "blindCloseHint": "The cashier declares cash without seeing the expected amount.",
+        "openingThreshold": "Opening difference threshold",
+        "closingTolerance": "Closing tolerance",
+        "withdrawalThreshold": "Withdrawal approval threshold",
+        "withdrawalHint": "Withdrawals above this amount require approval (empty = no threshold)."
+      },
+      "pairing": {
+        "generate": "Generate pairing code",
+        "title": "Pairing code",
+        "regenerate": "Generate another",
+        "expiresIn": "Expires in",
+        "expired": "The code expired. Generate another one.",
+        "step1": "On the new device, open the browser.",
+        "step2": "Go to",
+        "step3": "Enter the code and a name for the terminal."
+      },
+      "terminal": {
+        "name": "Terminal",
+        "platform": "Platform",
+        "version": "Version",
+        "lastSeen": "Last seen",
+        "status": "Status",
+        "ACTIVE": "Active",
+        "REVOKED": "Revoked",
+        "revoke": "Revoke",
+        "revokeConfirm": "Revoke the terminal {{name}}? Its sessions will be closed and it must be paired again.",
+        "revoked": "Terminal revoked",
+        "empty": "No paired terminals."
+      }
+    },
+    "payments": {
+      "title": "Payment methods",
+      "subtitle": "Payment options available at the point of sale.",
+      "create": "New payment method",
+      "edit": "Edit payment method",
+      "empty": "No payment methods.",
+      "code": "Code",
+      "name": "Name",
+      "kind": "Type",
+      "sortOrder": "Order",
+      "flags": "Options",
+      "active": "Active",
+      "requiresReference": "Requires reference",
+      "requiresReferenceShort": "Reference",
+      "opensDrawer": "Opens the drawer",
+      "opensDrawerShort": "Drawer",
+      "allBranches": "Available in all branches",
+      "branches": "Branches",
+      "deleteConfirm": "Delete {{name}}? If it already has recorded payments, deactivate it instead.",
+      "kinds": {
+        "CASH": "Cash",
+        "CARD": "Card",
+        "TRANSFER": "Transfer",
+        "VOUCHER": "Voucher",
+        "STORE_CREDIT": "Store credit",
+        "OTHER": "Other"
+      }
+    },
+    "security": {
+      "title": "Security",
+      "subtitle": "Password policy and account lockout.",
+      "minLength": "Minimum password length",
+      "minLengthHint": "Applies to new or reset passwords.",
+      "lockoutThreshold": "Failed attempts to lock",
+      "lockoutWindow": "Counting window",
+      "lockoutDuration": "Lockout duration",
+      "require2fa": "Require 2FA for administrators",
+      "require2faHint": "Available in a later phase."
+    },
+    "audit": {
+      "title": "Audit",
+      "subtitle": "Who did what and when. Entries are chained with hashes so tampering is detectable.",
+      "verify": "Verify chain",
+      "exportCsv": "Export CSV",
+      "exportPdf": "Export PDF",
+      "exportError": "The audit export failed.",
+      "system": "System",
+      "empty": "No audit entries match these filters.",
+      "rangeError": "The end date cannot be earlier than the start date.",
+      "verifyOk": "Chain verified: {{count}} entries checked, no tampering detected.",
+      "verifyBroken": "Chain broken at entry #{{seq}} ({{id}}). The audit trail was altered from this point.",
+      "filters": {
+        "actor": "User",
+        "anyone": "Anyone",
+        "action": "Action",
+        "entityType": "Entity type",
+        "entityId": "Entity id",
+        "from": "From",
+        "to": "To"
+      },
+      "cols": {
+        "when": "Date",
+        "actor": "User",
+        "action": "Action",
+        "entity": "Entity"
+      },
+      "detail": {
+        "title": "Audit entry",
+        "open": "View details",
+        "authorizedBy": "Authorized by",
+        "requestId": "Request",
+        "changes": "Changes",
+        "field": "Field",
+        "before": "Before",
+        "after": "After",
+        "noChanges": "This entry has no recorded values.",
+        "hashes": "Hash chain"
+      }
+    },
+    "backups": {
+      "title": "Backups",
+      "subtitle": "Encrypted backups of the database and assets.",
+      "create": "Back up now",
+      "created": "Backup created",
+      "empty": "There are no backups yet.",
+      "download": "Download backup",
+      "cols": {
+        "started": "Started",
+        "kind": "Type",
+        "status": "Status",
+        "size": "Size",
+        "verified": "Verified"
+      },
+      "kind": {
+        "MANUAL": "Manual",
+        "SCHEDULED": "Scheduled",
+        "PRE_RESTORE": "Before restore"
+      },
+      "status": {
+        "RUNNING": "Running",
+        "COMPLETED": "Completed",
+        "FAILED": "Failed",
+        "PRUNED": "Pruned"
+      },
+      "restore": {
+        "action": "Restore this backup",
+        "title": "Restore backup",
+        "warning": "Restoring {{name}} replaces ALL current data. The system takes a safety backup first, enters maintenance mode (everything is unavailable) and may restart.",
+        "password": "Your administrator password",
+        "typePrompt": "Type {{word}} to confirm",
+        "confirm": "Restore",
+        "done": "The backup was restored.",
+        "restoredFrom": "Backup taken",
+        "tables": "{{tables}} tables, {{rows}} rows reloaded",
+        "preRestore": "Safety backup",
+        "reloadHint": "The system may restart. Reload the application and sign in again.",
+        "reload": "Reload application"
+      },
+      "settings": {
+        "title": "Schedule and retention",
+        "hour": "Daily backup hour",
+        "hourHint": "Business time zone, 0 to 23.",
+        "destination": "Extra destination folder",
+        "destinationHint": "Optional path on the server where a copy is also written.",
+        "daily": "Keep daily backups",
+        "weekly": "Keep weekly backups",
+        "monthly": "Keep monthly backups",
+        "testRestore": "Verify each backup by test-restoring it"
+      }
+    },
+    "exportAll": {
+      "title": "Export all data",
+      "subtitle": "A complete copy of your data, with no lock-in.",
+      "description": "Generates a ZIP with one CSV per entity, a manifest, the schema and the assets. Secrets (password hashes, keys) are never included.",
+      "password": "Encryption password (optional)",
+      "passwordHint": "If set, the file is encrypted (AES-256-GCM); you will need this password to open it. 10 to 128 characters.",
+      "passwordLength": "The password must have 10 to 128 characters.",
+      "start": "Generate export"
+    },
+    "apiKeys": {
+      "title": "API keys",
+      "subtitle": "Keys let external systems call the API on behalf of a service account.",
+      "create": "New API key",
+      "edit": "Edit API key",
+      "name": "Name",
+      "prefix": "Key",
+      "owner": "Service account",
+      "ownerPlaceholder": "Choose a service account",
+      "ownerHint": "Keys belong to a service account, not to a person.",
+      "newAccountName": "New service account name",
+      "createAccount": "Create account",
+      "scopes": "Scopes",
+      "scopesPlaceholder": "Same as the account",
+      "scopesHint": "Limit the key to specific permissions. Leave empty for no restriction beyond the account's roles.",
+      "allScopes": "Unrestricted",
+      "lastUsed": "Last used",
+      "expiry": "Expires",
+      "expiryHint": "Optional, must be a future date.",
+      "expiryPast": "The expiry must be in the future.",
+      "active": "Active",
+      "revoked": "Revoked",
+      "empty": "There are no API keys yet.",
+      "revoke": "Revoke",
+      "revokeConfirm": "Revoke the key \"{{name}}\"? Integrations using it will stop working immediately. This cannot be undone.",
+      "secret": {
+        "title": "Your new API key",
+        "warning": "Copy this key now. For security it is shown only once and cannot be retrieved later.",
+        "copy": "Copy API key",
+        "done": "I have copied it, close"
+      },
+      "docs": "API reference (OpenAPI)"
+    },
+    "printing": {
+      "title": "Printers and templates",
+      "subtitle": "Thermal printers and the Mustache templates for tickets and reports.",
+      "paperWidth": "Paper width",
+      "connections": {
+        "USB": "USB",
+        "NETWORK": "Network",
+        "BLUETOOTH": "Bluetooth",
+        "SERIAL": "Serial",
+        "BROWSER": "Browser (system print)"
+      },
+      "templateTypes": {
+        "RECEIPT": "Receipt",
+        "Z_REPORT": "Z report",
+        "CASH_MOVEMENT": "Cash movement",
+        "KITCHEN": "Kitchen"
+      },
+      "printers": {
+        "title": "Printers",
+        "create": "New printer",
+        "edit": "Edit printer",
+        "name": "Name",
+        "connection": "Connection",
+        "address": "Address",
+        "codepage": "Code page",
+        "branch": "Branch",
+        "anyBranch": "Any branch",
+        "active": "Active",
+        "empty": "There are no printers.",
+        "deleteConfirm": "Delete the printer \"{{name}}\"?",
+        "status": {
+          "ACTIVE": "Active",
+          "DISABLED": "Disabled"
+        }
+      },
+      "templates": {
+        "title": "Print templates",
+        "create": "New template",
+        "name": "Name",
+        "type": "Type",
+        "default": "Default template",
+        "isDefault": "Default",
+        "setDefault": "Make default",
+        "register": "Register",
+        "allRegisters": "All registers",
+        "empty": "There are no templates.",
+        "deleteConfirm": "Delete the template \"{{name}}\"?"
+      },
+      "editor": {
+        "title": "Edit template",
+        "titleNew": "New template",
+        "subtitle": "Logic-less Mustache. Preview renders the saved template with a sample sale.",
+        "body": "Template body",
+        "hint": "Click a variable on the right to insert it at the cursor.",
+        "preview": "Save and preview",
+        "previewTitle": "Preview",
+        "previewPrinter": "Preview with printer",
+        "invalidAt": "Invalid template at line {{line}}, column {{column}}."
+      },
+      "reference": {
+        "title": "Variables and commands",
+        "hint": "Available in this template type.",
+        "groups": {
+          "commands": "Print commands",
+          "business": "Business",
+          "sale": "Sale",
+          "lists": "Lists",
+          "flags": "Conditions",
+          "session": "Cash session"
+        },
+        "items": {
+          "bold": "Bold text",
+          "center": "Centered text",
+          "right": "Right-aligned text",
+          "big": "Large text",
+          "cols": "Two columns (left|right)",
+          "qr": "QR code",
+          "rule": "Horizontal rule",
+          "cut": "Cut paper",
+          "drawer": "Open cash drawer",
+          "logo": "Business logo",
+          "legalName": "Legal name",
+          "tradeName": "Trade name",
+          "taxId": "Tax id",
+          "address": "Address",
+          "city": "City",
+          "ticketNumber": "Ticket number",
+          "issuedAt": "Issue date",
+          "cashier": "Cashier",
+          "register": "Register",
+          "customerName": "Customer name",
+          "customerDocument": "Customer document",
+          "subtotal": "Subtotal",
+          "discountTotal": "Discounts",
+          "total": "Total with symbol",
+          "roundingAdjustment": "Rounding",
+          "changeTotal": "Change",
+          "lines": "Sale lines",
+          "taxes": "Tax breakdown",
+          "payments": "Payments",
+          "hasCustomer": "If there is a customer",
+          "isVoided": "If the sale is voided",
+          "isCopy": "If it is a reprint",
+          "hasChange": "If there is change",
+          "sessionRegister": "Register",
+          "sessionNumber": "Session number",
+          "openedAt": "Opened at",
+          "closedAt": "Closed at",
+          "openedBy": "Opened by",
+          "salesCount": "Sales count",
+          "salesGross": "Gross sales"
+        }
+      }
+    }
+  },
+  "catalog": {
+    "status": {
+      "ACTIVE": "Active",
+      "ARCHIVED": "Archived"
+    },
+    "taxes": {
+      "title": "Taxes",
+      "subtitle": "Tax rates, tax profiles and fiscal templates.",
+      "tabs": {
+        "profiles": "Profiles",
+        "rates": "Rates"
+      },
+      "rates": {
+        "create": "New rate",
+        "edit": "Edit rate",
+        "name": "Name",
+        "type": "Type",
+        "types": {
+          "PERCENT": "Percentage",
+          "FIXED_PER_UNIT": "Fixed amount per unit"
+        },
+        "rate": "Rate",
+        "ratePercent": "Rate (%)",
+        "rateAmount": "Amount per unit",
+        "validFrom": "Valid from",
+        "validTo": "Valid to",
+        "validity": "Validity",
+        "fiscalCode": "Fiscal code",
+        "compound": "Compound (computed over the base plus the previous taxes)",
+        "compoundShort": "compound",
+        "active": "Active",
+        "datesHint": "Business-local calendar dates, both inclusive. Leave empty for no expiry.",
+        "empty": "There are no tax rates.",
+        "deleteConfirm": "Delete the rate {{name}}? If a profile uses it, deactivate it instead."
+      },
+      "profiles": {
+        "create": "New profile",
+        "edit": "Edit profile",
+        "name": "Name",
+        "rates": "Rates",
+        "ratesHint": "Order matters for compound taxes.",
+        "noRates": "No rates (exempt or excluded).",
+        "noRatesShort": "No rates",
+        "addRate": "Add rate…",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "default": "Business default profile",
+        "defaultTag": "Default",
+        "importCo": "Import Colombia (DIAN) template",
+        "importResult": "Template imported: {{rates}} rates and {{profiles}} profiles created, {{skipped}} already existed.",
+        "empty": "There are no tax profiles.",
+        "emptyHint": "Create one or import the Colombia (DIAN) template.",
+        "deleteConfirm": "Delete the profile {{name}}?",
+        "inUseDeactivate": "The profile {{name}} is in use and cannot be deleted. Deactivate it?",
+        "deactivate": "Deactivate"
+      }
+    },
+    "categories": {
+      "title": "Categories",
+      "subtitle": "Organize the catalog in up to 4 levels.",
+      "createRoot": "New category",
+      "create": "New category",
+      "edit": "Edit category",
+      "name": "Name",
+      "parent": "Parent category",
+      "noParent": "None (root)",
+      "maxDepth": "At most {{n}} levels.",
+      "codePrefix": "SKU prefix",
+      "codePrefixHint": "Used when generating automatic SKUs.",
+      "sortOrder": "Order",
+      "taxProfile": "Tax profile",
+      "inheritTax": "Inherit",
+      "color": "Color",
+      "active": "Active",
+      "addChild": "Add subcategory",
+      "depthReached": "Maximum of 4 levels reached",
+      "deleteConfirm": "Delete the category {{name}}?",
+      "empty": "There are no categories yet.",
+      "emptyHint": "Create the first one to organize your products."
+    },
+    "products": {
+      "title": "Products",
+      "subtitle": "Product and variant catalog.",
+      "create": "New product",
+      "new": "New product",
+      "export": "Export CSV",
+      "search": "Search by name, brand or SKU",
+      "status": "Status",
+      "statusFilter": {
+        "all": "All",
+        "active": "Active",
+        "archived": "Archived"
+      },
+      "allCategories": "All categories",
+      "sku": "SKU",
+      "name": "Name",
+      "category": "Category",
+      "price": "Price",
+      "cost": "Cost",
+      "brand": "Brand",
+      "description": "Description",
+      "noCategory": "No category",
+      "taxProfile": "Tax profile",
+      "inheritTax": "Inherit from the category",
+      "sectionSelling": "Selling",
+      "sectionVariant": "Default variant",
+      "sellBy": "Sold by",
+      "sellByOptions": {
+        "UNIT": "Unit",
+        "WEIGHT": "Weight / volume"
+      },
+      "uom": "Unit of measure",
+      "trackStock": "Track stock",
+      "allowNegativeStock": "Allow negative stock",
+      "allowZeroPrice": "Allow zero price",
+      "noDiscount": "No discounts allowed",
+      "skuAuto": "Generated automatically",
+      "nameSuffix": "Name suffix",
+      "lowStock": "Low-stock alert",
+      "barcodes": "Barcodes",
+      "barcode": "Barcode",
+      "barcodePlaceholder": "Scan or type the code",
+      "addBarcode": "Add barcode",
+      "barcodeFormat": "The code is not a valid format for its symbology.",
+      "barcodeTakenBy": "This code already belongs to SKU {{sku}}.",
+      "imageNote": "Image upload is not available in the API yet.",
+      "archive": "Archive",
+      "restore": "Restore",
+      "deleteConfirm": "Delete {{name}}? Its SKU and barcodes become reusable.",
+      "empty": "There are no products.",
+      "emptyHint": "Create a product or import a CSV.",
+      "backToList": "Back to products",
+      "symbology": "Barcode type"
+    },
+    "price": {
+      "title": "Price",
+      "change": "Change price",
+      "price": "Selling price",
+      "cost": "Cost",
+      "includesTax": "Prices include tax.",
+      "excludesTax": "Prices do not include tax.",
+      "history": "Price history",
+      "when": "Date",
+      "oldPrice": "Previous price",
+      "newPrice": "New price",
+      "newCost": "New cost",
+      "newCostOptional": "New cost (optional)",
+      "reason": "Reason",
+      "noHistory": "No price changes yet.",
+      "changed": "Price updated"
+    },
+    "effectiveTax": {
+      "title": "Effective tax",
+      "source": {
+        "PRODUCT": "From the product",
+        "CATEGORY": "From the category",
+        "PARENT_CATEGORY": "From a parent category",
+        "DEFAULT": "Default profile"
+      },
+      "noRates": "This profile applies no rates (exempt or excluded).",
+      "none": "No tax profile applies. Define a default one under Taxes."
+    },
+    "import": {
+      "title": "Import products",
+      "subtitle": "Upload a CSV, review the validation and apply it.",
+      "template": "Download template",
+      "step1": "1. File",
+      "step2": "2. Validation and apply",
+      "file": "CSV file",
+      "fileHint": "Up to {{mb}} MB, UTF-8 encoded.",
+      "mode": "Mode",
+      "modes": {
+        "CREATE_ONLY": "Create only",
+        "UPDATE_ONLY": "Update only",
+        "UPSERT": "Create or update"
+      },
+      "delimiter": "Delimiter",
+      "delimiters": {
+        "comma": "Comma (,)",
+        "semicolon": "Semicolon (;)"
+      },
+      "skipInvalid": "Skip invalid rows and apply the rest",
+      "createCategories": "Create missing categories",
+      "upload": "Upload and validate",
+      "validating": "Validating the file…",
+      "applying": "Applying changes…",
+      "total": "Rows",
+      "valid": "Valid",
+      "errors": "With errors",
+      "warnings": "With warnings",
+      "created": "Created",
+      "updated": "Updated",
+      "unchanged": "Unchanged",
+      "errorsCsv": "Download error report",
+      "apply": "Apply import",
+      "blockedByErrors": "Some rows have errors. Fix the file and upload it again, or repeat the upload skipping invalid rows.",
+      "willSkip": "{{n}} rows with errors will be skipped.",
+      "viewProducts": "View products",
+      "another": "Import another file",
+      "status": {
+        "UPLOADED": "Uploaded",
+        "VALIDATING": "Validating",
+        "VALIDATED": "Validated",
+        "APPLYING": "Applying",
+        "COMPLETED": "Completed",
+        "FAILED": "Failed"
+      }
+    }
+  },
+  "shared": {
+    "variantPicker": {
+      "placeholder": "Search by SKU or name…",
+      "none": "No results"
+    }
+  },
+  "inventory": {
+    "branch": "Branch",
+    "direction": {
+      "IN": "This reason only allows entries (+).",
+      "OUT": "This reason only allows exits (−).",
+      "BOTH": "Allows entries and exits."
+    },
+    "movementType": {
+      "INITIAL": "Initial",
+      "SALE": "Sale",
+      "SALE_VOID": "Sale void",
+      "RETURN": "Return",
+      "ADJUSTMENT_IN": "Adjustment in",
+      "ADJUSTMENT_OUT": "Adjustment out",
+      "COUNT_ADJUST": "Count adjustment",
+      "TRANSFER_OUT": "Transfer out",
+      "TRANSFER_IN": "Transfer in",
+      "PURCHASE_RECEIPT": "Purchase receipt",
+      "MODIFIER_CONSUMPTION": "Modifier consumption"
+    },
+    "source": {
+      "ADJUSTMENT": "Adjustment",
+      "SALE": "Sale",
+      "INITIAL_IMPORT": "Initial load"
+    },
+    "errors": {
+      "insufficientItem": "requested {{requested}}, available {{available}}",
+      "approvalRequired": "The adjustment is worth {{value}}, above the approval threshold ({{threshold}}). A supervisor's approval is required."
+    },
+    "stock": {
+      "title": "Stock",
+      "subtitle": "Stock per product in the branch, movement ledger and thresholds.",
+      "search": "Search by SKU or name",
+      "lowOnly": "Low stock only",
+      "sku": "SKU",
+      "name": "Product",
+      "onHand": "On hand",
+      "reserved": "Reserved",
+      "available": "Available",
+      "avgCost": "Avg cost",
+      "threshold": "Threshold",
+      "low": "Low",
+      "overrideHint": "Branch-specific threshold",
+      "movements": "View movements",
+      "editThreshold": "Edit threshold",
+      "empty": "No stock to show.",
+      "emptyHint": "Only products with movements are listed. Load initial stock or record an adjustment."
+    },
+    "movements": {
+      "date": "Date",
+      "type": "Type",
+      "quantity": "Quantity",
+      "unitCost": "Unit cost",
+      "balance": "Balance",
+      "source": "Source",
+      "reason": "Reason",
+      "user": "User",
+      "offline": "Offline",
+      "empty": "No movements."
+    },
+    "threshold": {
+      "title": "Low-stock threshold",
+      "value": "Threshold in this branch",
+      "useDefault": "Use the product's",
+      "hint": "Leave empty to use the product's threshold. 0 turns alerts off."
+    },
+    "adjustments": {
+      "title": "Stock adjustments",
+      "subtitle": "Manual entries and exits with a reason and audit trail.",
+      "new": "New adjustment",
+      "newSubtitle": "Save an adjustment as a draft or publish it right away.",
+      "back": "Back",
+      "detail": "Adjustment",
+      "code": "Code",
+      "date": "Date",
+      "postedAt": "Posted",
+      "reason": "Reason",
+      "reasonPlaceholder": "Select a reason",
+      "note": "Note",
+      "noteRequired": "Required for this reason (at least {{n}} characters).",
+      "lines": "Products",
+      "quantity": "Quantity",
+      "unitCost": "Unit cost",
+      "avgCost": "Average cost",
+      "totalValue": "Total value",
+      "estimate": "Estimated value",
+      "estimateNote": "{{n}} line(s) without a cost will use the average cost; the final value may be higher.",
+      "saveDraft": "Save draft",
+      "publish": "Publish",
+      "reverse": "Reverse",
+      "reversed": "Adjustment reversed",
+      "reverses": "Reverses",
+      "reverseConfirm": "An inverse adjustment will be created and this one marked as reversed. This cannot be undone.",
+      "reverseNote": "Note (optional)",
+      "postConfirm": "Publish adjustment {{code}}? It will move stock.",
+      "published": "Adjustment posted",
+      "draftSaved": "Draft saved",
+      "allStatuses": "All statuses",
+      "empty": "No adjustments.",
+      "status": {
+        "DRAFT": "Draft",
+        "POSTED": "Posted",
+        "REVERSED": "Reversed"
+      },
+      "issues": {
+        "reason_required": "Select a reason.",
+        "note_required": "This reason requires a note of at least {{n}} characters.",
+        "lines_required": "Add at least one product.",
+        "quantity_invalid": "Quantity above zero, up to 3 decimals.",
+        "direction_mismatch": "The sign does not match the reason.",
+        "cost_invalid": "Invalid cost.",
+        "duplicate": "The product is already in the list."
+      }
+    },
+    "initial": {
+      "title": "Initial stock load",
+      "subtitle": "Load opening stock from a CSV. All or nothing.",
+      "template": "Download template",
+      "columns": "Columns",
+      "colSku": "product SKU (required)",
+      "colQuantity": "opening quantity, above zero (required)",
+      "colCost": "unit cost (optional; empty = catalog cost)",
+      "rules": "Up to {{rows}} rows and {{mb}} MB, UTF-8, comma or semicolon separated. Only products without previous movements.",
+      "file": "CSV file",
+      "upload": "Upload",
+      "done": "{{applied}} of {{rows}} rows applied.",
+      "viewStock": "View stock",
+      "row": "Row",
+      "column": "Column",
+      "problem": "Problem",
+      "fileIssue": {
+        "NOT_CSV": "The file must have a .csv extension.",
+        "FILE_TOO_LARGE": "The file exceeds the {{mb}} MB limit.",
+        "EMPTY": "The file is empty."
+      }
+    },
+    "alerts": {
+      "title": "Stock alerts",
+      "subtitle": "Products that crossed their threshold and reorder suggestions.",
+      "view": {
+        "alerts": "Alerts",
+        "reorder": "Suggested reorder"
+      },
+      "status": {
+        "ACTIVE": "Active",
+        "CLEARED": "Cleared",
+        "DISMISSED": "Dismissed"
+      },
+      "onHandAtTrigger": "On hand at trigger",
+      "triggeredAt": "Triggered",
+      "dismiss": "Dismiss",
+      "empty": "No alerts.",
+      "avgDailySales": "Avg daily sales",
+      "daysOfCover": "Days of cover",
+      "suggested": "Suggested qty",
+      "exportCsv": "Export CSV",
+      "reorderEmpty": "Nothing to reorder."
+    },
+    "discrepancies": {
+      "title": "Stock discrepancies",
+      "subtitle": "Shortages left by offline sales.",
+      "short": "Shortage",
+      "sale": "Sale",
+      "resolve": "Resolve",
+      "resolved": "Discrepancy resolved",
+      "note": "Note",
+      "noteHint": "Optional: explain how it was resolved (for example, a stock adjustment).",
+      "empty": "No discrepancies.",
+      "status": {
+        "OPEN": "Open",
+        "RESOLVED": "Resolved"
+      }
+    },
+    "settings": {
+      "title": "Inventory settings",
+      "subtitle": "Adjustment approval rules.",
+      "approvalThreshold": "Value above which an adjustment needs approval",
+      "approvalHint": "Compared with the adjustment value (sum of quantity × cost). Users without the approve permission need a supervisor's authorization."
+    }
+  },
+  "cash": {
+    "title": "Cash",
+    "subtitle": "Cash session of this terminal",
+    "refresh": "Refresh",
+    "retry": "Retry",
+    "noRegister": {
+      "title": "This terminal has no register assigned",
+      "description": "Pair this terminal with a register to open and close cash sessions.",
+      "admin": "This terminal is not paired. Choose the branch register you want to work on.",
+      "choose": "Choose register"
+    },
+    "status": {
+      "OPEN": "Open",
+      "CLOSING": "Closing",
+      "CLOSED": "Closed"
+    },
+    "none": {
+      "title": "No cash session is open",
+      "description": "Open the register with its starting float to start selling.",
+      "lastZ": "View last Z report"
+    },
+    "session": {
+      "number": "Session #{{n}}",
+      "openedBy": "Opened by",
+      "openingNote": "Opening note"
+    },
+    "summary": {
+      "openingFloat": "Opening float",
+      "cashSales": "Cash sales",
+      "movementsIn": "Cash in",
+      "movementsOut": "Cash out",
+      "refunds": "Cash refunds",
+      "expected": "Expected cash",
+      "blind": "Blind close: the expected cash is shown once you declare your count."
+    },
+    "open": {
+      "title": "Open register",
+      "cta": "Open register",
+      "submit": "Open",
+      "opened": "Register opened",
+      "suggested": "Suggested float",
+      "mode": "Entry mode",
+      "modeAmount": "Total amount",
+      "modeCount": "Count bills and coins",
+      "float": "Opening float",
+      "floatRequired": "Enter the opening float or count the bills and coins.",
+      "note": "Note (float differs from the suggested one)",
+      "noteHint": "Explain why the float differs from the suggestion; it is required when the difference exceeds the threshold."
+    },
+    "count": {
+      "total": "Counted total"
+    },
+    "movements": {
+      "title": "Cash movements",
+      "new": "New movement",
+      "withdrawal": "Withdrawal",
+      "deposit": "Deposit",
+      "IN": "Cash in",
+      "OUT": "Cash out",
+      "type": "Type",
+      "reason": "Reason",
+      "reasonPlaceholder": "Choose a reason",
+      "amount": "Amount",
+      "note": "Note",
+      "save": "Record",
+      "saved": "Movement recorded",
+      "when": "Time",
+      "empty": "No movements in this session.",
+      "reverse": "Reverse",
+      "reversal": "reversal",
+      "reversed": "reversed",
+      "reverseConfirm": "Reverse movement #{{n}}? The inverse movement will be recorded.",
+      "reversedOk": "Movement reversed"
+    },
+    "reasons": {
+      "VAULT_DROP": "Vault drop",
+      "SUPPLIER_PAYMENT": "Supplier payment",
+      "PETTY_EXPENSE": "Petty expense",
+      "FLOAT_IN": "Float top-up",
+      "OTHER": "Other"
+    },
+    "closing": {
+      "open": "Close register",
+      "step1": "Start closing",
+      "step2": "Declare count",
+      "step3": "Close",
+      "startHelp": "Starting the closing stops new sales on this register.",
+      "start": "Start closing",
+      "startConfirm": "Once the closing starts no more sales can be made on this register. Continue?",
+      "banner": "The register is closing: new sales are not accepted.",
+      "cashTitle": "Cash",
+      "blindHelp": "Blind close: count the cash without seeing the expected amount.",
+      "counted": "Counted cash",
+      "floatLeft": "Float left in the drawer",
+      "floatLeftHint": "The rest is withdrawn to the vault on closing.",
+      "floatTooHigh": "The float left cannot exceed the counted cash.",
+      "countRequired": "Enter the counted cash.",
+      "otherMethods": "Other payment methods",
+      "otherHint": "Enter the voucher total of each method; empty ones are not declared.",
+      "declare": "Declare",
+      "cancel": "Cancel closing",
+      "cancelConfirm": "Cancel the closing? The declaration is discarded and the register sells again.",
+      "redeclare": "Declare again",
+      "close": "Close register",
+      "difference": "Difference",
+      "tolerance": "Tolerance",
+      "needsApproval": "The difference exceeds the tolerance: it needs a note and a supervisor's authorization.",
+      "note": "Closing note",
+      "resumeNoData": "Count already declared. You can close the register or declare again.",
+      "openSales": "{{count}} sale(s) are still open or parked: discard or transfer them before closing."
+    },
+    "difference": {
+      "exact": "Balanced",
+      "surplus": "Surplus",
+      "shortage": "Shortage"
+    },
+    "z": {
+      "title": "Z report",
+      "back": "Back to Cash",
+      "pdf": "Download PDF",
+      "register": "Register",
+      "opened": "Opened",
+      "closed": "Closed",
+      "approvedBy": "Difference approved by",
+      "cash": "Cash",
+      "vaultDrop": "Vault drop at closing",
+      "methods": "By payment method",
+      "method": "Method",
+      "sales": "Sales",
+      "salesCount": "Sales count",
+      "gross": "Gross total",
+      "discounts": "Discounts",
+      "voids": "Voided",
+      "tickets": "Ticket range",
+      "byCashier": "By cashier"
+    }
+  },
+  "pos": {
+    "title": "Point of sale",
+    "discard": "Discard",
+    "discardConfirm": "Discard the sale in progress? Its lines will be lost.",
+    "pay": "Pay",
+    "versionConflict": "The sale changed on another device",
+    "error": "The action could not be completed",
+    "noTerminal": {
+      "title": "This terminal is not paired",
+      "description": "Sales are made from a terminal paired to a register. Pair this browser in Administration > Branches and registers."
+    },
+    "noSession": {
+      "title": "No cash session is open",
+      "description": "Open the cash session to start selling.",
+      "closing": "The register is closing and accepts no new sales.",
+      "cta": "Go to Cash"
+    },
+    "scan": {
+      "notFound": "Code {{code}} is not registered.",
+      "createProduct": "Create product",
+      "ambiguous": "Code {{code}} matches several products: pick one."
+    },
+    "tabs": {
+      "label": "Point of sale view",
+      "products": "Products",
+      "cart": "Cart"
+    },
+    "search": {
+      "placeholder": "Search product by name or SKU (F2)",
+      "category": "Category",
+      "none": "No results.",
+      "hint": "Type to search or scan a barcode."
+    },
+    "customer": {
+      "final": "Walk-in customer",
+      "title": "Customer",
+      "searchPlaceholder": "Name, document, phone or e-mail",
+      "none": "No customers match that search.",
+      "new": "New customer",
+      "useExisting": "Use the existing customer",
+      "fullName": "Full name",
+      "docType": "Document type",
+      "docNumber": "Document number",
+      "phone": "Phone",
+      "email": "E-mail",
+      "create": "Create and use"
+    },
+    "cart": {
+      "empty": "The cart is empty. Scan or search a product.",
+      "manualPrice": "Manual price",
+      "quantity": "Quantity",
+      "decrease": "Decrease quantity",
+      "increase": "Increase quantity",
+      "edit": "Edit line",
+      "discount": "Line discount",
+      "docDiscount": "Discount: -{{amount}}",
+      "docDiscountBtn": "Discount",
+      "unitPrice": "Unit price",
+      "needsSupervisor": "Needs supervisor authorization",
+      "note": "Note",
+      "qtyError": {
+        "invalid": "Invalid quantity (max 99,999, up to 3 decimals).",
+        "integer": "This product is sold in whole units."
+      }
+    },
+    "totals": {
+      "subtotal": "Subtotal",
+      "discount": "Discounts",
+      "total": "Total"
+    },
+    "discount": {
+      "lineTitle": "Line discount",
+      "docTitle": "Sale discount",
+      "type": "Discount type",
+      "kindPercent": "Percent",
+      "kindAmount": "Amount",
+      "percent": "Percent (%)",
+      "amount": "Amount",
+      "yourLimit": "Your limit is {{max}} %: above it a supervisor must authorize.",
+      "reason": "Reason",
+      "reasonPlaceholder": "Choose a reason",
+      "clear": "Remove discount",
+      "apply": "Apply",
+      "limitExceeded": "The discount ({{requested}} %) is above your limit ({{limit}} %) and was not authorized."
+    },
+    "weight": {
+      "label": "Quantity",
+      "add": "Add"
+    },
+    "checkout": {
+      "title": "Pay",
+      "total": "Total",
+      "rounding": "Cash rounding",
+      "payable": "To collect",
+      "methods": "Payment methods",
+      "received": "Received",
+      "amount": "Amount",
+      "exact": "Exact",
+      "reference": "Reference",
+      "referenceHint": "4 to 12 characters (last digits of the voucher or receipt). Never the card number.",
+      "panRejected": "This looks like a card number: type only a receipt reference.",
+      "remaining": "Remaining",
+      "change": "Change",
+      "print": "Print receipt",
+      "confirm": "Confirm payment",
+      "insufficient": "The payments do not cover the sale: {{pending}} is missing."
+    },
+    "receipt": {
+      "title": "Sale completed",
+      "print": "Print",
+      "newSale": "New sale",
+      "printFailed": "The receipt could not be printed"
+    }
+  },
+  "receipt": {
+    "title": "Sale receipt",
+    "voided": "VOIDED",
+    "copy": "COPY",
+    "ticket": "Receipt",
+    "date": "Date",
+    "cashier": "Cashier",
+    "customer": "Customer",
+    "discount": "Discount",
+    "subtotal": "Subtotal",
+    "rounding": "Rounding",
+    "total": "TOTAL",
+    "reference": "Ref.",
+    "change": "Change",
+    "thanks": "Thank you for your purchase!"
+  },
+  "salesHistory": {
+    "title": "Sales",
+    "subtitle": "Find sales by ticket, date, total, customer or the last 4 digits of the payment reference.",
+    "subtitleOwn": "Your sales. Find them by ticket, date, total, customer or the last 4 digits of the payment reference.",
+    "empty": "No sales match those filters.",
+    "filters": {
+      "ticket": "Ticket number",
+      "from": "From",
+      "to": "To",
+      "total": "Exact total",
+      "last4": "Last 4 of the reference",
+      "status": "Status",
+      "allStatuses": "All",
+      "customer": "Customer",
+      "search": "Search",
+      "clear": "Clear",
+      "rangeError": "The end date cannot be before the start date."
+    },
+    "cols": {
+      "ticket": "Ticket",
+      "date": "Date",
+      "total": "Total",
+      "status": "Status",
+      "reprints": "Reprints"
+    },
+    "status": {
+      "COMPLETED": "Completed",
+      "VOIDED": "Voided",
+      "VOID_PENDING_FISCAL": "Void pending (fiscal)",
+      "PARTIALLY_PAID": "Partially paid"
+    },
+    "detail": {
+      "title": "Sale",
+      "back": "Back",
+      "reprint": "Reprint",
+      "void": "Void sale",
+      "customer": "Customer",
+      "note": "Note",
+      "voidInfo": "Void",
+      "voidedAt": "Voided at",
+      "voidedOk": "The sale was voided.",
+      "lines": "Items",
+      "product": "Product",
+      "qty": "Qty",
+      "unitPrice": "Price",
+      "discount": "Discount",
+      "payments": "Payments",
+      "refunded": "refunded",
+      "receipt": "Receipt"
+    },
+    "void": {
+      "title": "Void sale",
+      "lead": "Sale {{ticket}} will be voided for",
+      "reason": "Reason",
+      "reasonPlaceholder": "Choose a reason",
+      "note": "Note (optional)",
+      "effects": "Voiding is total: stock is returned, payments are refunded and the ticket number is kept. Without the void permission, or above your limit, a supervisor must authorize it.",
+      "confirm": "Void sale"
+    },
+    "reprint": {
+      "title": "Ticket copy",
+      "failed": "Could not reprint"
+    }
+  },
+  "customers": {
+    "title": "Customers",
+    "subtitle": "Search by name, document, phone or e-mail.",
+    "new": "New customer",
+    "searchPlaceholder": "Name, document, phone or e-mail",
+    "hintTitle": "Search for a customer",
+    "hint": "Type at least 2 characters. There is no full customer list.",
+    "none": "No customers match that search.",
+    "cols": {
+      "name": "Name",
+      "document": "Document",
+      "phone": "Phone",
+      "email": "E-mail"
+    },
+    "type": {
+      "PERSON": "Person",
+      "COMPANY": "Company"
+    },
+    "picker": {
+      "placeholder": "Search customer…",
+      "none": "No results"
+    },
+    "form": {
+      "newTitle": "New customer",
+      "editTitle": "Edit customer",
+      "fullName": "Full name",
+      "type": "Type",
+      "docType": "Document type",
+      "docNumber": "Document number",
+      "docPair": "Document type and number go together.",
+      "phone": "Phone",
+      "email": "E-mail",
+      "city": "City",
+      "address": "Address",
+      "taxRegime": "Tax regime",
+      "notes": "Notes",
+      "marketing": "Accepts marketing communications",
+      "policyVersion": "Privacy policy version accepted",
+      "policyRequired": "Enter the version of the policy that was accepted.",
+      "openExisting": "Open the existing customer",
+      "duplicateField": "Another customer already has this {{field}}.",
+      "dupFields": {
+        "document": "document",
+        "phone": "phone",
+        "email": "e-mail"
+      },
+      "saved": "Customer saved"
+    },
+    "detail": {
+      "back": "Back",
+      "data": "Details",
+      "export": "Export data",
+      "exportFailed": "Could not export",
+      "anonymize": "Anonymize",
+      "anonymized": "This customer's personal data was erased. Their sales are kept.",
+      "yes": "Yes",
+      "no": "No"
+    },
+    "stats": {
+      "title": "Statistics",
+      "purchases": "Purchases",
+      "spent": "Total spent",
+      "avg": "Average ticket",
+      "last": "Last purchase",
+      "top": "Most bought products"
+    },
+    "history": {
+      "title": "Purchase history",
+      "empty": "This customer has no purchases yet."
+    },
+    "anonymize": {
+      "title": "Anonymize customer",
+      "warning": "The personal data of {{name}} will be erased irreversibly. Sales keep the link without personal data.",
+      "typePrompt": "Type {{word}} to confirm",
+      "keyword": "ANONYMIZE",
+      "confirm": "Anonymize",
+      "done": "Customer anonymized"
+    }
+  },
+  "exports": {
+    "generating": "Generating the export…",
+    "downloading": "Downloading…",
+    "done": "Export downloaded.",
+    "cancelled": "Export cancelled.",
+    "expired": "The file expired (kept for 24 hours). Generate the export again.",
+    "failed": "The export failed.",
+    "retry": "Retry"
+  },
+  "dashboard": {
+    "title": "Home",
+    "period": {
+      "label": "Period",
+      "today": "Today",
+      "7d": "7 days",
+      "30d": "30 days",
+      "mtd": "Month to date"
+    },
+    "branch": "Branch",
+    "allBranches": "All branches",
+    "refresh": "Refresh",
+    "noAccess": "You have no access to the dashboard.",
+    "backupOverdue": "The automatic backup is overdue.",
+    "lastBackup": "last",
+    "goAdmin": "Go to administration",
+    "kpi": {
+      "netSales": "Net sales",
+      "salesCount": "Sales",
+      "avgTicket": "Average ticket",
+      "units": "Units",
+      "margin": "Gross margin"
+    },
+    "noComparison": "No comparison base",
+    "vsPrevious": "vs. the same window one week earlier",
+    "prevWindow": "Previous week",
+    "salesByHour": "Sales by hour",
+    "salesByHourHint": "Net sales of today by hour (business timezone).",
+    "noSales": "No sales yet.",
+    "paymentMix": "Payment mix",
+    "viewPayments": "View payments report",
+    "topProducts": "Top products",
+    "viewSales": "View sales report",
+    "openRegisters": "Open registers",
+    "noOpenRegisters": "No open registers.",
+    "goCash": "Go to cash",
+    "stockAlerts": "Stock alerts",
+    "viewAlerts": "View alerts",
+    "cashDifferences": "Cash differences (week)",
+    "sinceWeek": "Since",
+    "surplus": "Surplus",
+    "shortage": "Shortage",
+    "net": "Net",
+    "outOfTolerance": "Out of tolerance",
+    "viewDifferences": "View differences report",
+    "goBackups": "Go to backups"
+  },
+  "reports": {
+    "sales": {
+      "title": "Sales report",
+      "subtitle": "Net sales by day, branch, register, cashier, category or product."
+    },
+    "payments": {
+      "title": "Payments report",
+      "subtitle": "What was collected by payment method, net of voided sales."
+    },
+    "filters": {
+      "from": "From",
+      "to": "To",
+      "groupBy": "Group by",
+      "groupByHint": "At most 2 dimensions.",
+      "metrics": "Metrics",
+      "basis": "Date basis",
+      "branch": "Branch",
+      "allBranches": "All",
+      "run": "Run"
+    },
+    "errors": {
+      "rangeRequired": "Enter the from and to dates.",
+      "rangeOrder": "The start date cannot be after the end date.",
+      "rangeTooLarge": "The range cannot exceed 366 days.",
+      "tooManyDimensions": "At most 2 dimensions.",
+      "invalidDimension": "Invalid dimension.",
+      "noMetrics": "Choose at least one metric.",
+      "invalidMetric": "Invalid metric."
+    },
+    "dimension": {
+      "day": "Day",
+      "week": "Week",
+      "month": "Month",
+      "branch": "Branch",
+      "register": "Register",
+      "cashier": "Cashier",
+      "category": "Category",
+      "variant": "Product",
+      "method": "Payment method"
+    },
+    "metric": {
+      "sales_count": "Sales",
+      "units": "Units",
+      "gross": "Gross",
+      "discounts": "Discounts",
+      "net": "Net",
+      "tax": "Tax",
+      "total": "Total",
+      "avg_ticket": "Average ticket",
+      "voids_count": "Voids",
+      "voids_amount": "Voided amount",
+      "amount": "Amount",
+      "count": "Payments",
+      "refunded_amount": "Refunded"
+    },
+    "basis": {
+      "sale_date": "Sale date",
+      "accounting_date": "Accounting date (voids)"
+    },
+    "totals": "Total",
+    "empty": "No data for the chosen range.",
+    "export": {
+      "csv": "CSV",
+      "pdf": "PDF",
+      "delimiter": "CSV delimiter",
+      "pageSize": "PDF page size",
+      "error": "Could not export",
+      "delimiters": {
+        "comma": "Comma (,)",
+        "semicolon": "Semicolon (;)",
+        "tab": "Tab",
+        "pipe": "Pipe (|)"
+      }
+    },
+    "cashDifferences": {
+      "title": "Cash differences",
+      "subtitle": "Closed sessions with their surplus or shortage.",
+      "onlyOut": "Only out of tolerance",
+      "views": {
+        "sessions": "By session",
+        "cashier": "By cashier"
+      },
+      "cols": {
+        "register": "Register",
+        "cashier": "Cashier",
+        "closedAt": "Closed",
+        "expected": "Expected",
+        "counted": "Counted",
+        "difference": "Difference",
+        "status": "Status",
+        "approvedBy": "Approved by",
+        "sessions": "Sessions",
+        "voids": "Authorized voids"
+      },
+      "surplus": "Surplus",
+      "shortage": "Shortage",
+      "net": "Net",
+      "outCount": "Out of tolerance",
+      "outOfTolerance": "Out of tolerance",
+      "withinTolerance": "Within tolerance"
+    }
+  }
+}

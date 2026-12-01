@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  model,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { ButtonModule } from 'primeng/button';
+import { DialogModule } from 'primeng/dialog';
+import { InputTextModule } from 'primeng/inputtext';
+import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
+import { toFixedDecimal } from '@shared/util/decimal';
+import { PosVariant } from '../data/models';
+import { quantityProblem } from './line-edit-dialog.component';
+
+/** Asks the quantity (weight) of a product sold by WEIGHT before adding it to the cart. */
+@Component({
+  selector: 'app-weight-dialog',
+  imports: [FormsModule, TranslocoPipe, ButtonModule, DialogModule, InputTextModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <p-dialog
+      [(visible)]="visible"
+      [modal]="true"
+      [header]="variant()?.display_name ?? ''"
+      [style]="{ width: '22rem' }"
+      [breakpoints]="breakpoints"
+      data-testid="weight-dialog"
+    >
+      <form class="form-stack" (ngSubmit)="confirm()" novalidate>
+        <div class="form-field">
+          <label for="wt-qty">{{ 'pos.weight.label' | transloco }} ({{ variant()?.uom }})</label>
+          <input
+            pInputText
+            id="wt-qty"
+            inputmode="decimal"
+            autocomplete="off"
+            [ngModel]="text()"
+            (ngModelChange)="text.set($event)"
+            [ngModelOptions]="{ standalone: true }"
+            data-testid="weight-input"
+          />
+        </div>
+        <div class="actions">
+          <p-button
+            type="button"
+            severity="secondary"
+            [outlined]="true"
+            [label]="'common.cancel' | transloco"
+            (onClick)="visible.set(false)"
+          />
+          <p-button
+            type="submit"
+            [label]="'pos.weight.add' | transloco"
+            [disabled]="!valid()"
+            data-testid="weight-submit"
+          />
+        </div>
+      </form>
+    </p-dialog>
+  `,
+  styles: `
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+    }
+  `,
+})
+export class WeightDialogComponent {
+  readonly visible = model(false);
+  readonly variant = input<PosVariant | null>(null);
+  readonly confirmed = output<{ variant: PosVariant; quantity: string }>();
+
+  protected readonly breakpoints = DIALOG_BREAKPOINTS;
+  protected readonly text = signal('');
+  protected readonly valid = computed(() => quantityProblem(this.text(), 'WEIGHT') === null);
+
+  constructor() {
+    effect(() => {
+      if (this.visible()) untracked(() => this.text.set(''));
+    });
+  }
+
+  protected confirm(): void {
+    const v = this.variant();
+    const q = toFixedDecimal(this.text(), 3);
+    if (!v || !q || !this.valid()) return;
+    this.confirmed.emit({ variant: v, quantity: q });
+    this.visible.set(false);
+  }
+}

@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { ApiClient } from '@core/api/api-client';
+import { isApiError } from '@core/api/problem';
+import { AuthStore } from '@core/auth/auth.store';
+import { TerminalStore } from '@core/terminal/terminal.store';
+import { CashSession } from './cash-session.models';
+
+/**
+ * Cash session of the register this terminal works on (`GET /registers/{id}/current-session`).
+ * Shared with the POS: `hasOpenSession()` gates selling ("sin caja abierta -> /cash"); `refresh()` after
+ * opening or closing. A user without a paired terminal (an admin) picks a register with `choose()`.
+ */
+@Injectable({ providedIn: 'root' })
+export class CurrentCashSessionStore {
+  private readonly api = inject(ApiClient);
+  private readonly terminal = inject(TerminalStore);
+  private readonly auth = inject(AuthStore);
+
+  private readonly chosen = signal<string | null>(null);
+
+  /** Register of the paired terminal, else of the login, else the one chosen by an admin. */
+  readonly registerId = computed(
+    () => this.terminal.registerId() ?? this.auth.registerId() ?? this.chosen(),
+  );
+  /** True when the register comes from the terminal (it cannot be changed by the user). */
+  readonly fromTerminal = computed(() => !!(this.terminal.registerId() ?? this.auth.registerId()));
+
+  readonly session = signal<CashSession | null>(null);
+  /** Suggested opening float returned with the 404 when there is no session. */
+  readonly suggestedFloat = signal<string | null>(null);
+  readonly loading = signal(false);
+  readonly loaded = signal(false);
+  readonly error = signal<unknown>(null);
+
+  readonly status = computed(() => this.session()?.status ?? null);
+  /** A session is OPEN (sales allowed). CLOSING rejects new sales. */
+  readonly hasOpenSession = computed(() => this.status() === 'OPEN');
+
+  choose(registerId: string | null): void {
+    this.chosen.set(registerId);
+    this.session.set(null);
+    this.loaded.set(false);
+  }
+
+  /** Reloads the current session; `session` becomes null when the register has none (404). */
+  async refresh(): Promise<void> {
+    const id = this.registerId();
+    if (!id) {
+      this.session.set(null);
+      this.loaded.set(true);
+      return;
+    }
+    this.loading.set(true);
+    this.error.set(null);
+    try {
+      const s = await firstValueFrom(
+        this.api.get<CashSession>(`/registers/${id}/current-session`, { skipErrorToast: true }),
+      );
+      this.session.set(s);
+      this.suggestedFloat.set(null);
+    } catch (e) {
+      if (isApiError(e) && e.status === 404) {
+        this.session.set(null);
+        this.suggestedFloat.set(e.extra<string | null>('suggested_float') ?? null);
+      } else {
+        this.error.set(e);
+      }
+    } finally {
+      this.loading.set(false);
+      this.loaded.set(true);
+    }
+  }
+
+  /** Used right after a mutation returned the new session state (open, start/cancel closing). */
+  set(session: CashSession | null): void {
+    this.session.set(session);
+    this.loaded.set(true);
+  }
+}
