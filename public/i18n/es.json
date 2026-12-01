@@ -145,7 +145,29 @@
     "CASH_MOVEMENT_APPROVAL_REQUIRED": "El retiro supera el umbral: requiere la autorización de un supervisor.",
     "DIFFERENCE_APPROVAL_REQUIRED": "La diferencia supera la tolerancia: requiere la autorización de un supervisor.",
     "BREAKDOWN_MISMATCH": "El conteo por denominaciones no coincide con el total declarado.",
-    "OPENING_NOTE_REQUIRED": "El fondo difiere del sugerido: explica el motivo en la nota."
+    "OPENING_NOTE_REQUIRED": "El fondo difiere del sugerido: explica el motivo en la nota.",
+    "CODE_NOT_FOUND": "El código no está registrado.",
+    "CODE_AMBIGUOUS": "El código coincide con más de un producto.",
+    "SALE_NOT_EDITABLE": "La venta ya no se puede modificar.",
+    "DISCOUNT_EXCEEDS_AMOUNT": "El descuento supera el valor de la línea o de la venta.",
+    "DISCOUNT_REASON_REQUIRED": "Elige un motivo para el descuento.",
+    "PRODUCT_NOT_DISCOUNTABLE": "Este producto no admite descuentos.",
+    "NO_OPEN_CASH_SESSION": "No hay una caja abierta en esta terminal.",
+    "CASH_SESSION_CLOSED": "La caja está en cierre y no admite ventas nuevas.",
+    "EMPTY_SALE": "La venta no tiene líneas.",
+    "TOO_MANY_PAYMENTS": "Máximo 5 pagos por venta.",
+    "NON_CASH_OVERPAYMENT": "Los pagos que no son en efectivo superan lo que falta por cobrar.",
+    "REFERENCE_REQUIRED": "Este medio de pago necesita una referencia de 4 a 12 caracteres.",
+    "TENDERED_LESS_THAN_AMOUNT": "El monto recibido es menor que el monto del pago.",
+    "SENSITIVE_DATA_REJECTED": "Se detectó un posible número de tarjeta; no se guarda. Escribe solo una referencia del comprobante.",
+    "CUSTOMER_DUPLICATE": "Ya existe un cliente con ese documento, teléfono o correo.",
+    "INVALID_DOCUMENT": "El documento no es válido para el tipo elegido.",
+    "IDEMPOTENCY_CONFLICT": "Esta operación ya se envió con datos distintos. Revisa e inténtalo de nuevo.",
+    "PAYMENT_INSUFFICIENT": "Los pagos no cubren el total de la venta.",
+    "SALE_NOT_VOIDABLE": "Esta venta no se puede anular.",
+    "VOID_REASON_REQUIRED": "Elige un motivo de anulación.",
+    "VOID_AMOUNT_ABOVE_LIMIT": "El monto supera el límite de anulación autorizado.",
+    "SESSION_CLOSED": "La venta pertenece a una caja cerrada."
   },
   "auth": {
     "fields": {
@@ -1076,5 +1098,135 @@
       "tickets": "Rango de tiquetes",
       "byCashier": "Por cajero"
     }
+  },
+  "pos": {
+    "title": "Punto de venta",
+    "discard": "Descartar",
+    "discardConfirm": "¿Descartar la venta en curso? Se perderán sus líneas.",
+    "pay": "Cobrar",
+    "versionConflict": "La venta cambió en otro dispositivo",
+    "error": "No se pudo completar la acción",
+    "noTerminal": {
+      "title": "Esta terminal no está emparejada",
+      "description": "Las ventas se hacen desde una terminal emparejada con una caja. Empareja este navegador en Administración > Sucursales y cajas."
+    },
+    "noSession": {
+      "title": "No hay una caja abierta",
+      "description": "Abre la sesión de caja para empezar a vender.",
+      "closing": "La caja está en proceso de cierre y no admite ventas nuevas.",
+      "cta": "Ir a Caja"
+    },
+    "scan": {
+      "notFound": "El código {{code}} no está registrado.",
+      "createProduct": "Crear producto",
+      "ambiguous": "El código {{code}} coincide con varios productos: elige uno."
+    },
+    "tabs": {
+      "label": "Vista del punto de venta",
+      "products": "Productos",
+      "cart": "Carrito"
+    },
+    "search": {
+      "placeholder": "Buscar producto por nombre o SKU (F2)",
+      "category": "Categoría",
+      "none": "Sin resultados.",
+      "hint": "Escribe para buscar o escanea un código de barras."
+    },
+    "customer": {
+      "final": "Consumidor final",
+      "title": "Cliente",
+      "searchPlaceholder": "Nombre, documento, teléfono o correo",
+      "none": "No hay clientes con esa búsqueda.",
+      "new": "Cliente nuevo",
+      "useExisting": "Usar el cliente existente",
+      "fullName": "Nombre completo",
+      "docType": "Tipo de documento",
+      "docNumber": "Número de documento",
+      "phone": "Teléfono",
+      "email": "Correo",
+      "create": "Crear y usar"
+    },
+    "cart": {
+      "empty": "El carrito está vacío. Escanea o busca un producto.",
+      "manualPrice": "Precio manual",
+      "quantity": "Cantidad",
+      "decrease": "Disminuir cantidad",
+      "increase": "Aumentar cantidad",
+      "edit": "Editar línea",
+      "discount": "Descuento de la línea",
+      "docDiscount": "Descuento: -{{amount}}",
+      "docDiscountBtn": "Descuento",
+      "unitPrice": "Precio unitario",
+      "needsSupervisor": "Requiere autorización de un supervisor",
+      "note": "Nota",
+      "qtyError": {
+        "invalid": "Cantidad no válida (máximo 99.999, hasta 3 decimales).",
+        "integer": "Este producto se vende por unidades enteras."
+      }
+    },
+    "totals": {
+      "subtotal": "Subtotal",
+      "discount": "Descuentos",
+      "total": "Total"
+    },
+    "discount": {
+      "lineTitle": "Descuento de la línea",
+      "docTitle": "Descuento de la venta",
+      "type": "Tipo de descuento",
+      "kindPercent": "Porcentaje",
+      "kindAmount": "Monto",
+      "percent": "Porcentaje (%)",
+      "amount": "Monto",
+      "yourLimit": "Tu límite es {{max}} %: por encima se pide autorización.",
+      "reason": "Motivo",
+      "reasonPlaceholder": "Elige un motivo",
+      "clear": "Quitar descuento",
+      "apply": "Aplicar",
+      "limitExceeded": "El descuento ({{requested}} %) supera tu límite ({{limit}} %) y no se autorizó."
+    },
+    "weight": {
+      "label": "Cantidad",
+      "add": "Agregar"
+    },
+    "checkout": {
+      "title": "Cobrar",
+      "total": "Total",
+      "rounding": "Redondeo del efectivo",
+      "payable": "A cobrar",
+      "methods": "Medios de pago",
+      "received": "Recibido",
+      "amount": "Monto",
+      "exact": "Exacto",
+      "reference": "Referencia",
+      "referenceHint": "4 a 12 caracteres (últimos dígitos del voucher o comprobante). Nunca el número de la tarjeta.",
+      "panRejected": "Parece un número de tarjeta: escribe solo una referencia del comprobante.",
+      "remaining": "Falta",
+      "change": "Cambio",
+      "print": "Imprimir ticket",
+      "confirm": "Confirmar cobro",
+      "insufficient": "Los pagos no cubren la venta: faltan {{pending}}."
+    },
+    "receipt": {
+      "title": "Venta completada",
+      "print": "Imprimir",
+      "newSale": "Nueva venta",
+      "printFailed": "No se pudo imprimir el ticket"
+    }
+  },
+  "receipt": {
+    "title": "Ticket de venta",
+    "voided": "ANULADA",
+    "copy": "COPIA",
+    "ticket": "Ticket",
+    "date": "Fecha",
+    "cashier": "Cajero",
+    "customer": "Cliente",
+    "discount": "Descuento",
+    "subtotal": "Subtotal",
+    "rounding": "Redondeo",
+    "total": "TOTAL",
+    "reference": "Ref.",
+    "change": "Cambio",
+    "thanks": "¡Gracias por su compra!"
   }
 }

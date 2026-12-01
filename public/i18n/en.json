@@ -145,7 +145,29 @@
     "CASH_MOVEMENT_APPROVAL_REQUIRED": "The withdrawal is above the threshold: a supervisor must authorize it.",
     "DIFFERENCE_APPROVAL_REQUIRED": "The difference exceeds the tolerance: a supervisor must authorize it.",
     "BREAKDOWN_MISMATCH": "The denomination count does not match the declared total.",
-    "OPENING_NOTE_REQUIRED": "The float differs from the suggested one: explain it in the note."
+    "OPENING_NOTE_REQUIRED": "The float differs from the suggested one: explain it in the note.",
+    "CODE_NOT_FOUND": "The code is not registered.",
+    "CODE_AMBIGUOUS": "The code matches more than one product.",
+    "SALE_NOT_EDITABLE": "The sale can no longer be modified.",
+    "DISCOUNT_EXCEEDS_AMOUNT": "The discount is above the value of the line or the sale.",
+    "DISCOUNT_REASON_REQUIRED": "Choose a reason for the discount.",
+    "PRODUCT_NOT_DISCOUNTABLE": "This product cannot be discounted.",
+    "NO_OPEN_CASH_SESSION": "There is no open cash session on this terminal.",
+    "CASH_SESSION_CLOSED": "The register is closing and accepts no new sales.",
+    "EMPTY_SALE": "The sale has no lines.",
+    "TOO_MANY_PAYMENTS": "At most 5 payments per sale.",
+    "NON_CASH_OVERPAYMENT": "Non-cash payments exceed what is left to collect.",
+    "REFERENCE_REQUIRED": "This payment method needs a reference of 4 to 12 characters.",
+    "TENDERED_LESS_THAN_AMOUNT": "The amount received is less than the payment amount.",
+    "SENSITIVE_DATA_REJECTED": "A possible card number was detected and is not stored. Type only a receipt reference.",
+    "CUSTOMER_DUPLICATE": "A customer with that document, phone or e-mail already exists.",
+    "INVALID_DOCUMENT": "The document is not valid for the chosen type.",
+    "IDEMPOTENCY_CONFLICT": "This operation was already sent with different data. Review it and try again.",
+    "PAYMENT_INSUFFICIENT": "The payments do not cover the sale total.",
+    "SALE_NOT_VOIDABLE": "This sale cannot be voided.",
+    "VOID_REASON_REQUIRED": "Choose a void reason.",
+    "VOID_AMOUNT_ABOVE_LIMIT": "The amount is above the authorized void limit.",
+    "SESSION_CLOSED": "The sale belongs to a closed cash session."
   },
   "auth": {
     "fields": {
@@ -1076,5 +1098,135 @@
       "tickets": "Ticket range",
       "byCashier": "By cashier"
     }
+  },
+  "pos": {
+    "title": "Point of sale",
+    "discard": "Discard",
+    "discardConfirm": "Discard the sale in progress? Its lines will be lost.",
+    "pay": "Pay",
+    "versionConflict": "The sale changed on another device",
+    "error": "The action could not be completed",
+    "noTerminal": {
+      "title": "This terminal is not paired",
+      "description": "Sales are made from a terminal paired to a register. Pair this browser in Administration > Branches and registers."
+    },
+    "noSession": {
+      "title": "No cash session is open",
+      "description": "Open the cash session to start selling.",
+      "closing": "The register is closing and accepts no new sales.",
+      "cta": "Go to Cash"
+    },
+    "scan": {
+      "notFound": "Code {{code}} is not registered.",
+      "createProduct": "Create product",
+      "ambiguous": "Code {{code}} matches several products: pick one."
+    },
+    "tabs": {
+      "label": "Point of sale view",
+      "products": "Products",
+      "cart": "Cart"
+    },
+    "search": {
+      "placeholder": "Search product by name or SKU (F2)",
+      "category": "Category",
+      "none": "No results.",
+      "hint": "Type to search or scan a barcode."
+    },
+    "customer": {
+      "final": "Walk-in customer",
+      "title": "Customer",
+      "searchPlaceholder": "Name, document, phone or e-mail",
+      "none": "No customers match that search.",
+      "new": "New customer",
+      "useExisting": "Use the existing customer",
+      "fullName": "Full name",
+      "docType": "Document type",
+      "docNumber": "Document number",
+      "phone": "Phone",
+      "email": "E-mail",
+      "create": "Create and use"
+    },
+    "cart": {
+      "empty": "The cart is empty. Scan or search a product.",
+      "manualPrice": "Manual price",
+      "quantity": "Quantity",
+      "decrease": "Decrease quantity",
+      "increase": "Increase quantity",
+      "edit": "Edit line",
+      "discount": "Line discount",
+      "docDiscount": "Discount: -{{amount}}",
+      "docDiscountBtn": "Discount",
+      "unitPrice": "Unit price",
+      "needsSupervisor": "Needs supervisor authorization",
+      "note": "Note",
+      "qtyError": {
+        "invalid": "Invalid quantity (max 99,999, up to 3 decimals).",
+        "integer": "This product is sold in whole units."
+      }
+    },
+    "totals": {
+      "subtotal": "Subtotal",
+      "discount": "Discounts",
+      "total": "Total"
+    },
+    "discount": {
+      "lineTitle": "Line discount",
+      "docTitle": "Sale discount",
+      "type": "Discount type",
+      "kindPercent": "Percent",
+      "kindAmount": "Amount",
+      "percent": "Percent (%)",
+      "amount": "Amount",
+      "yourLimit": "Your limit is {{max}} %: above it a supervisor must authorize.",
+      "reason": "Reason",
+      "reasonPlaceholder": "Choose a reason",
+      "clear": "Remove discount",
+      "apply": "Apply",
+      "limitExceeded": "The discount ({{requested}} %) is above your limit ({{limit}} %) and was not authorized."
+    },
+    "weight": {
+      "label": "Quantity",
+      "add": "Add"
+    },
+    "checkout": {
+      "title": "Pay",
+      "total": "Total",
+      "rounding": "Cash rounding",
+      "payable": "To collect",
+      "methods": "Payment methods",
+      "received": "Received",
+      "amount": "Amount",
+      "exact": "Exact",
+      "reference": "Reference",
+      "referenceHint": "4 to 12 characters (last digits of the voucher or receipt). Never the card number.",
+      "panRejected": "This looks like a card number: type only a receipt reference.",
+      "remaining": "Remaining",
+      "change": "Change",
+      "print": "Print receipt",
+      "confirm": "Confirm payment",
+      "insufficient": "The payments do not cover the sale: {{pending}} is missing."
+    },
+    "receipt": {
+      "title": "Sale completed",
+      "print": "Print",
+      "newSale": "New sale",
+      "printFailed": "The receipt could not be printed"
+    }
+  },
+  "receipt": {
+    "title": "Sale receipt",
+    "voided": "VOIDED",
+    "copy": "COPY",
+    "ticket": "Receipt",
+    "date": "Date",
+    "cashier": "Cashier",
+    "customer": "Customer",
+    "discount": "Discount",
+    "subtotal": "Subtotal",
+    "rounding": "Rounding",
+    "total": "TOTAL",
+    "reference": "Ref.",
+    "change": "Change",
+    "thanks": "Thank you for your purchase!"
   }
 }

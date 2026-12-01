@@ -1,0 +1,288 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Wire models of the Sales module (snake_case). Money = decimal string (4 places), quantity = string (3), rate = string (6).
+
+export type SaleStatus =
+  | 'DRAFT'
+  | 'PARKED'
+  | 'SPLIT'
+  | 'PARTIALLY_PAID'
+  | 'COMPLETED'
+  | 'DISCARDED'
+  | 'VOIDED'
+  | 'VOID_PENDING_FISCAL';
+
+export type SellBy = 'UNIT' | 'WEIGHT';
+export type DiscountKind = 'PERCENT' | 'AMOUNT';
+export type PaymentKind = 'CASH' | 'CARD' | 'TRANSFER' | 'VOUCHER' | 'STORE_CREDIT' | 'OTHER';
+
+export interface SaleCustomer {
+  id: string;
+  display_name: string;
+  document_type: string | null;
+  document_number: string | null;
+  is_system: boolean;
+}
+
+export interface SaleLineTax {
+  tax_rate_id: string;
+  name: string;
+  type: string;
+  rate: string;
+  is_compound: boolean;
+  fiscal_code: string | null;
+  base: string;
+  amount: string;
+}
+
+export interface Discount {
+  type: DiscountKind;
+  value: string;
+  amount: string;
+  reason_code: string | null;
+  authorized_by: string | null;
+}
+
+export interface SaleLine {
+  id: string;
+  line_no: number;
+  variant_id: string;
+  sku: string;
+  name: string;
+  sell_by: SellBy;
+  uom: string | null;
+  quantity: string;
+  unit_price: string;
+  unit_price_overridden: boolean;
+  no_discount: boolean;
+  discount: Discount | null;
+  document_discount_share: string;
+  gross_amount: string;
+  net_amount: string;
+  tax_amount: string;
+  total: string;
+  note: string | null;
+  taxes: SaleLineTax[];
+}
+
+export interface TaxBreakdownEntry {
+  name: string;
+  type: string;
+  rate: string;
+  fiscal_code: string | null;
+  taxable_base: string;
+  tax_amount: string;
+}
+
+export interface SalePayment {
+  id: string;
+  method_id: string;
+  method_code: string;
+  method: string;
+  kind: PaymentKind;
+  amount: string;
+  tendered_amount: string | null;
+  change_amount: string;
+  reference: string | null;
+  proof_asset_id: string | null;
+  status: string;
+  opens_drawer: boolean;
+}
+
+/** `SaleDto`: every mutation of the cart returns the whole recalculated sale (never compute totals on the client). */
+export interface Sale {
+  id: string;
+  branch_id: string;
+  register_id: string;
+  terminal_id: string;
+  cash_session_id: string;
+  cashier_id: string;
+  customer: SaleCustomer | null;
+  status: SaleStatus;
+  ticket_number: string | null;
+  currency: string;
+  prices_include_tax: boolean;
+  subtotal: string;
+  discount_total: string;
+  tax_total: string;
+  total: string;
+  rounding_adjustment: string;
+  paid_total: string;
+  change_total: string;
+  document_discount: Discount | null;
+  lines: SaleLine[];
+  tax_breakdown: TaxBreakdownEntry[];
+  note: string | null;
+  issued_at: string;
+  created_at: string;
+  completed_at: string | null;
+  payments: SalePayment[];
+  receipt_url: string | null;
+  print_status: string;
+  reprint_count: number;
+  voided_at: string | null;
+  void_reason: string | null;
+  void_note: string | null;
+  version: number;
+}
+
+export interface DiscountReason {
+  code: string;
+  name: string;
+  is_active: boolean;
+}
+
+export interface VoidReason {
+  code: string;
+  name: string;
+  is_active: boolean;
+}
+
+// ---- requests ------------------------------------------------------------------------------------------------------
+
+export interface CreateSaleRequest {
+  id: string;
+  customer_id?: string | null;
+}
+
+/** `variant_id` xor `code`. `quantity` ([QuantityString]) and `unit_price` ([MoneyString]) are decimal strings. */
+export interface AddLineRequest {
+  variant_id?: string;
+  code?: string;
+  quantity?: string;
+  unit_price?: string;
+}
+
+export interface UpdateLineRequest {
+  quantity?: string;
+  unit_price?: string;
+  note?: string | null;
+}
+
+/** `value` is [MoneyString] -> decimal string (also for PERCENT). */
+export interface DiscountRequest {
+  type: DiscountKind;
+  value: string;
+  reason_code: string | null;
+}
+
+/** `amount` and `tendered_amount` are [MoneyString] -> decimal strings. `id` must be a client UUID v7. */
+export interface PaymentRequest {
+  id: string;
+  method_id: string;
+  amount: string;
+  tendered_amount?: string;
+  reference?: string;
+}
+
+export interface CompleteSaleRequest {
+  payments: PaymentRequest[];
+  print?: boolean;
+  note?: string | null;
+}
+
+export interface VoidSaleRequest {
+  reason_code: string;
+  note?: string | null;
+}
+
+export interface PrintStatusRequest {
+  status: 'PRINTED' | 'FAILED';
+  error?: string;
+  printer_id?: string;
+}
+
+// ---- receipt (ReceiptDocument, TIC-01) -----------------------------------------------------------------------------
+
+export interface ReceiptLine {
+  sku: string;
+  name: string;
+  quantity: string;
+  uom: string | null;
+  unit_price: string;
+  discount_amount: string;
+  tax_amount: string;
+  total: string;
+  note: string | null;
+}
+
+export interface ReceiptTax {
+  name: string;
+  rate: string;
+  taxable_base: string;
+  tax_amount: string;
+  is_fixed: boolean;
+}
+
+export interface ReceiptPayment {
+  method: string;
+  kind: string;
+  amount: string;
+  tendered_amount: string | null;
+  change_amount: string;
+  reference: string | null;
+}
+
+export interface ReceiptDocument {
+  sale_id: string;
+  ticket_number: string;
+  status: string;
+  is_voided: boolean;
+  void_legend: string | null;
+  is_copy: boolean;
+  reprint_number: number | null;
+  reprinted_at: string | null;
+  business: {
+    legal_name: string;
+    trade_name: string | null;
+    tax_id: string;
+    address: string | null;
+    city: string | null;
+    logo_mono_asset_id: string | null;
+  };
+  branch_name: string | null;
+  register_name: string | null;
+  cashier_name: string | null;
+  customer: {
+    id: string;
+    name: string;
+    document_type: string | null;
+    document_number: string | null;
+  } | null;
+  issued_at: string;
+  time_zone: string;
+  locale: string;
+  currency: string;
+  currency_symbol: string;
+  minor_units: number;
+  lines: ReceiptLine[];
+  subtotal: string;
+  discount_total: string;
+  taxes: ReceiptTax[];
+  tax_total: string;
+  total: string;
+  rounding_adjustment: string;
+  payments: ReceiptPayment[];
+  paid_total: string;
+  change_total: string;
+  opens_drawer: boolean;
+  qr_content: string;
+  template: { id: string; name: string; paper_width: number; body: string } | null;
+}
+
+/** `POST /pricing/preview` response (only what the POS reads). */
+export interface PricingPreview {
+  total: string;
+  cash_rounding_adjustment: string;
+  payable_in_cash: string;
+}
+
+export interface PricingPreviewRequest {
+  lines: {
+    variant_id: string;
+    unit_price: string;
+    quantity: string;
+    no_discount?: boolean;
+    discount?: { type: DiscountKind; value: string };
+  }[];
+  document_discount?: { type: DiscountKind; value: string };
+}

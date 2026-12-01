@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { APIRequestContext, BrowserContext, Page, expect, test } from '@playwright/test';
+
+/**
+ * Runs after `setup-and-login.spec.ts`. Prerequisites are created through the API in `beforeAll`: this browser is paired
+ * as a terminal, a product with an EAN-13 and a cashier (5 % discount limit) and a supervisor (PIN) exist, and the cash
+ * session of the register is open. Then, signed in as the cashier:
+ *  1. scanning the barcode twice (keyboard burst + Enter, focus outside any input) leaves ONE line with quantity 2;
+ *  2. a cash payment with a bigger bill shows the change and completes the sale (ticket on screen);
+ *  3. a 20 % discount (above the cashier's limit) asks for a supervisor override and is then applied.
+ */
+test.describe.configure({ mode: 'serial' });
+
+const ADMIN = { username: 'admin', password: 'Str0ng-Passw0rd-2026!' };
+const run = Date.now().toString(36);
+const CASHIER = { username: `pos.cajero.${run}`, password: 'Un-Cajero-Seguro-2026!', pin: '7391' };
+const SUPERVISOR = { username: `pos.sup.${run}`, password: 'Un-Super-Seguro-2026!', pin: '5927' };
+const ROLE_CASHIER = '01990000-0000-7000-8000-000000000003';
+const ROLE_SUPERVISOR = '01990000-0000-7000-8000-000000000002';
+const SKU = `POS-${run}`.toUpperCase();
+const PRICE = 5000;
+
+/** EAN-13 from 12 digits (adds the GS1 check digit). */
+function ean13(body12: string): string {
+  let sum = 0;
+  for (let i = 0; i < 12; i++) sum += Number(body12[11 - i]) * (i % 2 === 0 ? 3 : 1);
+  return body12 + ((10 - (sum % 10)) % 10);
+}
+const BARCODE = ean13(`77020${String(Date.now()).slice(-7)}`);
+
+/** Minimal UUID v7 (the API requires v7 for client-generated ids). */
+function uuid7(): string {
+  const hex = (n: number, len: number) => n.toString(16).padStart(len, '0');
+  const ts = hex(Date.now(), 12);
+  const rnd = () => Math.floor(Math.random() * 0x10000);
+  return `${ts.slice(0, 8)}-${ts.slice(8)}-7${hex(rnd() & 0xfff, 3)}-${hex(0x8000 | (rnd() & 0x3fff), 4)}-${hex(rnd(), 4)}${hex(rnd(), 4)}${hex(rnd(), 4)}`;
+}
+
+interface Ready {
+  device: { device_token: string; terminal_id: string; register_id: string; branch_id: string };
+}
+
+async function api<T>(
+  request: APIRequestContext,
+  method: 'get' | 'post',
+  path: string,
+  token: string | null,
+  data?: unknown,
+  extra: Record<string, string> = {},
+): Promise<T> {
+  const res = await request[method](`/api/v1${path}`, {
+    data,
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extra },
+  });
+  expect(res.ok(), `${method} ${path} -> ${res.status()} ${await res.text()}`).toBeTruthy();
+  return (res.status() === 204 ? null : await res.json()) as T;
+}
+
+let ready: Ready;
+let context: BrowserContext;
+let page: Page;
+
+async function signInAsCashier(p: Page): Promise<void> {
+  await p.goto('/auth/login');
+  await p.locator('#username').fill(CASHIER.username);
+  await p.locator('#password').fill(CASHIER.password);
+  await p.getByTestId('login-submit').click();
+  await expect(p).toHaveURL(/\/pos$/, { timeout: 30_000 });
+  await expect(p.getByTestId('pos-search')).toBeVisible({ timeout: 15_000 });
+}
+
+async function scan(p: Page, code: string): Promise<void> {
+  // A scanner is a very fast keyboard that ends with Enter; focus is not in any input.
+  await p.locator('body').click({ position: { x: 1, y: 1 } });
+  await p.keyboard.type(code, { delay: 2 });
+  await p.keyboard.press('Enter');
+}
+
+test.beforeAll(async ({ browser, request }) => {
+  const admin = await api<{ access_token: string }>(request, 'post', '/auth/login', null, {
+    username: ADMIN.username,
+    password: ADMIN.password,
+  });
+  const adminToken = admin.access_token;
+
+  const registers = await api<{ data: { id: string; branch_id: string }[] }>(
+    request,
+    'get',
+    '/registers',
+    adminToken,
+  );
+  const register = registers.data[0];
+  const code = await api<{ code: string }>(
+    request,
+    'post',
+    `/registers/${register.id}/pairing-codes`,
+    adminToken,
+  );
+  const paired = await api<{ terminal_id: string; device_token: string }>(
+    request,
+    'post',
+    '/terminals/pair',
+    null,
+    { code: code.code, name: `E2E POS ${run}`, platform: 'web' },
+  );
+  ready = {
+    device: {
+      device_token: paired.device_token,
+      terminal_id: paired.terminal_id,
+      register_id: register.id,
+      branch_id: register.branch_id,
+    },
+  };
+
+  for (const [u, role, pin, password] of [
+    [CASHIER.username, ROLE_CASHIER, CASHIER.pin, CASHIER.password],
+    [SUPERVISOR.username, ROLE_SUPERVISOR, SUPERVISOR.pin, SUPERVISOR.password],
+  ] as const) {
+    await api(request, 'post', '/users', adminToken, {
+      username: u,
+      full_name: u,
+      password,
+      pin,
+      must_change_password: false,
+      roles: [{ role_id: role, branch_id: null }],
+    });
+  }
+
+  await api(request, 'post', '/products', adminToken, {
+    id: uuid7(),
+    name: `Producto POS ${run}`,
+    track_stock: false,
+    sell_by: 'UNIT',
+    uom: 'unit',
+    allow_zero_price: false,
+    allow_negative_stock: false,
+    no_discount: false,
+    variant: {
+      sku: SKU,
+      price: `${PRICE}.0000`,
+      barcodes: [{ code: BARCODE, symbology: 'EAN13' }],
+    },
+  });
+
+  // Open the register's cash session as the cashier on the paired terminal (reuse one that is already open).
+  const cashier = await api<{ access_token: string }>(
+    request,
+    'post',
+    '/auth/login',
+    null,
+    { username: CASHIER.username, password: CASHIER.password },
+    { 'X-Device-Token': paired.device_token },
+  );
+  const current = await request.get(`/api/v1/registers/${register.id}/current-session`, {
+    headers: { Authorization: `Bearer ${cashier.access_token}` },
+  });
+  const open = current.ok() && (await current.json()).status === 'OPEN';
+  if (!open) {
+    await api(
+      request,
+      'post',
+      '/cash-sessions',
+      cashier.access_token,
+      { id: uuid7(), register_id: register.id, opening_float: '100000.0000' },
+      { 'Idempotency-Key': uuid7(), 'X-Device-Token': paired.device_token },
+    );
+  }
+
+  context = await browser.newContext({ locale: 'es-CO' });
+  await context.addInitScript((device) => {
+    localStorage.setItem('openpos.device', JSON.stringify(device));
+  }, ready.device);
+  page = await context.newPage();
+  await signInAsCashier(page);
+});
+
+test.afterAll(async () => context?.close());
+
+test.describe('pos', () => {
+  test('scanning the same barcode twice keeps ONE line with quantity 2', async () => {
+    await scan(page, BARCODE);
+    const line = page.getByTestId(`cart-line-${SKU}`);
+    await expect(line).toBeVisible({ timeout: 15_000 });
+    await expect(line.getByTestId('line-qty')).toHaveText('1');
+
+    await scan(page, BARCODE);
+    await expect(line.getByTestId('line-qty')).toHaveText('2', { timeout: 15_000 });
+    await expect(page.getByTestId('cart-lines').locator('li')).toHaveCount(1);
+    await expect(page.getByTestId('total-total')).toContainText('10.000');
+  });
+
+  test('cash sale with change: 20.000 received for 10.000 gives 10.000 back', async () => {
+    await expect(page.getByTestId('pos-pay').locator('button')).toBeEnabled();
+    await page.getByTestId('pos-pay').click();
+    await expect(page.getByTestId('checkout-total')).toBeVisible();
+    await expect(page.getByTestId('checkout-total')).toContainText('10.000');
+
+    // The cash row is pre-filled with the exact amount; the customer hands over 20.000.
+    await page.getByTestId('checkout-amount-0').locator('input').fill('20000');
+    await expect(page.getByTestId('checkout-change')).toContainText('10.000');
+    await expect(page.getByTestId('checkout-remaining')).toContainText('0');
+
+    await expect(page.getByTestId('checkout-confirm').locator('button')).toBeEnabled();
+    await page.getByTestId('checkout-confirm').click();
+    await expect(page.getByTestId('receipt-change-big')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('receipt-change-big')).toContainText('10.000');
+    await expect(page.getByTestId('receipt-ticket')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('receipt-total')).toContainText('10.000');
+
+    await page.getByTestId('receipt-new-sale').click();
+    await expect(page.getByTestId('receipt-new-sale')).toBeHidden();
+    await expect(page.getByTestId('cart-empty')).toBeVisible();
+  });
+
+  test('a discount above the cashier limit asks for a supervisor override', async () => {
+    await scan(page, BARCODE);
+    const line = page.getByTestId(`cart-line-${SKU}`);
+    await expect(line).toBeVisible({ timeout: 15_000 });
+
+    await line.getByTestId('line-discount').click();
+    await expect(page.getByTestId('discount-value')).toBeVisible();
+    await page.getByTestId('discount-value').locator('input').fill('20');
+    await expect(page.getByTestId('discount-submit').locator('button')).toBeEnabled();
+    await page.getByTestId('discount-submit').click();
+
+    // 20 % > 5 %: the API answers DISCOUNT_LIMIT_EXCEEDED and the supervisor dialog opens.
+    await expect(page.getByTestId('override-username')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('override-username').fill(SUPERVISOR.username);
+    await page.getByTestId('override-pin').fill(SUPERVISOR.pin);
+    await page.getByTestId('override-submit').click();
+
+    await expect(page.getByTestId('discount-value')).toBeHidden({ timeout: 15_000 });
+    await expect(page.getByTestId('total-discount')).toContainText('1.000');
+    await expect(page.getByTestId('total-total')).toContainText('4.000');
+  });
+});

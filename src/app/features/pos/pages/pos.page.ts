@@ -1,0 +1,512 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import {
+  ChangeDetectionStrategy,
+  Component,
+  HostListener,
+  OnDestroy,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { MessageService } from 'primeng/api';
+import { ButtonModule } from 'primeng/button';
+import { MessageModule } from 'primeng/message';
+import { AuthStore } from '@core/auth/auth.store';
+import { ThemeToggleComponent } from '@core/theme/theme-toggle.component';
+import { CurrentCashSessionStore } from '@shared/cash/current-cash-session.store';
+import { MoneyPipe } from '@shared/pipes/money.pipe';
+import { Sale, SaleLine } from '@shared/sales/sale.models';
+import { ConfirmService } from '@shared/ui/confirm.service';
+import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
+import { StatusTagComponent } from '@shared/ui/status-tag/status-tag.component';
+import { CartComponent, stepQuantity } from '../components/cart.component';
+import { CheckoutDialogComponent } from '../components/checkout-dialog.component';
+import { CustomerDialogComponent } from '../components/customer-dialog.component';
+import { DiscountDialogComponent } from '../components/discount-dialog.component';
+import { LineEditDialogComponent } from '../components/line-edit-dialog.component';
+import { ProductSearchComponent } from '../components/product-search.component';
+import { ReceiptDialogComponent } from '../components/receipt-dialog.component';
+import { WeightDialogComponent } from '../components/weight-dialog.component';
+import { PosVariant } from '../data/models';
+import { readPrintFlag } from '../data/print-flag';
+import { PosStore } from '../state/pos.store';
+import { ScannerService } from '../state/scanner.service';
+
+/**
+ * POS-01/03/04/06, PAG-01/02/05, TIC-01, CLI-01: the till. Search grid + scanner on the left, cart and totals on the
+ * right (a bottom-bar tab on phones). Selling needs an OPEN cash session; otherwise the screen offers a way to /cash.
+ *
+ * Shortcuts: F2 search, F4 customer, F8 document discount, F9 / F12 pay, +/- quantity of the selected line, Esc closes dialogs.
+ */
+@Component({
+  selector: 'app-pos-page',
+  imports: [
+    RouterLink,
+    TranslocoPipe,
+    ButtonModule,
+    MessageModule,
+    MoneyPipe,
+    ThemeToggleComponent,
+    EmptyStateComponent,
+    StatusTagComponent,
+    CartComponent,
+    CheckoutDialogComponent,
+    CustomerDialogComponent,
+    DiscountDialogComponent,
+    LineEditDialogComponent,
+    ProductSearchComponent,
+    ReceiptDialogComponent,
+    WeightDialogComponent,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <header class="top">
+      <strong class="top__title">{{ 'pos.title' | transloco }}</strong>
+      @if (cash.session(); as s) {
+        <app-status-tag
+          [status]="s.status"
+          [label]="'cash.status.' + s.status | transloco"
+          data-testid="pos-session-status"
+        />
+      }
+      <span class="spacer"></span>
+      @if (cash.hasOpenSession()) {
+        <p-button
+          icon="pi pi-times"
+          [label]="'pos.discard' | transloco"
+          severity="secondary"
+          [text]="true"
+          size="small"
+          [disabled]="!canDiscard()"
+          data-testid="pos-discard"
+          (onClick)="discard()"
+        />
+      }
+      <a routerLink="/cash" class="top__link" data-testid="pos-to-cash">
+        <i class="pi pi-wallet" aria-hidden="true"></i>
+        <span class="top__link-text">{{ 'nav.cash' | transloco }}</span>
+      </a>
+      @if (auth.hasPermission('reports.dashboard.read')) {
+        <a routerLink="/dashboard" class="top__link">
+          <i class="pi pi-home" aria-hidden="true"></i>
+          <span class="top__link-text">{{ 'nav.dashboard' | transloco }}</span>
+        </a>
+      }
+      <app-theme-toggle />
+    </header>
+
+    @if (!cash.loaded()) {
+      <p class="center">{{ 'common.loading' | transloco }}</p>
+    } @else if (!cash.registerId()) {
+      <app-empty-state
+        icon="pi-desktop"
+        [title]="'pos.noTerminal.title' | transloco"
+        [description]="'pos.noTerminal.description' | transloco"
+      />
+    } @else if (!cash.hasOpenSession()) {
+      <app-empty-state
+        icon="pi-lock"
+        [title]="'pos.noSession.title' | transloco"
+        [description]="
+          (cash.status() === 'CLOSING' ? 'pos.noSession.closing' : 'pos.noSession.description')
+            | transloco
+        "
+      >
+        <a routerLink="/cash" data-testid="pos-open-cash">
+          <p-button icon="pi pi-wallet" [label]="'pos.noSession.cta' | transloco" />
+        </a>
+      </app-empty-state>
+    } @else {
+      <div class="body" [class.show-cart]="tab() === 'cart'">
+        <section class="catalog">
+          @if (notFound(); as code) {
+            <p-message
+              severity="warn"
+              [closable]="true"
+              (onClose)="notFound.set(null)"
+              data-testid="pos-not-found"
+            >
+              {{ 'pos.scan.notFound' | transloco: { code } }}
+              @if (auth.hasPermission('catalog.products.create')) {
+                <a routerLink="/catalog/products/new" class="inline-link">
+                  {{ 'pos.scan.createProduct' | transloco }}
+                </a>
+              }
+            </p-message>
+          }
+          <app-product-search #search [initialQuery]="searchSeed()" (pick)="onPick($event)" />
+        </section>
+        <aside class="cart">
+          <app-cart
+            (editLine)="openLine($event)"
+            (discountLine)="openLineDiscount($event)"
+            (discountDoc)="openDocDiscount()"
+            (customer)="customerOpen.set(true)"
+          />
+          <p-button
+            styleClass="pay"
+            icon="pi pi-check-circle"
+            size="large"
+            [label]="('pos.pay' | transloco) + ' · F12'"
+            [disabled]="!canPay()"
+            data-testid="pos-pay"
+            (onClick)="pay()"
+          />
+        </aside>
+      </div>
+      <nav class="tabs" [attr.aria-label]="'pos.tabs.label' | transloco">
+        <button
+          type="button"
+          [class.active]="tab() === 'catalog'"
+          data-testid="tab-catalog"
+          (click)="tab.set('catalog')"
+        >
+          <i class="pi pi-search" aria-hidden="true"></i> {{ 'pos.tabs.products' | transloco }}
+        </button>
+        <button
+          type="button"
+          [class.active]="tab() === 'cart'"
+          data-testid="tab-cart"
+          (click)="tab.set('cart')"
+        >
+          <i class="pi pi-shopping-cart" aria-hidden="true"></i>
+          {{ 'pos.tabs.cart' | transloco }} ({{ store.itemCount() }})
+          @if (store.sale(); as s) {
+            · {{ s.total | money }}
+          }
+        </button>
+      </nav>
+    }
+
+    <app-customer-dialog [(visible)]="customerOpen" (chosen)="store.setCustomer($event)" />
+    <app-line-edit-dialog [(visible)]="lineOpen" [line]="activeLine()" />
+    <app-discount-dialog [(visible)]="discountOpen" [line]="discountLine()" />
+    <app-weight-dialog
+      [(visible)]="weightOpen"
+      [variant]="weightVariant()"
+      (confirmed)="onWeight($event)"
+    />
+    <app-checkout-dialog [(visible)]="checkoutOpen" (completed)="onCompleted($event)" />
+    <app-receipt-dialog
+      [(visible)]="receiptOpen"
+      [sale]="store.completed()"
+      [autoPrint]="autoPrint()"
+      (newSale)="newSale()"
+    />
+  `,
+  styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      flex: 1;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.4rem 0.75rem;
+      background: var(--p-content-background);
+      border-bottom: 1px solid var(--p-content-border-color);
+    }
+    .top__title {
+      font-size: 1.05rem;
+    }
+    .top__link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      color: var(--p-text-color);
+      text-decoration: none;
+      padding: 0.3rem 0.5rem;
+      border-radius: var(--p-border-radius-md, 8px);
+    }
+    .top__link:hover {
+      background: var(--p-content-hover-background);
+    }
+    .spacer {
+      flex: 1;
+    }
+    .center {
+      text-align: center;
+      padding: 2rem;
+    }
+    .body {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 26rem;
+      gap: 0.75rem;
+      padding: 0.75rem;
+    }
+    .catalog,
+    .cart {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      background: var(--p-content-background);
+      border: 1px solid var(--p-content-border-color);
+      border-radius: var(--p-border-radius-lg, 10px);
+      padding: 0.75rem;
+    }
+    .catalog {
+      overflow: hidden;
+    }
+    .catalog app-product-search {
+      flex: 1;
+      min-height: 0;
+    }
+    .cart app-cart {
+      flex: 1;
+      min-height: 0;
+    }
+    :host ::ng-deep .pay {
+      width: 100%;
+    }
+    .inline-link {
+      margin-left: 0.5rem;
+      color: var(--p-primary-color);
+    }
+    .tabs {
+      display: none;
+    }
+    @media (max-width: 991px) {
+      .body {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 0.5rem;
+        padding-bottom: 3.75rem;
+      }
+      .body .cart {
+        display: none;
+      }
+      .body.show-cart .cart {
+        display: flex;
+      }
+      .body.show-cart .catalog {
+        display: none;
+      }
+      .tabs {
+        position: fixed;
+        inset: auto 0 0 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        background: var(--p-content-background);
+        border-top: 1px solid var(--p-content-border-color);
+        z-index: 5;
+      }
+      .tabs button {
+        padding: 0.9rem 0.5rem;
+        border: 0;
+        background: transparent;
+        color: var(--p-text-color);
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .tabs button.active {
+        color: var(--p-primary-color);
+        box-shadow: inset 0 3px 0 var(--p-primary-color);
+      }
+      .top__link-text {
+        display: none;
+      }
+    }
+  `,
+})
+export class PosPage implements OnInit, OnDestroy {
+  protected readonly store = inject(PosStore);
+  protected readonly cash = inject(CurrentCashSessionStore);
+  protected readonly auth = inject(AuthStore);
+  private readonly scanner = inject(ScannerService);
+  private readonly confirm = inject(ConfirmService);
+  private readonly toast = inject(MessageService);
+  private readonly i18n = inject(TranslocoService);
+  private readonly search = viewChild<ProductSearchComponent>('search');
+
+  protected readonly tab = signal<'catalog' | 'cart'>('catalog');
+  protected readonly customerOpen = signal(false);
+  protected readonly lineOpen = signal(false);
+  protected readonly discountOpen = signal(false);
+  protected readonly weightOpen = signal(false);
+  protected readonly checkoutOpen = signal(false);
+  protected readonly receiptOpen = signal(false);
+  protected readonly activeLine = signal<SaleLine | null>(null);
+  protected readonly discountLine = signal<SaleLine | null>(null);
+  protected readonly weightVariant = signal<PosVariant | null>(null);
+  protected readonly notFound = signal<string | null>(null);
+  protected readonly searchSeed = signal('');
+  protected readonly autoPrint = signal(false);
+
+  protected readonly canPay = computed(() => this.store.lines().length > 0 && !this.store.busy());
+  protected readonly canDiscard = computed(
+    () => !!this.store.sale() || !!this.store.pendingCustomer(),
+  );
+  private readonly dialogOpen = computed(
+    () =>
+      this.customerOpen() ||
+      this.lineOpen() ||
+      this.discountOpen() ||
+      this.weightOpen() ||
+      this.checkoutOpen() ||
+      this.receiptOpen(),
+  );
+
+  constructor() {
+    this.scanner.scans$.pipe(takeUntilDestroyed()).subscribe((code) => void this.onScan(code));
+    effect(() => {
+      const open = this.dialogOpen();
+      untracked(() => (this.scanner.enabled = !open && this.cash.hasOpenSession()));
+    });
+  }
+
+  async ngOnInit(): Promise<void> {
+    this.scanner.start();
+    await this.cash.refresh();
+    if (this.cash.hasOpenSession()) await this.store.restore();
+  }
+
+  ngOnDestroy(): void {
+    this.scanner.stop();
+  }
+
+  // ---- actions -----------------------------------------------------------------------------------------------------
+
+  protected async onScan(code: string): Promise<void> {
+    if (!this.cash.hasOpenSession()) return;
+    this.notFound.set(null);
+    const r = await this.store.addCode(code);
+    switch (r.kind) {
+      case 'prompt':
+        this.weightVariant.set(r.variant);
+        this.weightOpen.set(true);
+        break;
+      case 'notFound':
+        this.notFound.set(r.code);
+        break;
+      case 'ambiguous':
+        this.searchSeed.set(r.code);
+        this.tab.set('catalog');
+        this.toast.add({
+          severity: 'info',
+          summary: this.i18n.translate('pos.scan.ambiguous', { code: r.code }),
+          life: 5000,
+        });
+        break;
+      default:
+        break;
+    }
+  }
+
+  protected async onPick(v: PosVariant): Promise<void> {
+    if (v.sell_by === 'WEIGHT') {
+      this.weightVariant.set(v);
+      this.weightOpen.set(true);
+      return;
+    }
+    await this.store.addVariant(v);
+    this.search()?.focus();
+  }
+
+  protected async onWeight(e: { variant: PosVariant; quantity: string }): Promise<void> {
+    await this.store.addVariant(e.variant, e.quantity);
+    this.search()?.focus();
+  }
+
+  protected openLine(l: SaleLine): void {
+    this.activeLine.set(l);
+    this.lineOpen.set(true);
+  }
+
+  protected openLineDiscount(l: SaleLine): void {
+    this.discountLine.set(l);
+    this.discountOpen.set(true);
+  }
+
+  protected openDocDiscount(): void {
+    if (this.store.lines().length === 0) return;
+    this.discountLine.set(null);
+    this.discountOpen.set(true);
+  }
+
+  protected pay(): void {
+    if (!this.canPay()) return;
+    this.checkoutOpen.set(true);
+  }
+
+  protected onCompleted(_sale: Sale): void {
+    this.autoPrint.set(readPrintFlag());
+    this.receiptOpen.set(true);
+  }
+
+  protected async newSale(): Promise<void> {
+    this.receiptOpen.set(false);
+    this.tab.set('catalog');
+    await this.store.newSale();
+    this.search()?.focus();
+  }
+
+  protected async discard(): Promise<void> {
+    const ok = await this.confirm.ask({
+      message: this.i18n.translate('pos.discardConfirm'),
+      danger: true,
+    });
+    if (ok) await this.store.discard();
+  }
+
+  // ---- keyboard ----------------------------------------------------------------------------------------------------
+
+  @HostListener('document:keydown', ['$event'])
+  protected onKey(e: KeyboardEvent): void {
+    if (!this.cash.hasOpenSession() || this.dialogOpen() || e.ctrlKey || e.altKey || e.metaKey)
+      return;
+    switch (e.key) {
+      case 'F2':
+        e.preventDefault();
+        this.tab.set('catalog');
+        setTimeout(() => this.search()?.focus());
+        return;
+      case 'F4':
+        e.preventDefault();
+        this.customerOpen.set(true);
+        return;
+      case 'F8':
+        e.preventDefault();
+        this.openDocDiscount();
+        return;
+      case 'F9':
+      case 'F12':
+        e.preventDefault();
+        this.pay();
+        return;
+      case '+':
+      case '-': {
+        if (isTyping(e.target)) return;
+        const line = this.store.selectedLine();
+        if (!line) return;
+        e.preventDefault();
+        void this.store.setQuantity(line, stepQuantity(line, e.key === '+' ? 1 : -1));
+        return;
+      }
+      default:
+        return;
+    }
+  }
+}
+
+function isTyping(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el) return false;
+  return (
+    el.tagName === 'INPUT' ||
+    el.tagName === 'TEXTAREA' ||
+    el.tagName === 'SELECT' ||
+    el.isContentEditable
+  );
+}
