@@ -20,6 +20,11 @@ export const ADMIN_PERMISSIONS: readonly string[] = [
   'settings.branches.manage',
   'settings.payments.manage',
   'settings.security.manage',
+  'settings.printing.manage',
+  'integrations.api_keys.manage',
+  'audit.read',
+  'system.backups.manage',
+  'system.data.export_all',
 ];
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -140,6 +145,80 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: 'pi pi-cog',
     route: '/admin',
     permission: null,
-    anyPermission: ADMIN_PERMISSIONS,
+    children: [
+      {
+        key: 'nav.adminHome',
+        icon: 'pi pi-th-large',
+        route: '/admin',
+        permission: null,
+        anyPermission: ADMIN_PERMISSIONS,
+      },
+      {
+        key: 'nav.adminBusiness',
+        icon: 'pi pi-building',
+        route: '/admin/business',
+        permission: 'settings.business.read',
+      },
+      {
+        key: 'nav.adminUsers',
+        icon: 'pi pi-users',
+        route: '/admin/users',
+        permission: 'users.read',
+      },
+      {
+        key: 'nav.adminRoles',
+        icon: 'pi pi-shield',
+        route: '/admin/roles',
+        permission: 'roles.read',
+      },
+      {
+        key: 'nav.adminBranches',
+        icon: 'pi pi-sitemap',
+        route: '/admin/branches',
+        permission: 'settings.branches.manage',
+      },
+      {
+        key: 'nav.adminPayments',
+        icon: 'pi pi-credit-card',
+        route: '/admin/payment-methods',
+        permission: 'settings.payments.manage',
+      },
+      {
+        key: 'nav.adminSecurity',
+        icon: 'pi pi-lock',
+        route: '/admin/security',
+        permission: 'settings.security.manage',
+      },
+      {
+        key: 'nav.adminPrinting',
+        icon: 'pi pi-print',
+        route: '/admin/printing',
+        permission: 'settings.printing.manage',
+      },
+      {
+        key: 'nav.adminApiKeys',
+        icon: 'pi pi-key',
+        route: '/admin/api-keys',
+        permission: 'integrations.api_keys.manage',
+      },
+      {
+        key: 'nav.adminAudit',
+        icon: 'pi pi-history',
+        route: '/admin/audit',
+        permission: 'audit.read',
+      },
+      {
+        key: 'nav.adminBackups',
+        icon: 'pi pi-database',
+        route: '/admin/backups',
+        permission: 'system.backups.manage',
+      },
+      {
+        key: 'nav.adminExportAll',
+        icon: 'pi pi-download',
+        route: '/admin/export-all',
+        permission: 'system.data.export_all',
+      },
+    ],
   },
 ];

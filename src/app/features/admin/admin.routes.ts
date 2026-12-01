@@ -47,4 +47,35 @@ export const ADMIN_ROUTES: Routes = [
     canActivate: [permissionGuard('settings.security.manage')],
     loadComponent: () => import('./pages/security.page').then((m) => m.SecurityPage),
   },
+  {
+    path: 'printing',
+    canActivate: [permissionGuard('settings.printing.manage')],
+    loadComponent: () => import('./pages/printing.page').then((m) => m.PrintingPage),
+  },
+  {
+    path: 'printing/templates/:id',
+    canActivate: [permissionGuard('settings.printing.manage')],
+    loadComponent: () =>
+      import('./pages/print-template-editor.page').then((m) => m.PrintTemplateEditorPage),
+  },
+  {
+    path: 'api-keys',
+    canActivate: [permissionGuard('integrations.api_keys.manage')],
+    loadComponent: () => import('./pages/api-keys.page').then((m) => m.ApiKeysPage),
+  },
+  {
+    path: 'audit',
+    canActivate: [permissionGuard('audit.read')],
+    loadComponent: () => import('./pages/audit.page').then((m) => m.AuditPage),
+  },
+  {
+    path: 'backups',
+    canActivate: [permissionGuard('system.backups.manage')],
+    loadComponent: () => import('./pages/backups.page').then((m) => m.BackupsPage),
+  },
+  {
+    path: 'export-all',
+    canActivate: [permissionGuard('system.data.export_all')],
+    loadComponent: () => import('./pages/export-all.page').then((m) => m.ExportAllPage),
+  },
 ];

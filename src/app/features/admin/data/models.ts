@@ -63,6 +63,8 @@ export interface CreateUserRequest {
   password?: string | null;
   pin?: string | null;
   must_change_password?: boolean;
+  /** API-01: service accounts own API keys and can be created without a password. */
+  is_service_account?: boolean;
   roles?: RoleAssignmentInput[];
 }
 

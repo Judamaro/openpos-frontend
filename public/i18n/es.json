@@ -19,7 +19,12 @@
     "remove": "Quitar",
     "copy": "Copiar",
     "copied": "Copiado",
-    "loadMore": "Cargar más"
+    "loadMore": "Cargar más",
+    "search": "Buscar",
+    "clear": "Limpiar",
+    "actions": "Acciones",
+    "back": "Volver",
+    "download": "Descargar"
   },
   "theme": {
     "label": "Tema",
@@ -53,7 +58,19 @@
     "inventorySettings": "Configuración",
     "reportsSales": "Ventas",
     "reportsPayments": "Pagos",
-    "reportsCashDifferences": "Diferencias de caja"
+    "reportsCashDifferences": "Diferencias de caja",
+    "adminHome": "Resumen",
+    "adminBusiness": "Negocio",
+    "adminUsers": "Usuarios",
+    "adminRoles": "Roles",
+    "adminBranches": "Sucursales y cajas",
+    "adminPayments": "Medios de pago",
+    "adminSecurity": "Seguridad",
+    "adminPrinting": "Impresoras y plantillas",
+    "adminApiKeys": "Llaves de API",
+    "adminAudit": "Auditoría",
+    "adminBackups": "Respaldos",
+    "adminExportAll": "Exportar todos los datos"
   },
   "features": {
     "setup": "Configuración inicial",
@@ -177,7 +194,19 @@
     "INVALID_METRIC": "Métrica no válida.",
     "DATE_RANGE_TOO_LARGE": "El rango no puede superar 366 días.",
     "EXPORT_NOT_READY": "La exportación aún no está lista.",
-    "EXPORT_EXPIRED": "El archivo de la exportación expiró (24 horas)."
+    "EXPORT_EXPIRED": "El archivo de la exportación expiró (24 horas).",
+    "BACKUP_IN_PROGRESS": "Ya hay un respaldo o una restauración en curso. Inténtalo de nuevo en unos minutos.",
+    "BACKUP_NOT_CONFIGURED": "Los respaldos no están configurados en el servidor (falta la clave de cifrado).",
+    "BACKUP_NEWER_THAN_CORE": "Este respaldo viene de una versión más nueva de OpenPOS y no se puede restaurar aquí.",
+    "BACKUP_CHECKSUM_MISMATCH": "El archivo de respaldo está dañado (la suma de verificación no coincide).",
+    "DECRYPTION_FAILED": "No se pudo descifrar el respaldo o la exportación.",
+    "BACKUP_INCOMPATIBLE": "Este respaldo no es compatible con la versión instalada.",
+    "INVALID_CREDENTIALS": "La contraseña es incorrecta.",
+    "TEMPLATE_INVALID": "La plantilla no es Mustache válido.",
+    "PRINTER_NOT_FOUND": "La impresora no existe.",
+    "API_KEY_INVALID": "La llave de API no es válida.",
+    "API_KEY_REVOKED": "La llave de API fue revocada.",
+    "MAINTENANCE_MODE": "El sistema está en mantenimiento (restaurando un respaldo). Inténtalo en un momento."
   },
   "auth": {
     "fields": {
@@ -359,19 +388,23 @@
       },
       "printing": {
         "title": "Impresoras y plantillas",
-        "description": "Impresoras y plantillas de recibo."
+        "description": "Impresoras y plantillas de impresión Mustache."
       },
       "apiKeys": {
         "title": "Claves de API",
-        "description": "Integraciones y cuentas de servicio."
+        "description": "Llaves de API para integraciones (cuentas de servicio)."
       },
       "audit": {
         "title": "Auditoría",
-        "description": "Registro de acciones y verificación."
+        "description": "Registro de auditoría, verificación de la cadena y exportación."
       },
       "backups": {
         "title": "Respaldos",
-        "description": "Copias de seguridad y restauración."
+        "description": "Respaldos, restauración y programación."
+      },
+      "exportAll": {
+        "title": "Exportar todos los datos",
+        "description": "Exportación completa de los datos (ZIP) para llevártelos a otro lugar."
       }
     },
     "business": {
@@ -576,6 +609,252 @@
       "lockoutDuration": "Duración del bloqueo",
       "require2fa": "Exigir 2FA a administradores",
       "require2faHint": "Disponible en una fase posterior."
+    },
+    "audit": {
+      "title": "Auditoría",
+      "subtitle": "Quién hizo qué y cuándo. Los registros se encadenan con hashes para detectar alteraciones.",
+      "verify": "Verificar cadena",
+      "exportCsv": "Exportar CSV",
+      "exportPdf": "Exportar PDF",
+      "exportError": "Falló la exportación de auditoría.",
+      "system": "Sistema",
+      "empty": "Ningún registro de auditoría coincide con estos filtros.",
+      "rangeError": "La fecha final no puede ser anterior a la inicial.",
+      "verifyOk": "Cadena verificada: {{count}} registros revisados, sin alteraciones.",
+      "verifyBroken": "Cadena rota en el registro #{{seq}} ({{id}}). La auditoría fue alterada desde este punto.",
+      "filters": {
+        "actor": "Usuario",
+        "anyone": "Cualquiera",
+        "action": "Acción",
+        "entityType": "Tipo de entidad",
+        "entityId": "Id de entidad",
+        "from": "Desde",
+        "to": "Hasta"
+      },
+      "cols": {
+        "when": "Fecha",
+        "actor": "Usuario",
+        "action": "Acción",
+        "entity": "Entidad"
+      },
+      "detail": {
+        "title": "Registro de auditoría",
+        "open": "Ver detalle",
+        "authorizedBy": "Autorizado por",
+        "requestId": "Solicitud",
+        "changes": "Cambios",
+        "field": "Campo",
+        "before": "Antes",
+        "after": "Después",
+        "noChanges": "Este registro no tiene valores guardados.",
+        "hashes": "Cadena de hashes"
+      }
+    },
+    "backups": {
+      "title": "Respaldos",
+      "subtitle": "Respaldos cifrados de la base de datos y los archivos.",
+      "create": "Respaldar ahora",
+      "created": "Respaldo creado",
+      "empty": "Aún no hay respaldos.",
+      "download": "Descargar respaldo",
+      "cols": {
+        "started": "Inicio",
+        "kind": "Tipo",
+        "status": "Estado",
+        "size": "Tamaño",
+        "verified": "Verificado"
+      },
+      "kind": {
+        "MANUAL": "Manual",
+        "SCHEDULED": "Programado",
+        "PRE_RESTORE": "Previo a restaurar"
+      },
+      "status": {
+        "RUNNING": "En curso",
+        "COMPLETED": "Completado",
+        "FAILED": "Fallido",
+        "PRUNED": "Depurado"
+      },
+      "restore": {
+        "action": "Restaurar este respaldo",
+        "title": "Restaurar respaldo",
+        "warning": "Restaurar {{name}} reemplaza TODOS los datos actuales. El sistema hace antes un respaldo de seguridad, entra en modo mantenimiento (todo queda no disponible) y puede reiniciarse.",
+        "password": "Tu contraseña de administrador",
+        "typePrompt": "Escribe {{word}} para confirmar",
+        "confirm": "Restaurar",
+        "done": "El respaldo fue restaurado.",
+        "restoredFrom": "Respaldo tomado",
+        "tables": "{{tables}} tablas, {{rows}} filas recargadas",
+        "preRestore": "Respaldo de seguridad",
+        "reloadHint": "El sistema puede reiniciarse. Recarga la aplicación e inicia sesión de nuevo.",
+        "reload": "Recargar aplicación"
+      },
+      "settings": {
+        "title": "Programación y retención",
+        "hour": "Hora del respaldo diario",
+        "hourHint": "Zona horaria del negocio, de 0 a 23.",
+        "destination": "Carpeta de destino adicional",
+        "destinationHint": "Ruta opcional en el servidor donde también se escribe una copia.",
+        "daily": "Conservar respaldos diarios",
+        "weekly": "Conservar respaldos semanales",
+        "monthly": "Conservar respaldos mensuales",
+        "testRestore": "Verificar cada respaldo restaurándolo de prueba"
+      }
+    },
+    "exportAll": {
+      "title": "Exportar todos los datos",
+      "subtitle": "Una copia completa de tus datos, sin ataduras.",
+      "description": "Genera un ZIP con un CSV por entidad, un manifiesto, el esquema y los archivos. Nunca incluye secretos (hashes de contraseñas, llaves).",
+      "password": "Contraseña de cifrado (opcional)",
+      "passwordHint": "Si la indicas, el archivo se cifra (AES-256-GCM) y necesitarás esta contraseña para abrirlo. De 10 a 128 caracteres.",
+      "passwordLength": "La contraseña debe tener de 10 a 128 caracteres.",
+      "start": "Generar exportación"
+    },
+    "apiKeys": {
+      "title": "Llaves de API",
+      "subtitle": "Las llaves permiten que sistemas externos usen la API en nombre de una cuenta de servicio.",
+      "create": "Nueva llave de API",
+      "edit": "Editar llave de API",
+      "name": "Nombre",
+      "prefix": "Llave",
+      "owner": "Cuenta de servicio",
+      "ownerPlaceholder": "Elige una cuenta de servicio",
+      "ownerHint": "Las llaves pertenecen a una cuenta de servicio, no a una persona.",
+      "newAccountName": "Nombre de la nueva cuenta de servicio",
+      "createAccount": "Crear cuenta",
+      "scopes": "Alcances",
+      "scopesPlaceholder": "Igual que la cuenta",
+      "scopesHint": "Limita la llave a permisos concretos. Déjalo vacío para no restringir más allá de los roles de la cuenta.",
+      "allScopes": "Sin restricción",
+      "lastUsed": "Último uso",
+      "expiry": "Vence",
+      "expiryHint": "Opcional, debe ser una fecha futura.",
+      "expiryPast": "El vencimiento debe ser en el futuro.",
+      "active": "Activa",
+      "revoked": "Revocada",
+      "empty": "Aún no hay llaves de API.",
+      "revoke": "Revocar",
+      "revokeConfirm": "¿Revocar la llave \"{{name}}\"? Las integraciones que la usen dejarán de funcionar de inmediato. No se puede deshacer.",
+      "secret": {
+        "title": "Tu nueva llave de API",
+        "warning": "Copia esta llave ahora. Por seguridad se muestra una sola vez y no se podrá recuperar después.",
+        "copy": "Copiar llave de API",
+        "done": "Ya la copié, cerrar"
+      }
+    },
+    "printing": {
+      "title": "Impresoras y plantillas",
+      "subtitle": "Impresoras térmicas y plantillas Mustache de tiquetes e informes.",
+      "paperWidth": "Ancho de papel",
+      "connections": {
+        "USB": "USB",
+        "NETWORK": "Red",
+        "BLUETOOTH": "Bluetooth",
+        "SERIAL": "Serial",
+        "BROWSER": "Navegador (impresión del sistema)"
+      },
+      "templateTypes": {
+        "RECEIPT": "Tiquete",
+        "Z_REPORT": "Reporte Z",
+        "CASH_MOVEMENT": "Movimiento de caja",
+        "KITCHEN": "Cocina"
+      },
+      "printers": {
+        "title": "Impresoras",
+        "create": "Nueva impresora",
+        "edit": "Editar impresora",
+        "name": "Nombre",
+        "connection": "Conexión",
+        "address": "Dirección",
+        "codepage": "Página de códigos",
+        "branch": "Sucursal",
+        "anyBranch": "Cualquier sucursal",
+        "active": "Activa",
+        "empty": "No hay impresoras.",
+        "deleteConfirm": "¿Eliminar la impresora \"{{name}}\"?",
+        "status": {
+          "ACTIVE": "Activa",
+          "DISABLED": "Deshabilitada"
+        }
+      },
+      "templates": {
+        "title": "Plantillas de impresión",
+        "create": "Nueva plantilla",
+        "name": "Nombre",
+        "type": "Tipo",
+        "default": "Plantilla por defecto",
+        "isDefault": "Por defecto",
+        "setDefault": "Hacer por defecto",
+        "register": "Caja",
+        "allRegisters": "Todas las cajas",
+        "empty": "No hay plantillas.",
+        "deleteConfirm": "¿Eliminar la plantilla \"{{name}}\"?"
+      },
+      "editor": {
+        "title": "Editar plantilla",
+        "titleNew": "Nueva plantilla",
+        "subtitle": "Mustache sin lógica. La vista previa renderiza la plantilla guardada con una venta de ejemplo.",
+        "body": "Cuerpo de la plantilla",
+        "hint": "Haz clic en una variable de la derecha para insertarla en el cursor.",
+        "preview": "Guardar y previsualizar",
+        "previewTitle": "Vista previa",
+        "previewPrinter": "Previsualizar con la impresora",
+        "invalidAt": "Plantilla no válida en la línea {{line}}, columna {{column}}."
+      },
+      "reference": {
+        "title": "Variables y comandos",
+        "hint": "Disponibles en este tipo de plantilla.",
+        "groups": {
+          "commands": "Comandos de impresión",
+          "business": "Negocio",
+          "sale": "Venta",
+          "lists": "Listas",
+          "flags": "Condiciones",
+          "session": "Sesión de caja"
+        },
+        "items": {
+          "bold": "Texto en negrita",
+          "center": "Texto centrado",
+          "right": "Texto a la derecha",
+          "big": "Texto grande",
+          "cols": "Dos columnas (izquierda|derecha)",
+          "qr": "Código QR",
+          "rule": "Línea horizontal",
+          "cut": "Cortar papel",
+          "drawer": "Abrir cajón",
+          "logo": "Logo del negocio",
+          "legalName": "Razón social",
+          "tradeName": "Nombre comercial",
+          "taxId": "NIT",
+          "address": "Dirección",
+          "city": "Ciudad",
+          "ticketNumber": "Número de tiquete",
+          "issuedAt": "Fecha de emisión",
+          "cashier": "Cajero",
+          "register": "Caja",
+          "customerName": "Nombre del cliente",
+          "customerDocument": "Documento del cliente",
+          "subtotal": "Subtotal",
+          "discountTotal": "Descuentos",
+          "total": "Total con símbolo",
+          "roundingAdjustment": "Redondeo",
+          "changeTotal": "Cambio",
+          "lines": "Líneas de la venta",
+          "taxes": "Desglose de impuestos",
+          "payments": "Pagos",
+          "hasCustomer": "Si hay cliente",
+          "isVoided": "Si la venta está anulada",
+          "isCopy": "Si es una reimpresión",
+          "hasChange": "Si hay cambio",
+          "sessionRegister": "Caja",
+          "sessionNumber": "Número de sesión",
+          "openedAt": "Apertura",
+          "closedAt": "Cierre",
+          "openedBy": "Abierta por",
+          "salesCount": "Cantidad de ventas",
+          "salesGross": "Ventas brutas"
+        }
+      }
     }
   },
   "catalog": {
@@ -1435,7 +1714,8 @@
     "shortage": "Faltantes",
     "net": "Neto",
     "outOfTolerance": "Fuera de tolerancia",
-    "viewDifferences": "Ver reporte de diferencias"
+    "viewDifferences": "Ver reporte de diferencias",
+    "goBackups": "Ir a respaldos"
   },
   "reports": {
     "sales": {

@@ -39,23 +39,26 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   {
     id: 'printing',
     icon: 'pi-print',
-    route: null,
+    route: '/admin/printing',
     permission: 'settings.printing.manage',
-    comingSoon: true,
   },
   {
     id: 'apiKeys',
     icon: 'pi-key',
-    route: null,
+    route: '/admin/api-keys',
     permission: 'integrations.api_keys.manage',
-    comingSoon: true,
   },
-  { id: 'audit', icon: 'pi-history', route: null, permission: 'audit.read', comingSoon: true },
+  { id: 'audit', icon: 'pi-history', route: '/admin/audit', permission: 'audit.read' },
   {
     id: 'backups',
     icon: 'pi-database',
-    route: null,
+    route: '/admin/backups',
     permission: 'system.backups.manage',
-    comingSoon: true,
+  },
+  {
+    id: 'exportAll',
+    icon: 'pi-download',
+    route: '/admin/export-all',
+    permission: 'system.data.export_all',
   },
 ];

@@ -19,7 +19,12 @@
     "remove": "Remove",
     "copy": "Copy",
     "copied": "Copied",
-    "loadMore": "Load more"
+    "loadMore": "Load more",
+    "search": "Search",
+    "clear": "Clear",
+    "actions": "Actions",
+    "back": "Back",
+    "download": "Download"
   },
   "theme": {
     "label": "Theme",
@@ -53,7 +58,19 @@
     "inventorySettings": "Settings",
     "reportsSales": "Sales",
     "reportsPayments": "Payments",
-    "reportsCashDifferences": "Cash differences"
+    "reportsCashDifferences": "Cash differences",
+    "adminHome": "Overview",
+    "adminBusiness": "Business",
+    "adminUsers": "Users",
+    "adminRoles": "Roles",
+    "adminBranches": "Branches and registers",
+    "adminPayments": "Payment methods",
+    "adminSecurity": "Security",
+    "adminPrinting": "Printers and templates",
+    "adminApiKeys": "API keys",
+    "adminAudit": "Audit",
+    "adminBackups": "Backups",
+    "adminExportAll": "Export all data"
   },
   "features": {
     "setup": "Initial setup",
@@ -177,7 +194,19 @@
     "INVALID_METRIC": "Invalid metric.",
     "DATE_RANGE_TOO_LARGE": "The range cannot exceed 366 days.",
     "EXPORT_NOT_READY": "The export is not ready yet.",
-    "EXPORT_EXPIRED": "The export file expired (24 hours)."
+    "EXPORT_EXPIRED": "The export file expired (24 hours).",
+    "BACKUP_IN_PROGRESS": "Another backup or restore is already running. Try again in a few minutes.",
+    "BACKUP_NOT_CONFIGURED": "Backups are not configured on the server (missing encryption key).",
+    "BACKUP_NEWER_THAN_CORE": "This backup comes from a newer version of OpenPOS and cannot be restored here.",
+    "BACKUP_CHECKSUM_MISMATCH": "The backup file is corrupted (checksum mismatch).",
+    "DECRYPTION_FAILED": "The backup or export could not be decrypted.",
+    "BACKUP_INCOMPATIBLE": "This backup is not compatible with the installed version.",
+    "INVALID_CREDENTIALS": "The password is incorrect.",
+    "TEMPLATE_INVALID": "The template is not valid Mustache.",
+    "PRINTER_NOT_FOUND": "The printer does not exist.",
+    "API_KEY_INVALID": "The API key is not valid.",
+    "API_KEY_REVOKED": "The API key was revoked.",
+    "MAINTENANCE_MODE": "The system is in maintenance mode (restoring a backup). Try again shortly."
   },
   "auth": {
     "fields": {
@@ -359,19 +388,23 @@
       },
       "printing": {
         "title": "Printers and templates",
-        "description": "Printers and receipt templates."
+        "description": "Printers and Mustache print templates."
       },
       "apiKeys": {
         "title": "API keys",
-        "description": "Integrations and service accounts."
+        "description": "API keys for integrations (service accounts)."
       },
       "audit": {
         "title": "Audit",
-        "description": "Action log and verification."
+        "description": "Audit trail, chain verification and export."
       },
       "backups": {
         "title": "Backups",
-        "description": "Backups and restore."
+        "description": "Backups, restore and schedule."
+      },
+      "exportAll": {
+        "title": "Export all data",
+        "description": "Full data export (ZIP) to take your data elsewhere."
       }
     },
     "business": {
@@ -576,6 +609,252 @@
       "lockoutDuration": "Lockout duration",
       "require2fa": "Require 2FA for administrators",
       "require2faHint": "Available in a later phase."
+    },
+    "audit": {
+      "title": "Audit",
+      "subtitle": "Who did what and when. Entries are chained with hashes so tampering is detectable.",
+      "verify": "Verify chain",
+      "exportCsv": "Export CSV",
+      "exportPdf": "Export PDF",
+      "exportError": "The audit export failed.",
+      "system": "System",
+      "empty": "No audit entries match these filters.",
+      "rangeError": "The end date cannot be earlier than the start date.",
+      "verifyOk": "Chain verified: {{count}} entries checked, no tampering detected.",
+      "verifyBroken": "Chain broken at entry #{{seq}} ({{id}}). The audit trail was altered from this point.",
+      "filters": {
+        "actor": "User",
+        "anyone": "Anyone",
+        "action": "Action",
+        "entityType": "Entity type",
+        "entityId": "Entity id",
+        "from": "From",
+        "to": "To"
+      },
+      "cols": {
+        "when": "Date",
+        "actor": "User",
+        "action": "Action",
+        "entity": "Entity"
+      },
+      "detail": {
+        "title": "Audit entry",
+        "open": "View details",
+        "authorizedBy": "Authorized by",
+        "requestId": "Request",
+        "changes": "Changes",
+        "field": "Field",
+        "before": "Before",
+        "after": "After",
+        "noChanges": "This entry has no recorded values.",
+        "hashes": "Hash chain"
+      }
+    },
+    "backups": {
+      "title": "Backups",
+      "subtitle": "Encrypted backups of the database and assets.",
+      "create": "Back up now",
+      "created": "Backup created",
+      "empty": "There are no backups yet.",
+      "download": "Download backup",
+      "cols": {
+        "started": "Started",
+        "kind": "Type",
+        "status": "Status",
+        "size": "Size",
+        "verified": "Verified"
+      },
+      "kind": {
+        "MANUAL": "Manual",
+        "SCHEDULED": "Scheduled",
+        "PRE_RESTORE": "Before restore"
+      },
+      "status": {
+        "RUNNING": "Running",
+        "COMPLETED": "Completed",
+        "FAILED": "Failed",
+        "PRUNED": "Pruned"
+      },
+      "restore": {
+        "action": "Restore this backup",
+        "title": "Restore backup",
+        "warning": "Restoring {{name}} replaces ALL current data. The system takes a safety backup first, enters maintenance mode (everything is unavailable) and may restart.",
+        "password": "Your administrator password",
+        "typePrompt": "Type {{word}} to confirm",
+        "confirm": "Restore",
+        "done": "The backup was restored.",
+        "restoredFrom": "Backup taken",
+        "tables": "{{tables}} tables, {{rows}} rows reloaded",
+        "preRestore": "Safety backup",
+        "reloadHint": "The system may restart. Reload the application and sign in again.",
+        "reload": "Reload application"
+      },
+      "settings": {
+        "title": "Schedule and retention",
+        "hour": "Daily backup hour",
+        "hourHint": "Business time zone, 0 to 23.",
+        "destination": "Extra destination folder",
+        "destinationHint": "Optional path on the server where a copy is also written.",
+        "daily": "Keep daily backups",
+        "weekly": "Keep weekly backups",
+        "monthly": "Keep monthly backups",
+        "testRestore": "Verify each backup by test-restoring it"
+      }
+    },
+    "exportAll": {
+      "title": "Export all data",
+      "subtitle": "A complete copy of your data, with no lock-in.",
+      "description": "Generates a ZIP with one CSV per entity, a manifest, the schema and the assets. Secrets (password hashes, keys) are never included.",
+      "password": "Encryption password (optional)",
+      "passwordHint": "If set, the file is encrypted (AES-256-GCM); you will need this password to open it. 10 to 128 characters.",
+      "passwordLength": "The password must have 10 to 128 characters.",
+      "start": "Generate export"
+    },
+    "apiKeys": {
+      "title": "API keys",
+      "subtitle": "Keys let external systems call the API on behalf of a service account.",
+      "create": "New API key",
+      "edit": "Edit API key",
+      "name": "Name",
+      "prefix": "Key",
+      "owner": "Service account",
+      "ownerPlaceholder": "Choose a service account",
+      "ownerHint": "Keys belong to a service account, not to a person.",
+      "newAccountName": "New service account name",
+      "createAccount": "Create account",
+      "scopes": "Scopes",
+      "scopesPlaceholder": "Same as the account",
+      "scopesHint": "Limit the key to specific permissions. Leave empty for no restriction beyond the account's roles.",
+      "allScopes": "Unrestricted",
+      "lastUsed": "Last used",
+      "expiry": "Expires",
+      "expiryHint": "Optional, must be a future date.",
+      "expiryPast": "The expiry must be in the future.",
+      "active": "Active",
+      "revoked": "Revoked",
+      "empty": "There are no API keys yet.",
+      "revoke": "Revoke",
+      "revokeConfirm": "Revoke the key \"{{name}}\"? Integrations using it will stop working immediately. This cannot be undone.",
+      "secret": {
+        "title": "Your new API key",
+        "warning": "Copy this key now. For security it is shown only once and cannot be retrieved later.",
+        "copy": "Copy API key",
+        "done": "I have copied it, close"
+      }
+    },
+    "printing": {
+      "title": "Printers and templates",
+      "subtitle": "Thermal printers and the Mustache templates for tickets and reports.",
+      "paperWidth": "Paper width",
+      "connections": {
+        "USB": "USB",
+        "NETWORK": "Network",
+        "BLUETOOTH": "Bluetooth",
+        "SERIAL": "Serial",
+        "BROWSER": "Browser (system print)"
+      },
+      "templateTypes": {
+        "RECEIPT": "Receipt",
+        "Z_REPORT": "Z report",
+        "CASH_MOVEMENT": "Cash movement",
+        "KITCHEN": "Kitchen"
+      },
+      "printers": {
+        "title": "Printers",
+        "create": "New printer",
+        "edit": "Edit printer",
+        "name": "Name",
+        "connection": "Connection",
+        "address": "Address",
+        "codepage": "Code page",
+        "branch": "Branch",
+        "anyBranch": "Any branch",
+        "active": "Active",
+        "empty": "There are no printers.",
+        "deleteConfirm": "Delete the printer \"{{name}}\"?",
+        "status": {
+          "ACTIVE": "Active",
+          "DISABLED": "Disabled"
+        }
+      },
+      "templates": {
+        "title": "Print templates",
+        "create": "New template",
+        "name": "Name",
+        "type": "Type",
+        "default": "Default template",
+        "isDefault": "Default",
+        "setDefault": "Make default",
+        "register": "Register",
+        "allRegisters": "All registers",
+        "empty": "There are no templates.",
+        "deleteConfirm": "Delete the template \"{{name}}\"?"
+      },
+      "editor": {
+        "title": "Edit template",
+        "titleNew": "New template",
+        "subtitle": "Logic-less Mustache. Preview renders the saved template with a sample sale.",
+        "body": "Template body",
+        "hint": "Click a variable on the right to insert it at the cursor.",
+        "preview": "Save and preview",
+        "previewTitle": "Preview",
+        "previewPrinter": "Preview with printer",
+        "invalidAt": "Invalid template at line {{line}}, column {{column}}."
+      },
+      "reference": {
+        "title": "Variables and commands",
+        "hint": "Available in this template type.",
+        "groups": {
+          "commands": "Print commands",
+          "business": "Business",
+          "sale": "Sale",
+          "lists": "Lists",
+          "flags": "Conditions",
+          "session": "Cash session"
+        },
+        "items": {
+          "bold": "Bold text",
+          "center": "Centered text",
+          "right": "Right-aligned text",
+          "big": "Large text",
+          "cols": "Two columns (left|right)",
+          "qr": "QR code",
+          "rule": "Horizontal rule",
+          "cut": "Cut paper",
+          "drawer": "Open cash drawer",
+          "logo": "Business logo",
+          "legalName": "Legal name",
+          "tradeName": "Trade name",
+          "taxId": "Tax id",
+          "address": "Address",
+          "city": "City",
+          "ticketNumber": "Ticket number",
+          "issuedAt": "Issue date",
+          "cashier": "Cashier",
+          "register": "Register",
+          "customerName": "Customer name",
+          "customerDocument": "Customer document",
+          "subtotal": "Subtotal",
+          "discountTotal": "Discounts",
+          "total": "Total with symbol",
+          "roundingAdjustment": "Rounding",
+          "changeTotal": "Change",
+          "lines": "Sale lines",
+          "taxes": "Tax breakdown",
+          "payments": "Payments",
+          "hasCustomer": "If there is a customer",
+          "isVoided": "If the sale is voided",
+          "isCopy": "If it is a reprint",
+          "hasChange": "If there is change",
+          "sessionRegister": "Register",
+          "sessionNumber": "Session number",
+          "openedAt": "Opened at",
+          "closedAt": "Closed at",
+          "openedBy": "Opened by",
+          "salesCount": "Sales count",
+          "salesGross": "Gross sales"
+        }
+      }
     }
   },
   "catalog": {
@@ -1435,7 +1714,8 @@
     "shortage": "Shortage",
     "net": "Net",
     "outOfTolerance": "Out of tolerance",
-    "viewDifferences": "View differences report"
+    "viewDifferences": "View differences report",
+    "goBackups": "Go to backups"
   },
   "reports": {
     "sales": {

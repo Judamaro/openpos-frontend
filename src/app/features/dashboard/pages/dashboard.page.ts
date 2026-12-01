@@ -108,7 +108,7 @@ import { DashboardApi } from '../data/dashboard.api';
               ({{ 'dashboard.lastBackup' | transloco }}: {{ d.last_backup_at | dateTz }})
             }
             @if (canBackups()) {
-              <a routerLink="/admin" class="link">{{ 'dashboard.goAdmin' | transloco }}</a>
+              <a routerLink="/admin/backups" class="link">{{ 'dashboard.goBackups' | transloco }}</a>
             }
           </p-message>
         }
