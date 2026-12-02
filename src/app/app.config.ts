@@ -22,6 +22,7 @@ import { LanguageService } from '@core/i18n/language.service';
 import { TranslocoHttpLoader } from '@core/i18n/transloco-loader';
 import { DARK_MODE_CLASS, OpenPosPreset } from '@core/theme/openpos-preset';
 import { ThemeService } from '@core/theme/theme.service';
+import { PRIMEUI_LICENSE } from '@env/primeui-license';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -39,6 +40,8 @@ export const appConfig: ApplicationConfig = {
       loader: TranslocoHttpLoader,
     }),
     providePrimeNG({
+      // Key injected at build time from PRIMEUI_LICENSE (see scripts/primeui-license.mjs).
+      license: PRIMEUI_LICENSE || undefined,
       theme: {
         preset: OpenPosPreset,
         options: {

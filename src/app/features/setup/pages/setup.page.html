@@ -28,10 +28,15 @@
             (ngSubmit)="next('business')"
           >
             <div class="form-field span-2">
-              <label for="legal_name">{{ 'setup.business.legalName' | transloco }} *</label>
+              <label for="legal_name"
+                >{{ 'setup.business.legalName' | transloco }}
+                <span class="required-mark" aria-hidden="true">*</span></label
+              >
               <input
                 pInputText
                 id="legal_name"
+                [invalid]="showError(form.controls.business.controls.legal_name)"
+                aria-required="true"
                 formControlName="legal_name"
                 data-testid="legal-name"
               />
@@ -42,14 +47,28 @@
               <input pInputText id="trade_name" formControlName="trade_name" />
             </div>
             <div class="form-field">
-              <label for="tax_id">{{ 'setup.business.taxId' | transloco }} *</label>
-              <input pInputText id="tax_id" formControlName="tax_id" data-testid="tax-id" />
+              <label for="tax_id"
+                >{{ 'setup.business.taxId' | transloco }}
+                <span class="required-mark" aria-hidden="true">*</span></label
+              >
+              <input
+                pInputText
+                id="tax_id"
+                [invalid]="showError(form.controls.business.controls.tax_id)"
+                aria-required="true"
+                formControlName="tax_id"
+                data-testid="tax-id"
+              />
               <app-field-error [control]="form.controls.business.controls.tax_id" />
             </div>
             <div class="form-field">
-              <label for="country_code">{{ 'setup.business.country' | transloco }} *</label>
+              <label for="country_code"
+                >{{ 'setup.business.country' | transloco }}
+                <span class="required-mark" aria-hidden="true">*</span></label
+              >
               <p-select
                 inputId="country_code"
+                [invalid]="showError(form.controls.business.controls.country_code)"
                 formControlName="country_code"
                 [options]="countries()"
                 optionLabel="label"
@@ -60,9 +79,13 @@
               <app-field-error [control]="form.controls.business.controls.country_code" />
             </div>
             <div class="form-field">
-              <label for="base_currency">{{ 'setup.business.currency' | transloco }} *</label>
+              <label for="base_currency"
+                >{{ 'setup.business.currency' | transloco }}
+                <span class="required-mark" aria-hidden="true">*</span></label
+              >
               <p-select
                 inputId="base_currency"
+                [invalid]="showError(form.controls.business.controls.base_currency)"
                 formControlName="base_currency"
                 [options]="currencyOptions()"
                 optionLabel="label"
@@ -73,9 +96,13 @@
               <app-field-error [control]="form.controls.business.controls.base_currency" />
             </div>
             <div class="form-field">
-              <label for="timezone">{{ 'setup.business.timezone' | transloco }} *</label>
+              <label for="timezone"
+                >{{ 'setup.business.timezone' | transloco }}
+                <span class="required-mark" aria-hidden="true">*</span></label
+              >
               <p-select
                 inputId="timezone"
+                [invalid]="showError(form.controls.business.controls.timezone)"
                 formControlName="timezone"
                 [options]="zones"
                 [filter]="true"
@@ -121,6 +148,7 @@
               }}</label>
               <p-inputnumber
                 inputId="cash_rounding_increment"
+                [invalid]="showError(form.controls.business.controls.cash_rounding_increment)"
                 formControlName="cash_rounding_increment"
                 mode="decimal"
                 [min]="0"
@@ -166,10 +194,15 @@
             (ngSubmit)="next('admin')"
           >
             <div class="form-field">
-              <label for="username">{{ 'auth.fields.username' | transloco }} *</label>
+              <label for="username"
+                >{{ 'auth.fields.username' | transloco }}
+                <span class="required-mark" aria-hidden="true">*</span></label
+              >
               <input
                 pInputText
                 id="username"
+                [invalid]="showError(form.controls.admin.controls.username)"
+                aria-required="true"
                 formControlName="username"
                 autocomplete="username"
                 autocapitalize="none"
@@ -179,10 +212,15 @@
               <app-field-error [control]="form.controls.admin.controls.username" />
             </div>
             <div class="form-field">
-              <label for="full_name">{{ 'setup.admin.fullName' | transloco }} *</label>
+              <label for="full_name"
+                >{{ 'setup.admin.fullName' | transloco }}
+                <span class="required-mark" aria-hidden="true">*</span></label
+              >
               <input
                 pInputText
                 id="full_name"
+                [invalid]="showError(form.controls.admin.controls.full_name)"
+                aria-required="true"
                 formControlName="full_name"
                 autocomplete="name"
                 data-testid="admin-fullname"
@@ -194,6 +232,7 @@
               <input
                 pInputText
                 id="email"
+                [invalid]="showError(form.controls.admin.controls.email)"
                 type="email"
                 formControlName="email"
                 autocomplete="email"
@@ -201,9 +240,13 @@
               <app-field-error [control]="form.controls.admin.controls.email" />
             </div>
             <div class="form-field">
-              <label for="password">{{ 'auth.fields.password' | transloco }} *</label>
+              <label for="password"
+                >{{ 'auth.fields.password' | transloco }}
+                <span class="required-mark" aria-hidden="true">*</span></label
+              >
               <p-password
                 inputId="password"
+                [invalid]="showError(form.controls.admin.controls.password)"
                 formControlName="password"
                 [feedback]="false"
                 [toggleMask]="true"
@@ -213,9 +256,13 @@
               <app-field-error [control]="form.controls.admin.controls.password" />
             </div>
             <div class="form-field">
-              <label for="confirm">{{ 'auth.changePassword.confirm' | transloco }} *</label>
+              <label for="confirm"
+                >{{ 'auth.changePassword.confirm' | transloco }}
+                <span class="required-mark" aria-hidden="true">*</span></label
+              >
               <p-password
                 inputId="confirm"
+                [invalid]="showError(form.controls.admin.controls.confirm)"
                 formControlName="confirm"
                 [feedback]="false"
                 [toggleMask]="true"
@@ -228,6 +275,7 @@
               <input
                 pInputText
                 id="pin"
+                [invalid]="showError(form.controls.admin.controls.pin)"
                 formControlName="pin"
                 inputmode="numeric"
                 maxlength="6"
@@ -273,6 +321,7 @@
               <input
                 pInputText
                 id="branch_name"
+                [invalid]="showError(form.controls.branch.controls.name)"
                 formControlName="name"
                 [placeholder]="'setup.branch.namePlaceholder' | transloco"
               />
@@ -291,6 +340,7 @@
               <input
                 pInputText
                 id="register_name"
+                [invalid]="showError(form.controls.register.controls.name)"
                 formControlName="name"
                 [placeholder]="'setup.register.namePlaceholder' | transloco"
               />
@@ -301,6 +351,7 @@
               <input
                 pInputText
                 id="ticket_prefix"
+                [invalid]="showError(form.controls.register.controls.ticket_prefix)"
                 formControlName="ticket_prefix"
                 maxlength="10"
                 autocapitalize="characters"

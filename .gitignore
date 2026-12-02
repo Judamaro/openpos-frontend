@@ -52,3 +52,6 @@ Thumbs.db
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# PrimeUI license key, generated from PRIMEUI_LICENSE
+/src/environments/primeui-license.ts
