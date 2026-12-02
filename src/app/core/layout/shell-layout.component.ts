@@ -23,8 +23,16 @@ import { TerminalStore } from '@core/terminal/terminal.store';
 import { LanguageSelectorComponent } from '@core/i18n/language-selector.component';
 import { ThemeToggleComponent } from '@core/theme/theme-toggle.component';
 import { NAV_ITEMS, NavItem } from './nav-items';
+import { SidebarNavComponent } from './sidebar-nav.component';
 
-/** Application shell: topbar + sidebar (fixed at >= lg, p-drawer below). */
+/** Hover intent: the rail expands after the pointer rests this long, and collapses this long after it leaves. */
+const OPEN_DELAY_MS = 120;
+const CLOSE_DELAY_MS = 200;
+
+/**
+ * Application shell: topbar + sidebar. At >= lg the sidebar is an icon rail that unfolds over the content
+ * while the pointer is on it (or while it holds keyboard focus); below lg it is a p-drawer.
+ */
 @Component({
   selector: 'app-shell-layout',
   imports: [
@@ -36,6 +44,7 @@ import { NAV_ITEMS, NavItem } from './nav-items';
     MenuModule,
     LanguageSelectorComponent,
     ThemeToggleComponent,
+    SidebarNavComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -82,12 +91,26 @@ import { NAV_ITEMS, NavItem } from './nav-items';
 
     <div class="body">
       @if (isDesktop()) {
-        <nav class="sidebar" [attr.aria-label]="'common.menu' | transloco">
-          <p-menu [model]="menu()" styleClass="sidebar__menu" />
-        </nav>
+        <div class="sidebar-slot">
+          <!-- Escape is handled for the focusable links and buttons inside, which bubble it up. -->
+          <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -->
+          <nav
+            class="sidebar"
+            [class.sidebar--open]="sidebarOpen()"
+            [attr.aria-label]="'common.menu' | transloco"
+            data-testid="sidebar"
+            (mouseenter)="hover(true)"
+            (mouseleave)="hover(false)"
+            (focusin)="setOpen(true)"
+            (focusout)="onFocusOut($event)"
+            (keydown.escape)="setOpen(false)"
+          >
+            <app-sidebar-nav [items]="navItems()" [expanded]="sidebarOpen()" />
+          </nav>
+        </div>
       } @else {
         <p-drawer [(visible)]="drawerOpen" [header]="'app.name' | transloco">
-          <p-menu [model]="menu()" styleClass="sidebar__menu" (click)="drawerOpen.set(false)" />
+          <app-sidebar-nav [items]="navItems()" (navigate)="drawerOpen.set(false)" />
         </p-drawer>
       }
       <main id="main-content" class="content" tabindex="-1"><router-outlet /></main>
@@ -159,21 +182,30 @@ import { NAV_ITEMS, NavItem } from './nav-items';
       flex: 1;
       min-height: 0;
     }
+    /* Keeps the rail's width in the layout; the sidebar itself widens over the content. */
+    .sidebar-slot {
+      flex: none;
+      width: 4rem;
+      position: relative;
+      z-index: 5;
+    }
     .sidebar {
       position: sticky;
       top: 3.5rem;
-      align-self: flex-start;
-      max-height: calc(100dvh - 3.5rem);
+      height: calc(100dvh - 3.5rem);
+      width: 4rem;
+      overflow-x: hidden;
       overflow-y: auto;
-      width: 15rem;
-      flex: none;
-      padding: 0.75rem;
+      padding: 0.75rem 0.5rem;
       background: var(--p-content-background);
       border-right: 1px solid var(--p-content-border-color);
+      transition:
+        width 0.18s ease,
+        box-shadow 0.18s ease;
     }
-    :host ::ng-deep .sidebar__menu {
-      width: 100%;
-      border: 0;
+    .sidebar--open {
+      width: 16rem;
+      box-shadow: 4px 0 16px rgb(0 0 0 / 0.12);
     }
     .content:focus {
       outline: none;
@@ -202,6 +234,29 @@ export class ShellLayoutComponent {
   private readonly breakpoints = inject(BreakpointObserver);
 
   protected readonly drawerOpen = signal(false);
+  protected readonly sidebarOpen = signal(false);
+  private hoverTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Hover intent, so sweeping the pointer across the rail does not flash it open. */
+  protected hover(inside: boolean): void {
+    clearTimeout(this.hoverTimer);
+    this.hoverTimer = setTimeout(
+      () => this.setOpen(inside),
+      inside ? OPEN_DELAY_MS : CLOSE_DELAY_MS,
+    );
+  }
+
+  protected setOpen(open: boolean): void {
+    clearTimeout(this.hoverTimer);
+    this.sidebarOpen.set(open);
+  }
+
+  /** Collapses when keyboard focus leaves the sidebar (not when it moves inside it). */
+  protected onFocusOut(event: FocusEvent): void {
+    const nav = event.currentTarget as HTMLElement;
+    if (!nav.contains(event.relatedTarget as Node | null) && !nav.matches(':hover'))
+      this.setOpen(false);
+  }
 
   /** Skip link: moves focus to the main region (an in-page anchor alone does not move focus with the router). */
   protected focusMain(event: Event): void {
@@ -249,23 +304,16 @@ export class ShellLayoutComponent {
     effect(() => this.session.loadBranchName(this.auth.branchId()));
   }
 
-  /** Entries the current user may see (permission-filtered), translated. Entries with children become groups. */
-  protected readonly menu = computed<MenuItem[]>(() => {
-    this.lang();
+  /** Entries the current user may see (permission-filtered); groups keep only their visible children. */
+  protected readonly navItems = computed<NavItem[]>(() => {
     const visible = (i: NavItem): boolean =>
       i.children
         ? i.children.some(visible)
         : i.anyPermission
           ? this.auth.hasAnyPermission(i.anyPermission)
           : this.auth.hasPermission(i.permission);
-    const toItem = (i: NavItem): MenuItem =>
-      i.children
-        ? {
-            label: this.i18n.translate(i.key),
-            icon: i.icon,
-            items: i.children.filter(visible).map(toItem),
-          }
-        : { label: this.i18n.translate(i.key), icon: i.icon, routerLink: i.route };
-    return NAV_ITEMS.filter(visible).map(toItem);
+    const prune = (i: NavItem): NavItem =>
+      i.children ? { ...i, children: i.children.filter(visible) } : i;
+    return NAV_ITEMS.filter(visible).map(prune);
   });
 }

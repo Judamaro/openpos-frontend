@@ -28,6 +28,8 @@
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
     "@jsverse/transloco": "^8.4.0",
+    "@ng-icons/core": "^36.2.0",
+    "@ng-icons/lucide": "^36.2.0",
     "@ngrx/signals": "^22.0.1",
     "@primeuix/themes": "^3.1.1",
     "big.js": "^7.0.1",
