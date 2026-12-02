@@ -40,7 +40,10 @@
                 formControlName="legal_name"
                 data-testid="legal-name"
               />
-              <app-field-error [control]="form.controls.business.controls.legal_name" />
+              <app-field-error
+                showOn="blur"
+                [control]="form.controls.business.controls.legal_name"
+              />
             </div>
             <div class="form-field">
               <label for="trade_name">{{ 'setup.business.tradeName' | transloco }}</label>
@@ -59,7 +62,7 @@
                 formControlName="tax_id"
                 data-testid="tax-id"
               />
-              <app-field-error [control]="form.controls.business.controls.tax_id" />
+              <app-field-error showOn="blur" [control]="form.controls.business.controls.tax_id" />
             </div>
             <div class="form-field">
               <label for="country_code"
@@ -76,7 +79,10 @@
                 [filter]="true"
                 appendTo="body"
               />
-              <app-field-error [control]="form.controls.business.controls.country_code" />
+              <app-field-error
+                showOn="blur"
+                [control]="form.controls.business.controls.country_code"
+              />
             </div>
             <div class="form-field">
               <label for="base_currency"
@@ -93,7 +99,10 @@
                 [filter]="true"
                 appendTo="body"
               />
-              <app-field-error [control]="form.controls.business.controls.base_currency" />
+              <app-field-error
+                showOn="blur"
+                [control]="form.controls.business.controls.base_currency"
+              />
             </div>
             <div class="form-field">
               <label for="timezone"
@@ -108,7 +117,7 @@
                 [filter]="true"
                 appendTo="body"
               />
-              <app-field-error [control]="form.controls.business.controls.timezone" />
+              <app-field-error showOn="blur" [control]="form.controls.business.controls.timezone" />
             </div>
             <div class="form-field">
               <label for="locale">{{ 'setup.business.locale' | transloco }}</label>
@@ -157,6 +166,7 @@
               />
               <small class="hint">{{ 'setup.business.cashRoundingHint' | transloco }}</small>
               <app-field-error
+                showOn="blur"
                 [control]="form.controls.business.controls.cash_rounding_increment"
               />
             </div>
@@ -209,7 +219,7 @@
                 spellcheck="false"
                 data-testid="admin-username"
               />
-              <app-field-error [control]="form.controls.admin.controls.username" />
+              <app-field-error showOn="blur" [control]="form.controls.admin.controls.username" />
             </div>
             <div class="form-field">
               <label for="full_name"
@@ -225,7 +235,7 @@
                 autocomplete="name"
                 data-testid="admin-fullname"
               />
-              <app-field-error [control]="form.controls.admin.controls.full_name" />
+              <app-field-error showOn="blur" [control]="form.controls.admin.controls.full_name" />
             </div>
             <div class="form-field span-2">
               <label for="email">{{ 'setup.admin.email' | transloco }}</label>
@@ -237,7 +247,7 @@
                 formControlName="email"
                 autocomplete="email"
               />
-              <app-field-error [control]="form.controls.admin.controls.email" />
+              <app-field-error showOn="blur" [control]="form.controls.admin.controls.email" />
             </div>
             <div class="form-field">
               <label for="password"
@@ -253,7 +263,7 @@
                 autocomplete="new-password"
               />
               <small class="hint">{{ 'auth.password.hint' | transloco: { n: min } }}</small>
-              <app-field-error [control]="form.controls.admin.controls.password" />
+              <app-field-error showOn="blur" [control]="form.controls.admin.controls.password" />
             </div>
             <div class="form-field">
               <label for="confirm"
@@ -268,7 +278,7 @@
                 [toggleMask]="true"
                 autocomplete="new-password"
               />
-              <app-field-error [control]="form.controls.admin.controls.confirm" />
+              <app-field-error showOn="blur" [control]="form.controls.admin.controls.confirm" />
             </div>
             <div class="form-field span-2">
               <label for="pin">{{ 'setup.admin.pin' | transloco }}</label>
@@ -282,12 +292,7 @@
                 autocomplete="off"
               />
               <small class="hint">{{ 'setup.admin.pinHint' | transloco }}</small>
-              @if (trivialPin()) {
-                <small class="warn-pin" role="status">{{
-                  'setup.admin.pinTrivial' | transloco
-                }}</small>
-              }
-              <app-field-error [control]="form.controls.admin.controls.pin" />
+              <app-field-error showOn="blur" [control]="form.controls.admin.controls.pin" />
             </div>
           </form>
         </p-fluid>
@@ -325,7 +330,7 @@
                 formControlName="name"
                 [placeholder]="'setup.branch.namePlaceholder' | transloco"
               />
-              <app-field-error [control]="form.controls.branch.controls.name" />
+              <app-field-error showOn="blur" [control]="form.controls.branch.controls.name" />
             </div>
             <div class="form-field" [formGroup]="form.controls.branch">
               <label for="branch_address">{{ 'setup.branch.address' | transloco }}</label>
@@ -344,7 +349,7 @@
                 formControlName="name"
                 [placeholder]="'setup.register.namePlaceholder' | transloco"
               />
-              <app-field-error [control]="form.controls.register.controls.name" />
+              <app-field-error showOn="blur" [control]="form.controls.register.controls.name" />
             </div>
             <div class="form-field" [formGroup]="form.controls.register">
               <label for="ticket_prefix">{{ 'setup.register.ticketPrefix' | transloco }}</label>
@@ -357,7 +362,10 @@
                 autocapitalize="characters"
               />
               <small class="hint">{{ 'setup.register.ticketPrefixHint' | transloco }}</small>
-              <app-field-error [control]="form.controls.register.controls.ticket_prefix" />
+              <app-field-error
+                showOn="blur"
+                [control]="form.controls.register.controls.ticket_prefix"
+              />
             </div>
           </div>
         </p-fluid>

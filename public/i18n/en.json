@@ -107,7 +107,12 @@
       "email": "Invalid email address",
       "pattern": "Invalid format",
       "mismatch": "Values do not match",
-      "invalid": "Invalid value"
+      "invalid": "Invalid value",
+      "nit": "Invalid NIT: 6 to 10 digits plus the correct check digit (e.g. 900123456-8).",
+      "username": "3 to 64 characters: lowercase letters, digits, dot, dash or underscore.",
+      "containsUsername": "The password cannot contain the username.",
+      "containsBusinessName": "The password cannot contain the business name.",
+      "trivialPin": "This PIN is easy to guess (sequence, repeat or very common); choose another one."
     }
   },
   "apiErrors": {

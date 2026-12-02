@@ -34,8 +34,15 @@ import { SetupStatusService } from '@core/setup/setup-status.service';
 import { TerminalStore } from '@core/terminal/terminal.store';
 import { FieldErrorComponent } from '@shared/forms/field-error.component';
 import { applyApiErrors, firstServerErrorKey } from '@shared/forms/form-error-mapper';
-import { linkMatch, matchValidator } from '@shared/forms/validators';
-import { isTrivialPin } from '@shared/util/pin';
+import {
+  linkMatch,
+  matchValidator,
+  nonTrivialPinValidator,
+  passwordNamesValidator,
+  revalidateOn,
+  taxIdValidator,
+  usernameValidator,
+} from '@shared/forms/validators';
 import { Currency, RoundingMode, SetupRequest } from '../data/models';
 import {
   CODE_FIELD,
@@ -47,6 +54,7 @@ import {
 import { SetupApi } from '../data/setup.api';
 
 export const MIN_PASSWORD_LENGTH = 10;
+const MAX_PASSWORD_LENGTH = 128;
 const STEP_OF: Record<string, number> = { business: 1, admin: 2, branch: 3, register: 3 };
 
 const req = { nonNullable: true as const, validators: [Validators.required] };
@@ -111,7 +119,10 @@ export class SetupPage implements OnInit {
         validators: [Validators.required, Validators.maxLength(200)],
       }),
       trade_name: new FormControl('', { nonNullable: true }),
-      tax_id: new FormControl('', req),
+      tax_id: new FormControl('', {
+        nonNullable: true,
+        validators: [Validators.required, Validators.maxLength(30), taxIdValidator('country_code')],
+      }),
       address: new FormControl('', { nonNullable: true }),
       city: new FormControl('', { nonNullable: true }),
       country_code: new FormControl('CO', req),
@@ -123,12 +134,23 @@ export class SetupPage implements OnInit {
       cash_rounding_increment: new FormControl<number | null>(null, [Validators.min(0)]),
     }),
     admin: new FormGroup({
-      username: new FormControl('', req),
-      full_name: new FormControl('', req),
+      username: new FormControl('', {
+        nonNullable: true,
+        validators: [Validators.required, usernameValidator],
+      }),
+      full_name: new FormControl('', {
+        nonNullable: true,
+        validators: [Validators.required, Validators.maxLength(200)],
+      }),
       email: new FormControl('', { nonNullable: true, validators: [Validators.email] }),
       password: new FormControl('', {
         nonNullable: true,
-        validators: [Validators.required, Validators.minLength(MIN_PASSWORD_LENGTH)],
+        validators: [
+          Validators.required,
+          Validators.minLength(MIN_PASSWORD_LENGTH),
+          Validators.maxLength(MAX_PASSWORD_LENGTH),
+          passwordNamesValidator('admin.username', ['business.legal_name', 'business.trade_name']),
+        ],
       }),
       confirm: new FormControl('', {
         nonNullable: true,
@@ -136,7 +158,7 @@ export class SetupPage implements OnInit {
       }),
       pin: new FormControl('', {
         nonNullable: true,
-        validators: [Validators.pattern(/^\d{4,6}$/)],
+        validators: [Validators.pattern(/^\d{4,6}$/), nonTrivialPinValidator],
       }),
     }),
     branch: new FormGroup({
@@ -153,14 +175,17 @@ export class SetupPage implements OnInit {
     }),
   });
 
-  protected readonly pinValue = toSignal(this.form.controls.admin.controls.pin.valueChanges, {
-    initialValue: '',
-  });
-  protected readonly trivialPin = computed(() => isTrivialPin(this.pinValue()));
-
   constructor() {
     const { admin, business } = this.form.controls;
     linkMatch(admin.controls.password, admin.controls.confirm);
+    // Cross-field rules, mirrored from the backend so errors show on blur instead of after submit.
+    revalidateOn(business.controls.tax_id, business.controls.country_code);
+    revalidateOn(
+      admin.controls.password,
+      admin.controls.username,
+      business.controls.legal_name,
+      business.controls.trade_name,
+    );
     // Usernames are case-insensitive: keep them lowercase.
     admin.controls.username.valueChanges.subscribe((v) => {
       const lower = v.toLowerCase().replace(/\s/g, '');
@@ -183,9 +208,9 @@ export class SetupPage implements OnInit {
     this.step.update((s) => s + 1);
   }
 
-  /** Live validation: a field turns red as soon as the user edits or leaves it with an invalid value. */
+  /** A field turns red once the user leaves it (or tries to continue) with an invalid value. */
   protected showError(c: AbstractControl): boolean {
-    return c.invalid && (c.dirty || c.touched);
+    return c.invalid && c.touched;
   }
 
   protected back(): void {

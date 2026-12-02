@@ -25,6 +25,8 @@ import { startWith, switchMap } from 'rxjs';
 export class FieldErrorComponent {
   private readonly i18n = inject(TranslocoService);
   readonly control = input.required<AbstractControl>();
+  /** `blur`: only once the field was left (touched); `change` (default): also while it is being edited. */
+  readonly showOn = input<'blur' | 'change'>('change');
 
   private readonly tick = toSignal(
     toObservable(this.control).pipe(
@@ -41,7 +43,8 @@ export class FieldErrorComponent {
     this.tick();
     this.lang();
     const c = this.control();
-    if (!c.errors || !(c.touched || c.dirty)) return null;
+    const shown = this.showOn() === 'blur' ? c.touched : c.touched || c.dirty;
+    if (!c.errors || !shown) return null;
     const e = c.errors;
     if (e['server']) {
       const key = 'apiErrors.' + String(e['serverCode']);
@@ -56,6 +59,8 @@ export class FieldErrorComponent {
     if (e['email']) return this.i18n.translate('forms.errors.email');
     if (e['pattern']) return this.i18n.translate('forms.errors.pattern');
     if (e['mismatch']) return this.i18n.translate('forms.errors.mismatch');
+    for (const key of ['nit', 'username', 'containsUsername', 'containsBusinessName', 'trivialPin'])
+      if (e[key]) return this.i18n.translate('forms.errors.' + key);
     return this.i18n.translate('forms.errors.invalid');
   });
 }
