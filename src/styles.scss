@@ -54,6 +54,11 @@
     --app-success-text: var(--p-green-400);
     --app-info-text: var(--p-blue-400);
   }
+  /* Required-field asterisk next to a label (the input itself carries aria-required). */
+  .required-mark {
+    color: var(--app-danger-text);
+    font-weight: 600;
+  }
   .sr-only {
     position: absolute;
     width: 1px;

@@ -8,7 +8,13 @@ import {
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { MessageService } from 'primeng/api';
@@ -175,6 +181,11 @@ export class SetupPage implements OnInit {
     g.markAllAsTouched();
     if (g.invalid) return;
     this.step.update((s) => s + 1);
+  }
+
+  /** Live validation: a field turns red as soon as the user edits or leaves it with an invalid value. */
+  protected showError(c: AbstractControl): boolean {
+    return c.invalid && (c.dirty || c.touched);
   }
 
   protected back(): void {
