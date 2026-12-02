@@ -14,10 +14,10 @@ import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ButtonModule } from 'primeng/button';
-import { ChartModule } from 'primeng/chart';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
+import { NgxEchartsDirective } from 'ngx-echarts';
 import { Subscription } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import { BusinessSettingsStore } from '@core/settings/business-settings.store';
@@ -29,6 +29,7 @@ import { QtyPipe } from '@shared/pipes/qty.pipe';
 import { BranchScope } from '@shared/state/branch-scope';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
+import { hourChartOptions, mixChartOptions } from '../data/chart-options';
 import { ChartPalette, readPalette } from '../data/chart-theme';
 import { hasSales, hourSeries, mixSeries, netSalesChange } from '../data/dashboard-math';
 import { DASHBOARD_PERIODS, DashboardData, DashboardPeriod } from '../data/dashboard.models';
@@ -42,7 +43,7 @@ import { DashboardApi } from '../data/dashboard.api';
     RouterLink,
     TranslocoPipe,
     ButtonModule,
-    ChartModule,
+    NgxEchartsDirective,
     MessageModule,
     SelectModule,
     SkeletonModule,
@@ -171,14 +172,14 @@ import { DashboardApi } from '../data/dashboard.api';
             <h2>{{ 'dashboard.salesByHour' | transloco }}</h2>
             <p class="field-hint">{{ 'dashboard.salesByHourHint' | transloco }}</p>
             @if (hasData()) {
-              <p-chart
-                type="bar"
-                [data]="hourChart()"
-                [options]="barOptions()"
-                height="260px"
-                [ariaLabel]="'dashboard.salesByHour' | transloco"
+              <div
+                echarts
+                class="chart chart--hours"
+                [options]="hourChart()"
+                role="img"
+                [attr.aria-label]="'dashboard.salesByHour' | transloco"
                 data-testid="chart-hours"
-              />
+              ></div>
             } @else {
               <app-empty-state icon="pi-chart-bar" [title]="'dashboard.noSales' | transloco" />
             }
@@ -186,14 +187,14 @@ import { DashboardApi } from '../data/dashboard.api';
           <article class="panel">
             <h2>{{ 'dashboard.paymentMix' | transloco }}</h2>
             @if (d.payment_mix.length) {
-              <p-chart
-                type="doughnut"
-                [data]="mixChart()"
-                [options]="doughnutOptions()"
-                height="200px"
-                [ariaLabel]="'dashboard.paymentMix' | transloco"
+              <div
+                echarts
+                class="chart chart--mix"
+                [options]="mixChart()"
+                role="img"
+                [attr.aria-label]="'dashboard.paymentMix' | transloco"
                 data-testid="chart-mix"
-              />
+              ></div>
               <ul class="mix" data-testid="payment-mix">
                 @for (p of d.payment_mix; track p.method_id) {
                   <li>
@@ -315,6 +316,15 @@ import { DashboardApi } from '../data/dashboard.api';
     }
   `,
   styles: `
+    .chart {
+      width: 100%;
+    }
+    .chart--hours {
+      height: 260px;
+    }
+    .chart--mix {
+      height: 220px;
+    }
     .periods {
       display: flex;
       gap: 0.25rem;
@@ -435,65 +445,19 @@ export class DashboardPage implements OnDestroy {
   protected readonly hourChart = computed(() => {
     const d = this.data();
     const p = this.palette();
-    if (!d || !p) return { labels: [], datasets: [] };
-    const s = hourSeries(d.sales_by_hour);
-    return {
-      labels: s.labels,
-      datasets: [
-        {
-          label: this.i18n.translate('dashboard.kpi.netSales'),
-          data: s.net,
-          backgroundColor: p.series[0],
-          borderRadius: 3,
-        },
-      ],
-    };
+    if (!d || !p) return {};
+    return hourChartOptions(
+      hourSeries(d.sales_by_hour),
+      p,
+      this.i18n.translate('dashboard.kpi.netSales'),
+      this.moneyFormatter(),
+    );
   });
   protected readonly mixChart = computed(() => {
     const d = this.data();
     const p = this.palette();
-    if (!d || !p) return { labels: [], datasets: [] };
-    const s = mixSeries(d.payment_mix);
-    return {
-      labels: s.labels,
-      datasets: [
-        {
-          data: s.amounts,
-          backgroundColor: s.labels.map((_, i) => p.series[i % p.series.length]),
-          borderColor: 'transparent',
-        },
-      ],
-    };
-  });
-  protected readonly barOptions = computed(() => {
-    const p = this.palette();
-    const money = this.moneyFormatter();
-    return {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: { label: (c: { parsed: { y: number | null } }) => money(c.parsed.y ?? 0) },
-        },
-      },
-      scales: {
-        x: { ticks: { color: p?.muted }, grid: { display: false } },
-        y: { beginAtZero: true, ticks: { color: p?.muted }, grid: { color: p?.border } },
-      },
-    };
-  });
-  protected readonly doughnutOptions = computed(() => {
-    const p = this.palette();
-    const money = this.moneyFormatter();
-    return {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { position: 'bottom' as const, labels: { color: p?.text } },
-        tooltip: { callbacks: { label: (c: { parsed: number }) => money(c.parsed) } },
-      },
-    };
+    if (!d || !p) return {};
+    return mixChartOptions(mixSeries(d.payment_mix), p, this.moneyFormatter());
   });
 
   constructor() {
