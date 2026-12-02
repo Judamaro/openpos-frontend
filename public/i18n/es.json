@@ -25,7 +25,8 @@
     "actions": "Acciones",
     "back": "Volver",
     "download": "Descargar",
-    "skipToContent": "Saltar al contenido principal"
+    "skipToContent": "Saltar al contenido principal",
+    "version": "Versión"
   },
   "theme": {
     "label": "Tema",

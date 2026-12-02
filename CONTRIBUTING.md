@@ -50,3 +50,21 @@ npx playwright test --list   # E2E specs must at least list; run them against a 
 
 [Conventional Commits](https://www.conventionalcommits.org/) (`feat(pos): ...`, `fix(cash): ...`, `docs: ...`).
 Keep pull requests small and rebased on `main`.
+
+## Versioning and releases
+
+The app follows [Semantic Versioning](https://semver.org/); `package.json` is the single source of the version.
+The sidebar shows it at the bottom together with the commit it was built from (`v0.1.0 · abc1234`), generated at
+build time by `scripts/build-info.mjs` (commit from `SOURCE_COMMIT` in Coolify, `GITHUB_SHA` in CI, or `git`).
+
+To cut a release from an up-to-date `main`:
+
+```bash
+npm version patch   # fixes only: 0.1.0 -> 0.1.1
+npm version minor   # new features: 0.1.0 -> 0.2.0
+npm version major   # breaking changes: 0.1.0 -> 1.0.0
+git push --follow-tags
+```
+
+`npm version` updates `package.json` and `package-lock.json`, commits `chore(release): vX.Y.Z` and creates the tag
+`vX.Y.Z`. While the version is `0.x`, minor releases may still contain breaking changes.

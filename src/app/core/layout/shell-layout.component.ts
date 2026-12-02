@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { MenuItem } from 'primeng/api';
@@ -22,6 +23,7 @@ import { SessionService } from '@core/auth/session.service';
 import { TerminalStore } from '@core/terminal/terminal.store';
 import { LanguageSelectorComponent } from '@core/i18n/language-selector.component';
 import { ThemeToggleComponent } from '@core/theme/theme-toggle.component';
+import { BUILD_INFO } from '@env/build-info';
 import { NAV_ITEMS, NavItem } from './nav-items';
 import { SidebarNavComponent } from './sidebar-nav.component';
 
@@ -36,6 +38,7 @@ const CLOSE_DELAY_MS = 200;
 @Component({
   selector: 'app-shell-layout',
   imports: [
+    NgTemplateOutlet,
     RouterOutlet,
     TranslocoPipe,
     AvatarModule,
@@ -106,13 +109,25 @@ const CLOSE_DELAY_MS = 200;
             (keydown.escape)="setOpen(false)"
           >
             <app-sidebar-nav [items]="navItems()" [expanded]="sidebarOpen()" />
+            <ng-container *ngTemplateOutlet="version" />
           </nav>
         </div>
       } @else {
         <p-drawer [(visible)]="drawerOpen" [header]="'app.name' | transloco">
           <app-sidebar-nav [items]="navItems()" (navigate)="drawerOpen.set(false)" />
+          <ng-template #footer><ng-container *ngTemplateOutlet="version" /></ng-template>
         </p-drawer>
       }
+
+      <ng-template #version>
+        <p class="app-version" data-testid="app-version">
+          <span class="sr-only">{{ 'common.version' | transloco }}</span>
+          <span>v{{ build.version }}</span>
+          @if (build.commit) {
+            <span class="app-version__commit">· {{ build.commit }}</span>
+          }
+        </p>
+      </ng-template>
       <main id="main-content" class="content" tabindex="-1"><router-outlet /></main>
     </div>
   `,
@@ -203,6 +218,26 @@ const CLOSE_DELAY_MS = 200;
         width 0.18s ease,
         box-shadow 0.18s ease;
     }
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+    }
+    .app-version {
+      margin: auto 0 0;
+      padding: 0.75rem 0.25rem 0;
+      font-size: 0.75rem;
+      color: var(--p-text-muted-color);
+      text-align: center;
+      white-space: nowrap;
+    }
+    /* The collapsed rail only has room for the version number. */
+    .sidebar:not(.sidebar--open) .app-version__commit {
+      display: none;
+    }
+    .sidebar--open .app-version {
+      text-align: left;
+      padding-inline: 0.875rem;
+    }
     .sidebar--open {
       width: 16rem;
       box-shadow: 4px 0 16px rgb(0 0 0 / 0.12);
@@ -233,6 +268,8 @@ export class ShellLayoutComponent {
   private readonly i18n = inject(TranslocoService);
   private readonly breakpoints = inject(BreakpointObserver);
 
+  /** App version (package.json) and commit, generated at build time by scripts/build-info.mjs. */
+  protected readonly build = BUILD_INFO;
   protected readonly drawerOpen = signal(false);
   protected readonly sidebarOpen = signal(false);
   private hoverTimer: ReturnType<typeof setTimeout> | undefined;
