@@ -107,7 +107,12 @@
       "email": "Correo electrónico no válido",
       "pattern": "Formato no válido",
       "mismatch": "Los valores no coinciden",
-      "invalid": "Valor no válido"
+      "invalid": "Valor no válido",
+      "nit": "NIT no válido: 6 a 10 dígitos más el dígito de verificación correcto (ej. 900123456-8).",
+      "username": "De 3 a 64 caracteres: minúsculas, números, punto, guion o guion bajo.",
+      "containsUsername": "La contraseña no puede contener el nombre de usuario.",
+      "containsBusinessName": "La contraseña no puede contener el nombre del negocio.",
+      "trivialPin": "Este PIN es fácil de adivinar (secuencia, repetido o muy común); elige otro."
     }
   },
   "apiErrors": {
