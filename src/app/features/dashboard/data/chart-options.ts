@@ -51,7 +51,8 @@ export function hourChartOptions(
     },
     yAxis: {
       type: 'value',
-      min: 0,
+      // Zero always in range; extends below it when an hour nets negative (e.g. refunds).
+      min: (extent: { min: number }) => Math.min(0, extent.min),
       axisLabel: { color: p.muted, formatter: (v: number) => compact(v) },
       splitLine: { lineStyle: { color: p.border } },
     },
@@ -81,7 +82,8 @@ export function mixChartOptions(
       trigger: 'item',
       formatter: (params) => {
         const item = Array.isArray(params) ? params[0] : params;
-        return `${item.marker ?? ''}${item.name}: ${money(Number(item.value ?? 0))} (${item.percent ?? 0}%)`;
+        // The tooltip renders HTML: the method name is user-defined, so it is escaped.
+        return `${item.marker ?? ''}${escapeHtml(String(item.name ?? ''))}: ${money(Number(item.value ?? 0))} (${item.percent ?? 0}%)`;
       },
     },
     legend: { bottom: 0, textStyle: { color: p.text }, icon: 'circle' },
@@ -97,6 +99,19 @@ export function mixChartOptions(
       },
     ],
   };
+}
+
+const HTML_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+/** Escapes text interpolated into the HTML that the ECharts tooltip renders. */
+export function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]);
 }
 
 /** Short axis labels: 1200 -> 1.2k, 3500000 -> 3.5M. */
