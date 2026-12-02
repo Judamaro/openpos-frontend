@@ -20,6 +20,8 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+        env:
+          PRIMEUI_LICENSE: ${{ secrets.PRIMEUI_LICENSE }}
 
   e2e:
     name: E2E (Playwright + backend)
@@ -58,6 +60,7 @@ jobs:
       - run: npx playwright test
         env:
           CI: 'true'
+          PRIMEUI_LICENSE: ${{ secrets.PRIMEUI_LICENSE }}
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

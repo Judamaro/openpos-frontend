@@ -4,7 +4,10 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build
+# PrimeUI license key, passed as a build argument (Coolify: a build-time environment variable;
+# docker compose: PRIMEUI_LICENSE in .env). It ends up in the JS bundle, as PrimeUI expects.
+ARG PRIMEUI_LICENSE=""
+RUN PRIMEUI_LICENSE="$PRIMEUI_LICENSE" npm run build
 
 FROM nginx:alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf

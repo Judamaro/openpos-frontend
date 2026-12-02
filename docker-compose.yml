@@ -13,7 +13,10 @@ name: openpos-web
 
 services:
   web:
-    build: .
+    build:
+      context: .
+      args:
+        PRIMEUI_LICENSE: ${PRIMEUI_LICENSE:-}
     image: openpos-web:${OPENPOS_WEB_VERSION:-latest}
     restart: unless-stopped
     ports:

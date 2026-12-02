@@ -5,3 +5,6 @@ dist
 .github
 coverage
 *.md
+.env
+.env.*
+!.env.example
