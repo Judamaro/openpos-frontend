@@ -17,6 +17,7 @@ services:
       context: .
       args:
         PRIMEUI_LICENSE: ${PRIMEUI_LICENSE:-}
+        SOURCE_COMMIT: ${SOURCE_COMMIT:-}
     image: openpos-web:${OPENPOS_WEB_VERSION:-latest}
     restart: unless-stopped
     ports:
