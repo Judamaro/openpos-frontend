@@ -1071,6 +1071,33 @@
         "APPLYING": "Aplicando",
         "COMPLETED": "Completado",
         "FAILED": "Fallido"
+      },
+      "rows": {
+        "title": "Resultado por fila",
+        "filter": "Filtrar filas",
+        "row": "Fila",
+        "name": "Nombre",
+        "status": "Estado",
+        "action": "Acción",
+        "issues": "Incidencias",
+        "empty": "No hay filas con este filtro.",
+        "filters": {
+          "ALL": "Todas",
+          "ERROR": "Con error",
+          "WARNING": "Con aviso",
+          "VALID": "Válidas"
+        },
+        "statuses": {
+          "VALID": "Válida",
+          "ERROR": "Error",
+          "WARNING": "Aviso"
+        },
+        "actions": {
+          "CREATE": "Crear",
+          "UPDATE": "Actualizar",
+          "UNCHANGED": "Sin cambios",
+          "INVALID": "No se aplicará"
+        }
       }
     }
   },

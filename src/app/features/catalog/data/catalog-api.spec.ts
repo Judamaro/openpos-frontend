@@ -36,6 +36,21 @@ describe('catalog api services', () => {
     r.flush({ data: [], next_cursor: null });
   });
 
+  it('imports: rows filter by status and omit the empty filter', () => {
+    const api = TestBed.inject(ImportsApi);
+    api.rows('j1', { status: 'ERROR', cursor: 'c1', limit: 50 }).subscribe();
+    const r = http.expectOne((x) => x.url === '/imports/j1/rows');
+    expect(r.request.params.get('status')).toBe('ERROR');
+    expect(r.request.params.get('cursor')).toBe('c1');
+    expect(r.request.params.get('limit')).toBe('50');
+    r.flush({ data: [], next_cursor: null });
+
+    api.rows('j1', { status: null }).subscribe();
+    const all = http.expectOne((x) => x.url === '/imports/j1/rows');
+    expect(all.request.params.has('status')).toBe(false);
+    all.flush({ data: [], next_cursor: null });
+  });
+
   it('products: PATCH uses the product version in If-Match', () => {
     TestBed.inject(ProductsApi).update('p1', { name: 'X' }, 4).subscribe();
     const r = http.expectOne('/products/p1');

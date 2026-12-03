@@ -1071,6 +1071,33 @@
         "APPLYING": "Applying",
         "COMPLETED": "Completed",
         "FAILED": "Failed"
+      },
+      "rows": {
+        "title": "Result per row",
+        "filter": "Filter rows",
+        "row": "Row",
+        "name": "Name",
+        "status": "Status",
+        "action": "Action",
+        "issues": "Issues",
+        "empty": "No rows match this filter.",
+        "filters": {
+          "ALL": "All",
+          "ERROR": "Errors",
+          "WARNING": "Warnings",
+          "VALID": "Valid"
+        },
+        "statuses": {
+          "VALID": "Valid",
+          "ERROR": "Error",
+          "WARNING": "Warning"
+        },
+        "actions": {
+          "CREATE": "Create",
+          "UPDATE": "Update",
+          "UNCHANGED": "Unchanged",
+          "INVALID": "Will not be applied"
+        }
       }
     }
   },

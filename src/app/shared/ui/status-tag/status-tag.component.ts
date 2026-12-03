@@ -27,6 +27,9 @@ const SEVERITY: Record<string, Severity> = {
   CANCELLED: 'danger',
   EXPIRED: 'warn',
   LOCKED: 'danger',
+  VALID: 'success',
+  ERROR: 'danger',
+  WARNING: 'warn',
 };
 
 /** Colored tag for a backend status code. `label` defaults to the raw status (callers normally pass a translated label). */
