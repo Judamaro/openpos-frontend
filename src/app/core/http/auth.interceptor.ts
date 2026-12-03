@@ -8,6 +8,7 @@ import {
 import { inject } from '@angular/core';
 import { Observable, catchError, switchMap, throwError } from 'rxjs';
 import { SKIP_AUTH } from '@core/api/api-context';
+import { isTransientError } from '@core/api/problem';
 import { AuthStore } from '@core/auth/auth.store';
 
 const PUBLIC_PATHS = ['/auth/login', '/auth/pin-login', '/auth/refresh', '/setup'];
@@ -18,7 +19,8 @@ const bearer = (req: HttpRequest<unknown>, token: string | null) =>
 
 /**
  * Attaches the Bearer token. On 401 (TOKEN_STALE or expired access) performs ONE shared `POST /auth/refresh`
- * and retries the request once; if the refresh fails the session is cleared and the user goes to /auth/login.
+ * and retries the request once; if the refresh is rejected the session is cleared and the user goes to /auth/login.
+ * A transient refresh failure (offline, 429, 5xx) keeps the session: the request fails and a later one retries.
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthStore);
@@ -48,8 +50,8 @@ function retryAfterRefresh(
   original: HttpErrorResponse,
 ): Observable<never> | ReturnType<HttpHandlerFn> {
   return auth.refresh().pipe(
-    catchError(() => {
-      auth.logoutAndRedirect();
+    catchError((e: unknown) => {
+      if (!isTransientError(e)) auth.logoutAndRedirect();
       return throwError(() => original);
     }),
     switchMap((tokens) => next(bearer(req, tokens.access_token))),
