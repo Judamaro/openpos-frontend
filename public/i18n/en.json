@@ -26,7 +26,8 @@
     "back": "Back",
     "download": "Download",
     "skipToContent": "Skip to main content",
-    "version": "Version"
+    "version": "Version",
+    "serverVersion": "Server"
   },
   "theme": {
     "label": "Theme",
