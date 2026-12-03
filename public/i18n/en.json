@@ -1562,6 +1562,34 @@
     "change": "Change",
     "thanks": "Thank you for your purchase!"
   },
+  "printing": {
+    "direct": {
+      "title": "This computer's printer",
+      "hint": "Tickets are sent as ESC/POS straight to the thermal printer attached to this computer (USB or serial). With no linked printer they print through the browser dialog.",
+      "unsupported": "This browser cannot print directly (it needs Chrome or Edge and an HTTPS or localhost connection). Tickets print through the browser dialog.",
+      "printer": "Printer",
+      "device": "Device",
+      "pickPrinter": "Pick a USB or serial printer",
+      "noCandidates": "There are no active USB or serial printers this browser can use.",
+      "baudRate": "Speed (baud)",
+      "link": "Link device",
+      "test": "Print test",
+      "forget": "Stop using",
+      "none": "This computer prints through the browser dialog.",
+      "linked": "This computer will print to \"{{name}}\".",
+      "testSent": "Test sent to the printer",
+      "failed": "Could not print to the printer",
+      "driverNote": "If the operating system already has a driver for the USB printer, the browser cannot claim it: on Windows install the WinUSB driver (for example with Zadig) and on Linux unload the usblp module or grant access to the device with a udev rule. Network printers cannot be used directly from the browser.",
+      "errors": {
+        "unsupported": "This browser cannot print directly.",
+        "notConfigured": "This computer has no linked printer.",
+        "deviceMissing": "The linked device was not found. Check that it is plugged in and on, or link it again.",
+        "noEndpoint": "The USB device has no output to print to.",
+        "cancelled": "Device selection was cancelled.",
+        "io": "The printer did not respond: {{detail}}"
+      }
+    }
+  },
   "salesHistory": {
     "title": "Sales",
     "subtitle": "Find sales by ticket, date, total, customer or the last 4 digits of the payment reference.",
@@ -1623,7 +1651,8 @@
     },
     "reprint": {
       "title": "Ticket copy",
-      "failed": "Could not reprint"
+      "failed": "Could not reprint",
+      "sent": "Copy sent to the printer"
     }
   },
   "customers": {

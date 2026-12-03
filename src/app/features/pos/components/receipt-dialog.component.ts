@@ -149,13 +149,14 @@ export class ReceiptDialogComponent {
     const s = this.sale();
     if (!el || !s || this.printing()) return;
     this.printing.set(true);
-    const ok = await this.printer.print(s.id, el, this.width());
+    const outcome = await this.printer.print(s.id, el, this.width());
     this.printing.set(false);
-    if (!ok) {
+    if (!outcome.ok) {
       this.toast.add({
         severity: 'error',
         summary: this.i18n.translate('pos.receipt.printFailed'),
-        life: 5000,
+        detail: outcome.detail ?? undefined,
+        life: 6000,
       });
     }
   }

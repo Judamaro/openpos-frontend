@@ -25,6 +25,7 @@ import { SalesApi } from '@shared/sales/sales.api';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
 import { StatusTagComponent } from '@shared/ui/status-tag/status-tag.component';
 import { cardLabel } from '@shared/sales/card-label';
+import { ReceiptPrinter } from '@shared/sales/receipt/receipt-printer';
 import { isZero } from '@shared/util/decimal';
 import { ReprintDialogComponent } from '../components/reprint-dialog.component';
 import { VoidDialogComponent } from '../components/void-dialog.component';
@@ -383,6 +384,7 @@ export class SaleDetailPage implements OnInit {
   private readonly auth = inject(AuthStore);
   private readonly i18n = inject(TranslocoService);
   private readonly toast = inject(MessageService);
+  private readonly printer = inject(ReceiptPrinter);
 
   /** Route param `:id` (component input binding). */
   readonly id = input.required<string>();
@@ -442,8 +444,27 @@ export class SaleDetailPage implements OnInit {
     if (!s || this.reprinting()) return;
     this.reprinting.set(true);
     try {
-      this.copy.set(await firstValueFrom(this.api.reprint(s.id)));
-      this.reprintVisible.set(true);
+      if (this.printer.isDirect()) {
+        // Straight to the thermal printer of this computer: the server renders (and counts) the copy as ESC/POS.
+        const outcome = await this.printer.printCopyDirect(s.id);
+        this.toast.add(
+          outcome.ok
+            ? {
+                severity: 'success',
+                summary: this.i18n.translate('salesHistory.reprint.sent'),
+                life: 3000,
+              }
+            : {
+                severity: 'error',
+                summary: this.i18n.translate('salesHistory.reprint.failed'),
+                detail: outcome.detail ?? undefined,
+                life: 6000,
+              },
+        );
+      } else {
+        this.copy.set(await firstValueFrom(this.api.reprint(s.id)));
+        this.reprintVisible.set(true);
+      }
       // The reprint counter changed on the server.
       this.sale.set(await firstValueFrom(this.api.get(s.id)));
     } catch (e) {

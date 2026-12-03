@@ -19,6 +19,7 @@ import { ConfirmService } from '@shared/ui/confirm.service';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
 import { StatusTagComponent } from '@shared/ui/status-tag/status-tag.component';
+import { LocalPrinterPanelComponent } from '../components/local-printer-panel.component';
 import { PrinterDialogComponent } from '../components/printer-dialog.component';
 import { BranchesApi } from '../data/branches.api';
 import { Branch } from '../data/models';
@@ -38,6 +39,7 @@ import { PrintingApi } from '../data/printing.api';
     PageHeaderComponent,
     StatusTagComponent,
     PrinterDialogComponent,
+    LocalPrinterPanelComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -131,6 +133,13 @@ import { PrintingApi } from '../data/printing.api';
           ></ng-template>
         </p-table>
       </div>
+    </section>
+
+    <section class="section" aria-labelledby="local-printer-h">
+      <div class="section__head">
+        <h2 id="local-printer-h">{{ 'printing.direct.title' | transloco }}</h2>
+      </div>
+      <app-local-printer-panel [printers]="printers()" [templates]="templates()" />
     </section>
 
     <section class="section" aria-labelledby="templates-h">

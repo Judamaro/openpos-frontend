@@ -1562,6 +1562,34 @@
     "change": "Cambio",
     "thanks": "¡Gracias por su compra!"
   },
+  "printing": {
+    "direct": {
+      "title": "Impresora de este equipo",
+      "hint": "Los tiquetes se envían en ESC/POS directo a la impresora térmica conectada a este computador (USB o serial). Sin impresora vinculada, se imprimen con el diálogo del navegador.",
+      "unsupported": "Este navegador no permite imprimir directo (requiere Chrome o Edge y una conexión HTTPS o localhost). Los tiquetes se imprimen con el diálogo del navegador.",
+      "printer": "Impresora",
+      "device": "Dispositivo",
+      "pickPrinter": "Elige una impresora USB o serial",
+      "noCandidates": "No hay impresoras activas USB o serial que este navegador pueda usar.",
+      "baudRate": "Velocidad (baudios)",
+      "link": "Vincular dispositivo",
+      "test": "Imprimir prueba",
+      "forget": "Dejar de usar",
+      "none": "Este equipo imprime con el diálogo del navegador.",
+      "linked": "Este equipo imprimirá en \"{{name}}\".",
+      "testSent": "Prueba enviada a la impresora",
+      "failed": "No se pudo imprimir en la impresora",
+      "driverNote": "Si el sistema operativo ya tiene un controlador para la impresora USB, el navegador no puede tomarla: en Windows instala el controlador WinUSB (por ejemplo con Zadig) y en Linux descarga el módulo usblp o da permiso al dispositivo con una regla udev. Las impresoras de red no se pueden usar directo desde el navegador.",
+      "errors": {
+        "unsupported": "Este navegador no permite imprimir directo.",
+        "notConfigured": "Este equipo no tiene una impresora vinculada.",
+        "deviceMissing": "No se encontró el dispositivo vinculado. Revisa que esté conectado y encendido, o vincúlalo de nuevo.",
+        "noEndpoint": "El dispositivo USB no tiene una salida para imprimir.",
+        "cancelled": "Se canceló la selección del dispositivo.",
+        "io": "La impresora no respondió: {{detail}}"
+      }
+    }
+  },
   "salesHistory": {
     "title": "Ventas",
     "subtitle": "Busca ventas por ticket, fecha, total, cliente o últimos 4 dígitos de la referencia del pago.",
@@ -1623,7 +1651,8 @@
     },
     "reprint": {
       "title": "Copia del ticket",
-      "failed": "No se pudo reimprimir"
+      "failed": "No se pudo reimprimir",
+      "sent": "Copia enviada a la impresora"
     }
   },
   "customers": {

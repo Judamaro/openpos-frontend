@@ -83,6 +83,10 @@ export class ApiClient {
   getBlob(path: string, o: RequestOptions = {}): Observable<HttpResponse<Blob>> {
     return this.http.get(path, { ...this.opts(o), responseType: 'blob', observe: 'response' });
   }
+  /** Binary result of a POST (e.g. a reprint rendered as ESC/POS). */
+  postBlob(path: string, body: unknown = null, o: RequestOptions = {}): Observable<Blob> {
+    return this.http.post(path, body, { ...this.opts(o), responseType: 'blob' });
+  }
   /** Multipart upload. */
   upload<T>(
     path: string,
