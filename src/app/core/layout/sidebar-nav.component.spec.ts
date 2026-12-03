@@ -25,6 +25,20 @@ const ITEMS: NavItem[] = [
       },
     ],
   },
+  {
+    key: 'nav.inventory',
+    icon: 'lucideTags',
+    route: '/inventory',
+    permission: null,
+    children: [
+      {
+        key: 'nav.inventoryStock',
+        icon: 'lucideTag',
+        route: '/inventory/stock',
+        permission: null,
+      },
+    ],
+  },
 ];
 
 @Component({
@@ -55,7 +69,7 @@ describe('SidebarNavComponent', () => {
   const group = () => el.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
 
   it('renders an Ng Icons svg per entry', () => {
-    expect(el.querySelectorAll('ng-icon.nav__icon svg').length).toBe(2);
+    expect(el.querySelectorAll('ng-icon.nav__icon svg').length).toBe(3);
     expect(el.querySelector('a[href="/dashboard"]')).not.toBeNull();
   });
 
@@ -73,6 +87,26 @@ describe('SidebarNavComponent', () => {
     await fixture.whenStable();
     expect(group().getAttribute('aria-expanded')).toBe('true');
     expect(group().classList).toContain('nav__link--active');
+  });
+
+  it('keeps only one group open at a time', async () => {
+    const [catalog, inventory] = Array.from(
+      el.querySelectorAll<HTMLButtonElement>('button[aria-expanded]'),
+    );
+    catalog.click();
+    await fixture.whenStable();
+    expect(el.querySelector('a[href="/catalog/products"]')).not.toBeNull();
+
+    inventory.click();
+    await fixture.whenStable();
+    expect(el.querySelector('a[href="/inventory/stock"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/catalog/products"]')).toBeNull();
+    expect(catalog.getAttribute('aria-expanded')).toBe('false');
+
+    await TestBed.inject(Router).navigateByUrl('/catalog/products');
+    await fixture.whenStable();
+    expect(el.querySelector('a[href="/catalog/products"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/inventory/stock"]')).toBeNull();
   });
 
   it('keeps groups closed while the rail is collapsed', async () => {
