@@ -23,7 +23,7 @@ import { apiErrorMessage } from '@shared/forms/api-error-message';
 import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { ReceiptDocument, Sale } from '@shared/sales/sale.models';
 import { ReceiptComponent } from '@shared/sales/receipt/receipt.component';
-import { ReceiptPrinter } from '@shared/sales/receipt/receipt-printer';
+import { PrintOutcome, ReceiptPrinter } from '@shared/sales/receipt/receipt-printer';
 import { SalesApi } from '@shared/sales/sales.api';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
 import { isZero } from '@shared/util/decimal';
@@ -61,6 +61,18 @@ import { isZero } from '@shared/util/decimal';
       }
       <ng-template #footer>
         <div class="actions">
+          @if (directFailed()) {
+            <p-button
+              type="button"
+              icon="pi pi-desktop"
+              severity="secondary"
+              [text]="true"
+              [label]="'pos.receipt.printInBrowser' | transloco"
+              [disabled]="!receipt() || printing()"
+              data-testid="receipt-print-browser"
+              (onClick)="printInBrowser()"
+            />
+          }
           <p-button
             type="button"
             icon="pi pi-print"
@@ -122,6 +134,8 @@ export class ReceiptDialogComponent {
   protected readonly receipt = signal<ReceiptDocument | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly printing = signal(false);
+  /** The direct printer failed: offer the browser dialog so the ticket can still be printed. */
+  protected readonly directFailed = signal(false);
   protected readonly isZero = isZero;
   private readonly width = computed(() => this.receipt()?.template?.paper_width ?? 80);
 
@@ -136,6 +150,7 @@ export class ReceiptDialogComponent {
   private async load(s: Sale): Promise<void> {
     this.receipt.set(null);
     this.error.set(null);
+    this.directFailed.set(false);
     try {
       this.receipt.set(await firstValueFrom(this.sales.receipt(s.id)));
       if (this.autoPrint()) setTimeout(() => void this.print(), 150);
@@ -149,13 +164,30 @@ export class ReceiptDialogComponent {
     const s = this.sale();
     if (!el || !s || this.printing()) return;
     this.printing.set(true);
-    const ok = await this.printer.print(s.id, el, this.width());
+    const outcome = await this.printer.print(s.id, el, this.width());
     this.printing.set(false);
-    if (!ok) {
+    this.report(outcome);
+  }
+
+  protected async printInBrowser(): Promise<void> {
+    const el = this.paper()?.nativeElement.querySelector<HTMLElement>('.rcpt');
+    const s = this.sale();
+    if (!el || !s || this.printing()) return;
+    this.printing.set(true);
+    const outcome = await this.printer.printInBrowser(s.id, el, this.width());
+    this.printing.set(false);
+    if (outcome.ok) this.directFailed.set(false);
+    this.report(outcome);
+  }
+
+  private report(outcome: PrintOutcome): void {
+    if (!outcome.ok && this.printer.isDirect()) this.directFailed.set(true);
+    if (!outcome.ok) {
       this.toast.add({
         severity: 'error',
         summary: this.i18n.translate('pos.receipt.printFailed'),
-        life: 5000,
+        detail: outcome.detail ?? undefined,
+        life: 6000,
       });
     }
   }

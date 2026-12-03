@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, from, map, switchMap } from 'rxjs';
 import { ApiClient, QueryValue } from '@core/api/api-client';
 import { CursorPage } from '@core/api/pagination';
 import {
@@ -21,6 +21,10 @@ import {
 } from './sale.models';
 
 const QUIET = { skipErrorToast: true } as const;
+
+function toBytes(blob: Blob | null): Observable<Uint8Array> {
+  return from((blob ?? new Blob()).arrayBuffer()).pipe(map((b) => new Uint8Array(b)));
+}
 
 /** Per-call extras: the supervisor override token (retry of an override-able 403) and the Idempotency-Key. */
 export interface SaleCallOptions {
@@ -167,7 +171,27 @@ export class SalesApi {
     });
   }
 
-  /** The client reports the result of `window.print()`; the sale itself never changes. */
+  /** `GET /sales/{id}/receipt?format=escpos`: the ticket as ESC/POS bytes for the paper and codepage of `printerId`. */
+  receiptEscPos(id: string, printerId: string): Observable<Uint8Array> {
+    return this.api
+      .getBlob(`/sales/${id}/receipt`, {
+        params: { format: 'escpos', printer_id: printerId },
+        ...QUIET,
+      })
+      .pipe(switchMap((r) => toBytes(r.body)));
+  }
+
+  /** `POST /sales/{id}/reprint?format=escpos`: the copy as ESC/POS bytes (counted and audited like the JSON copy). */
+  reprintEscPos(id: string, printerId: string): Observable<Uint8Array> {
+    return this.api
+      .postBlob(`/sales/${id}/reprint`, null, {
+        params: { format: 'escpos', printer_id: printerId },
+        ...QUIET,
+      })
+      .pipe(switchMap((b) => toBytes(b)));
+  }
+
+  /** The client reports the result of printing (browser or direct); the sale itself never changes. */
   printStatus(id: string, body: PrintStatusRequest): Observable<unknown> {
     return this.api.post(`/sales/${id}/print-status`, body, QUIET);
   }

@@ -88,13 +88,14 @@ export class ReprintDialogComponent {
     const r = this.receipt();
     if (!el || !r || this.printing()) return;
     this.printing.set(true);
-    const ok = await this.printer.print(r.sale_id, el, this.width());
+    const outcome = await this.printer.printInBrowser(r.sale_id, el, this.width());
     this.printing.set(false);
-    if (!ok) {
+    if (!outcome.ok) {
       this.toast.add({
         severity: 'error',
         summary: this.i18n.translate('pos.receipt.printFailed'),
-        life: 5000,
+        detail: outcome.detail ?? undefined,
+        life: 6000,
       });
     }
   }
