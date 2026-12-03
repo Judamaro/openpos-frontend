@@ -18,8 +18,8 @@ import { NAV_ICONS, NavItem } from './nav-items';
 
 /**
  * Sidebar navigation with Ng Icons. Collapsed (`expanded` false) it shows only the icons (labels are clipped
- * by the rail but stay in the accessibility tree); groups unfold as accordions while expanded, and the group
- * of the current route opens by itself.
+ * by the rail but stay in the accessibility tree); groups unfold as an accordion while expanded (only one open at
+ * a time), and the group of the current route opens by itself.
  */
 @Component({
   selector: 'app-sidebar-nav',
@@ -31,7 +31,7 @@ import { NAV_ICONS, NavItem } from './nav-items';
       @for (item of items(); track item.key) {
         <li>
           @if (item.children; as children) {
-            @let open = expanded() && openGroups().has(item.key);
+            @let open = expanded() && openGroup() === item.key;
             <button
               type="button"
               class="nav__link"
@@ -165,14 +165,14 @@ export class SidebarNavComponent {
     ),
     { initialValue: this.router.url },
   );
-  protected readonly openGroups = signal<ReadonlySet<string>>(new Set());
+  /** The only unfolded group (accordion), or null. */
+  protected readonly openGroup = signal<string | null>(null);
 
   constructor() {
-    // Open the group of the current route (manual toggles are kept).
+    // Navigating into a group opens it (and closes the others); manual toggles are kept until the route changes.
     effect(() => {
       const active = this.items().find((i) => i.children && this.inGroup(i));
-      if (active)
-        this.openGroups.update((s) => (s.has(active.key) ? s : new Set(s).add(active.key)));
+      if (active) this.openGroup.set(active.key);
     });
   }
 
@@ -186,11 +186,6 @@ export class SidebarNavComponent {
   }
 
   protected toggle(item: NavItem): void {
-    this.openGroups.update((s) => {
-      const next = new Set(s);
-      if (next.has(item.key)) next.delete(item.key);
-      else next.add(item.key);
-      return next;
-    });
+    this.openGroup.update((key) => (key === item.key ? null : item.key));
   }
 }
