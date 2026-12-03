@@ -164,6 +164,21 @@ describe('http interceptors', () => {
     expect(error).toBeInstanceOf(ApiError);
   });
 
+  it('keeps the session when the refresh is rate limited (429)', () => {
+    auth.setSession(tokens('old', 'r1'));
+    let error: unknown;
+    api.get('/a').subscribe({ error: (e) => (error = e) });
+    ctrl
+      .expectOne('/api/v1/a')
+      .flush({ status: 401, code: 'TOKEN_STALE' }, { status: 401, statusText: 'x' });
+    ctrl
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ status: 429, code: 'RATE_LIMITED' }, { status: 429, statusText: 'x' });
+    expect(auth.refreshToken()).toBe('r1');
+    expect(router.navigateByUrl).not.toHaveBeenCalledWith('/auth/login');
+    expect(error).toBeInstanceOf(ApiError);
+  });
+
   it('redirects to /setup on 423 SETUP_REQUIRED without a toast', () => {
     let error: unknown;
     api.get('/products').subscribe({ error: (e) => (error = e) });

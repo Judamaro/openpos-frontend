@@ -66,3 +66,12 @@ export class ApiError extends Error {
 }
 
 export const isApiError = (e: unknown): e is ApiError => e instanceof ApiError;
+
+/**
+ * A failure that says nothing about the request itself: offline (0), rate limited (429) or a server error (5xx).
+ * Callers keep their state (e.g. the session) and retry later instead of treating it as a rejection.
+ */
+export function isTransientError(e: unknown): boolean {
+  const status = (e as { status?: unknown } | null)?.status;
+  return typeof status === 'number' && (status === 0 || status === 429 || status >= 500);
+}
