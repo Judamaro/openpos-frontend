@@ -22,6 +22,7 @@ import { DateTzPipe } from '@shared/pipes/date-tz.pipe';
 import { QtyPipe } from '@shared/pipes/qty.pipe';
 import { BranchScope } from '@shared/state/branch-scope';
 import { CursorList } from '@shared/state/cursor-list';
+import { ListSort } from '@shared/state/list-sort';
 import { BranchSelectComponent } from '@shared/ui/branch-select/branch-select.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
@@ -101,6 +102,9 @@ type View = 'alerts' | 'reorder';
       <div class="panel">
         <p-table
           [value]="alerts.items()"
+          [lazy]="true"
+          [lazyLoadOnInit]="false"
+          (onLazyLoad)="sort.apply($event)"
           dataKey="id"
           styleClass="stack-table"
           [loading]="alerts.loading()"
@@ -112,7 +116,10 @@ type View = 'alerts' | 'reorder';
               <th>{{ 'inventory.stock.name' | transloco }}</th>
               <th class="num">{{ 'inventory.alerts.onHandAtTrigger' | transloco }}</th>
               <th class="num">{{ 'inventory.stock.threshold' | transloco }}</th>
-              <th>{{ 'inventory.alerts.triggeredAt' | transloco }}</th>
+              <th pSortableColumn="triggered_at">
+                {{ 'inventory.alerts.triggeredAt' | transloco }}
+                <p-sort-icon field="triggered_at" />
+              </th>
               <th>{{ 'admin.common.statusLabel' | transloco }}</th>
               <th></th>
             </tr>
@@ -276,8 +283,9 @@ export class AlertsPage {
   );
 
   protected readonly alerts = new CursorList<StockAlert>((cursor) =>
-    this.api.alerts(this.scope.branchId(), this.status(), cursor),
+    this.api.alerts(this.scope.branchId(), this.status(), cursor, this.sort.param()),
   );
+  protected readonly sort = new ListSort(['triggered_at'], () => this.alerts.reset());
 
   constructor() {
     effect(() => {

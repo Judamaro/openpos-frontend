@@ -94,14 +94,21 @@ import { UsersStore } from '../state/users.store';
     <div class="panel">
       <p-table
         [value]="store.list.items()"
+        [lazy]="true"
+        [lazyLoadOnInit]="false"
+        (onLazyLoad)="store.sort.apply($event)"
         dataKey="id"
         styleClass="stack-table"
         [loading]="store.list.loading() && !store.list.items().length"
       >
         <ng-template #header>
           <tr>
-            <th>{{ 'admin.users.username' | transloco }}</th>
-            <th>{{ 'admin.users.fullName' | transloco }}</th>
+            <th pSortableColumn="username">
+              {{ 'admin.users.username' | transloco }} <p-sort-icon field="username" />
+            </th>
+            <th pSortableColumn="full_name">
+              {{ 'admin.users.fullName' | transloco }} <p-sort-icon field="full_name" />
+            </th>
             <th>{{ 'admin.users.roles' | transloco }}</th>
             <th>{{ 'admin.users.statusLabel' | transloco }}</th>
             <th>{{ 'admin.users.lastLogin' | transloco }}</th>

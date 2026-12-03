@@ -30,6 +30,7 @@ import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.componen
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
 import { StatusTagComponent } from '@shared/ui/status-tag/status-tag.component';
 import { CursorList } from '@shared/state/cursor-list';
+import { ListSort } from '@shared/state/list-sort';
 import { saveResponse } from '@shared/util/download';
 import { CategoriesApi } from '../data/categories.api';
 import { Product, ProductListQuery } from '../data/models';
@@ -121,16 +122,25 @@ type StatusFilter = ProductListQuery['status'];
     <div class="panel">
       <p-table
         [value]="list.items()"
+        [lazy]="true"
+        [lazyLoadOnInit]="false"
+        (onLazyLoad)="sort.apply($event)"
         dataKey="id"
         styleClass="stack-table"
         [loading]="list.loading()"
       >
         <ng-template #header>
           <tr>
-            <th>{{ 'catalog.products.sku' | transloco }}</th>
-            <th>{{ 'catalog.products.name' | transloco }}</th>
+            <th pSortableColumn="sku">
+              {{ 'catalog.products.sku' | transloco }} <p-sort-icon field="sku" />
+            </th>
+            <th pSortableColumn="name">
+              {{ 'catalog.products.name' | transloco }} <p-sort-icon field="name" />
+            </th>
             <th>{{ 'catalog.products.category' | transloco }}</th>
-            <th class="num">{{ 'catalog.products.price' | transloco }}</th>
+            <th class="num" pSortableColumn="price">
+              {{ 'catalog.products.price' | transloco }} <p-sort-icon field="price" />
+            </th>
             <th>{{ 'admin.common.statusLabel' | transloco }}</th>
             <th></th>
           </tr>
@@ -268,8 +278,15 @@ export class ProductsPage implements OnInit {
   );
 
   protected readonly list = new CursorList<Product>((cursor) =>
-    this.api.list({ q: this.q(), status: this.status(), category: this.category(), cursor }),
+    this.api.list({
+      q: this.q(),
+      status: this.status(),
+      category: this.category(),
+      cursor,
+      sort: this.sort.param(),
+    }),
   );
+  protected readonly sort = new ListSort(['name', 'sku', 'price'], () => this.list.reset());
 
   private readonly paths = computed(() => {
     const map = new Map<string, string>();

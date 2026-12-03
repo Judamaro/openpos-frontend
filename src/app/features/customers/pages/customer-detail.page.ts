@@ -24,6 +24,7 @@ import { DateTzPipe } from '@shared/pipes/date-tz.pipe';
 import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { QtyPipe } from '@shared/pipes/qty.pipe';
 import { CursorList } from '@shared/state/cursor-list';
+import { ListSort } from '@shared/state/list-sort';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
 import { StatusTagComponent } from '@shared/ui/status-tag/status-tag.component';
@@ -194,6 +195,9 @@ import { CustomerFormDialogComponent } from '../components/customer-form-dialog.
         <h2>{{ 'customers.history.title' | transloco }}</h2>
         <p-table
           [value]="history.items()"
+          [lazy]="true"
+          [lazyLoadOnInit]="false"
+          (onLazyLoad)="historySort.apply($event)"
           dataKey="sale_id"
           styleClass="stack-table"
           [loading]="history.loading()"
@@ -201,9 +205,15 @@ import { CustomerFormDialogComponent } from '../components/customer-form-dialog.
         >
           <ng-template #header>
             <tr>
-              <th>{{ 'salesHistory.cols.ticket' | transloco }}</th>
-              <th>{{ 'salesHistory.cols.date' | transloco }}</th>
-              <th class="num">{{ 'salesHistory.cols.total' | transloco }}</th>
+              <th pSortableColumn="ticket_number">
+                {{ 'salesHistory.cols.ticket' | transloco }} <p-sort-icon field="ticket_number" />
+              </th>
+              <th pSortableColumn="completed_at">
+                {{ 'salesHistory.cols.date' | transloco }} <p-sort-icon field="completed_at" />
+              </th>
+              <th class="num" pSortableColumn="total">
+                {{ 'salesHistory.cols.total' | transloco }} <p-sort-icon field="total" />
+              </th>
               <th>{{ 'salesHistory.cols.status' | transloco }}</th>
             </tr>
           </ng-template>
@@ -360,7 +370,10 @@ export class CustomerDetailPage implements OnInit {
   protected readonly exporting = signal(false);
 
   protected readonly history = new CursorList<CustomerSale>((cursor) =>
-    this.api.sales(this.id(), { cursor, limit: 20 }),
+    this.api.sales(this.id(), { cursor, limit: 20, sort: this.historySort.param() }),
+  );
+  protected readonly historySort = new ListSort(['ticket_number', 'completed_at', 'total'], () =>
+    this.history.reset(),
   );
 
   private readonly editable = computed(() => {

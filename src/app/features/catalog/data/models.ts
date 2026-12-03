@@ -229,6 +229,8 @@ export interface ProductListQuery {
   category?: string | null;
   cursor?: string | null;
   limit?: number;
+  /** `?sort=` (name, sku, price, created_at, updated_at; `-` = descending). */
+  sort?: string | null;
 }
 
 /* ---------- imports ---------- */

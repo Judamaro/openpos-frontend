@@ -20,8 +20,15 @@ const OPTS = { skipErrorToast: true } as const;
 export class BackupsApi {
   private readonly api = inject(ApiClient);
 
-  list(cursor: string | null, limit = 25): Observable<CursorPage<Backup>> {
-    return this.api.get<CursorPage<Backup>>('/backups', { params: { cursor, limit }, ...OPTS });
+  list(
+    cursor: string | null,
+    limit = 25,
+    sort: string | null = null,
+  ): Observable<CursorPage<Backup>> {
+    return this.api.get<CursorPage<Backup>>('/backups', {
+      params: { cursor, limit, sort },
+      ...OPTS,
+    });
   }
 
   /** 201; 409 BACKUP_IN_PROGRESS / BACKUP_NOT_CONFIGURED. */

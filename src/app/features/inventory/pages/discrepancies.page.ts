@@ -25,6 +25,7 @@ import { DateTzPipe } from '@shared/pipes/date-tz.pipe';
 import { QtyPipe } from '@shared/pipes/qty.pipe';
 import { BranchScope } from '@shared/state/branch-scope';
 import { CursorList } from '@shared/state/cursor-list';
+import { ListSort } from '@shared/state/list-sort';
 import { BranchSelectComponent } from '@shared/ui/branch-select/branch-select.component';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
@@ -79,6 +80,9 @@ import { DiscrepancyStatus, StockDiscrepancy } from '../data/models';
     <div class="panel">
       <p-table
         [value]="list.items()"
+        [lazy]="true"
+        [lazyLoadOnInit]="false"
+        (onLazyLoad)="sort.apply($event)"
         dataKey="id"
         styleClass="stack-table"
         [loading]="list.loading()"
@@ -90,7 +94,9 @@ import { DiscrepancyStatus, StockDiscrepancy } from '../data/models';
             <th>{{ 'inventory.stock.name' | transloco }}</th>
             <th class="num">{{ 'inventory.discrepancies.short' | transloco }}</th>
             <th>{{ 'inventory.discrepancies.sale' | transloco }}</th>
-            <th>{{ 'inventory.adjustments.date' | transloco }}</th>
+            <th pSortableColumn="created_at">
+              {{ 'inventory.adjustments.date' | transloco }} <p-sort-icon field="created_at" />
+            </th>
             <th>{{ 'admin.common.statusLabel' | transloco }}</th>
             <th></th>
           </tr>
@@ -244,8 +250,9 @@ export class DiscrepanciesPage {
   );
 
   protected readonly list = new CursorList<StockDiscrepancy>((cursor) =>
-    this.api.discrepancies(this.scope.branchId(), this.status(), cursor),
+    this.api.discrepancies(this.scope.branchId(), this.status(), cursor, this.sort.param()),
   );
+  protected readonly sort = new ListSort(['created_at'], () => this.list.reset());
 
   constructor() {
     effect(() => {

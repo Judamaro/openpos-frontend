@@ -35,6 +35,7 @@ export class InventoryApi {
     low: boolean;
     q: string;
     cursor: string | null;
+    sort?: string | null;
   }): Observable<CursorPage<StockLevel>> {
     return this.api.get<CursorPage<StockLevel>>('/stock', {
       params: {
@@ -43,6 +44,7 @@ export class InventoryApi {
         q: q.q.trim(),
         cursor: q.cursor,
         limit: PAGE,
+        sort: q.sort,
       },
       ...OPTS,
     });
@@ -52,9 +54,10 @@ export class InventoryApi {
     variantId: string,
     branchId: string | null,
     cursor: string | null,
+    sort: string | null = null,
   ): Observable<CursorPage<StockMovement>> {
     return this.api.get<CursorPage<StockMovement>>(`/stock/${variantId}/movements`, {
-      params: { branch_id: branchId, cursor, limit: PAGE },
+      params: { branch_id: branchId, cursor, limit: PAGE, sort },
       ...OPTS,
     });
   }
@@ -100,9 +103,10 @@ export class InventoryApi {
     branchId: string | null,
     status: AdjustmentStatus | '',
     cursor: string | null,
+    sort: string | null = null,
   ): Observable<CursorPage<StockAdjustment>> {
     return this.api.get<CursorPage<StockAdjustment>>('/stock-adjustments', {
-      params: { branch_id: branchId, status, cursor, limit: PAGE },
+      params: { branch_id: branchId, status, cursor, limit: PAGE, sort },
       ...OPTS,
     });
   }
@@ -165,9 +169,10 @@ export class InventoryApi {
     branchId: string | null,
     status: AlertStatus,
     cursor: string | null,
+    sort: string | null = null,
   ): Observable<CursorPage<StockAlert>> {
     return this.api.get<CursorPage<StockAlert>>('/stock-alerts', {
-      params: { branch_id: branchId, status, cursor, limit: PAGE },
+      params: { branch_id: branchId, status, cursor, limit: PAGE, sort },
       ...OPTS,
     });
   }
@@ -180,9 +185,10 @@ export class InventoryApi {
     branchId: string | null,
     status: DiscrepancyStatus,
     cursor: string | null,
+    sort: string | null = null,
   ): Observable<CursorPage<StockDiscrepancy>> {
     return this.api.get<CursorPage<StockDiscrepancy>>('/stock-discrepancies', {
-      params: { branch_id: branchId, status, cursor, limit: PAGE },
+      params: { branch_id: branchId, status, cursor, limit: PAGE, sort },
       ...OPTS,
     });
   }

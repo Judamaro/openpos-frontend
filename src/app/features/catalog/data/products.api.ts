@@ -29,6 +29,7 @@ export class ProductsApi {
         'filter[category]': q.category,
         cursor: q.cursor,
         limit: q.limit ?? 25,
+        sort: q.sort,
       },
       ...OPTS,
     });

@@ -6,7 +6,9 @@ import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import { firstValueFrom } from 'rxjs';
+import { isInvalidCursor } from '@core/api/pagination';
 import { apiErrorMessage } from '@shared/forms/api-error-message';
+import { ListSort } from '@shared/state/list-sort';
 import { DateTzPipe } from '@shared/pipes/date-tz.pipe';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
@@ -55,6 +57,9 @@ import { Backup } from '../data/platform.models';
     <div class="panel">
       <p-table
         [value]="items()"
+        [lazy]="true"
+        [lazyLoadOnInit]="false"
+        (onLazyLoad)="sort.apply($event)"
         dataKey="id"
         styleClass="stack-table"
         [loading]="loading()"
@@ -62,7 +67,9 @@ import { Backup } from '../data/platform.models';
       >
         <ng-template #header>
           <tr>
-            <th scope="col">{{ 'admin.backups.cols.started' | transloco }}</th>
+            <th scope="col" pSortableColumn="started_at">
+              {{ 'admin.backups.cols.started' | transloco }} <p-sort-icon field="started_at" />
+            </th>
             <th scope="col">{{ 'admin.backups.cols.kind' | transloco }}</th>
             <th scope="col">{{ 'admin.backups.cols.status' | transloco }}</th>
             <th scope="col">{{ 'admin.backups.cols.size' | transloco }}</th>
@@ -181,6 +188,7 @@ export class BackupsPage implements OnInit {
 
   protected readonly items = signal<Backup[]>([]);
   protected readonly nextCursor = signal<string | null>(null);
+  protected readonly sort = new ListSort(['started_at'], () => void this.load(false));
   protected readonly loading = signal(false);
   protected readonly creating = signal(false);
   protected readonly downloading = signal<string | null>(null);
@@ -196,11 +204,18 @@ export class BackupsPage implements OnInit {
     if (this.loading()) return;
     this.loading.set(true);
     try {
-      const page = await firstValueFrom(this.api.list(more ? this.nextCursor() : null));
+      const page = await firstValueFrom(
+        this.api.list(more ? this.nextCursor() : null, 25, this.sort.param()),
+      );
       this.items.update((cur) => (more ? [...cur, ...page.data] : page.data));
       this.nextCursor.set(page.next_cursor);
       this.error.set(null);
     } catch (e) {
+      if (more && isInvalidCursor(e)) {
+        this.loading.set(false);
+        await this.load(false);
+        return;
+      }
       this.error.set(apiErrorMessage(this.i18n, e));
     } finally {
       this.loading.set(false);

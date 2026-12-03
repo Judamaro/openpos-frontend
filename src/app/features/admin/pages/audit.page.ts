@@ -20,7 +20,9 @@ import { AuthStore } from '@core/auth/auth.store';
 import { BusinessSettingsStore } from '@core/settings/business-settings.store';
 import { ExportJobPoller } from '@shared/exports/export-job-poller';
 import { ExportStatusComponent } from '@shared/exports/export-status.component';
+import { isInvalidCursor } from '@core/api/pagination';
 import { apiErrorMessage } from '@shared/forms/api-error-message';
+import { ListSort } from '@shared/state/list-sort';
 import { DateTzPipe } from '@shared/pipes/date-tz.pipe';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
@@ -234,6 +236,9 @@ import { UsersApi } from '../data/users.api';
     <div class="panel">
       <p-table
         [value]="items()"
+        [lazy]="true"
+        [lazyLoadOnInit]="false"
+        (onLazyLoad)="sort.apply($event)"
         dataKey="id"
         styleClass="stack-table"
         [loading]="loading()"
@@ -242,7 +247,9 @@ import { UsersApi } from '../data/users.api';
       >
         <ng-template #header>
           <tr>
-            <th scope="col">{{ 'admin.audit.cols.when' | transloco }}</th>
+            <th scope="col" pSortableColumn="created_at">
+              {{ 'admin.audit.cols.when' | transloco }} <p-sort-icon field="created_at" />
+            </th>
             <th scope="col">{{ 'admin.audit.cols.actor' | transloco }}</th>
             <th scope="col">{{ 'admin.audit.cols.action' | transloco }}</th>
             <th scope="col">{{ 'admin.audit.cols.entity' | transloco }}</th>
@@ -358,6 +365,7 @@ export class AuditPage implements OnInit {
   private applied: AuditFilters = { ...EMPTY_AUDIT_FILTERS };
   protected readonly items = signal<AuditEntry[]>([]);
   protected readonly nextCursor = signal<string | null>(null);
+  protected readonly sort = new ListSort(['created_at'], () => void this.run(false));
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly users = signal<AdminUser[]>([]);
@@ -420,11 +428,18 @@ export class AuditPage implements OnInit {
         this.api.list(
           buildAuditParams(this.applied, this.settings.timezone()),
           more ? this.nextCursor() : null,
+          50,
+          this.sort.param(),
         ),
       );
       this.items.update((cur) => (more ? [...cur, ...page.data] : page.data));
       this.nextCursor.set(page.next_cursor);
     } catch (e) {
+      if (more && isInvalidCursor(e)) {
+        this.loading.set(false);
+        await this.run(false);
+        return;
+      }
       this.error.set(apiErrorMessage(this.i18n, e));
     } finally {
       this.loading.set(false);

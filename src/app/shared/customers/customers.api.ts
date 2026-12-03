@@ -51,7 +51,7 @@ export class CustomersApi {
   /** `GET /customers/{id}/sales` (newest first; cursor pagination). */
   sales(id: string, q: CustomerSalesQuery = {}): Observable<CursorPage<CustomerSale>> {
     return this.api.get<CursorPage<CustomerSale>>(`/customers/${id}/sales`, {
-      params: { from: q.from, to: q.to, cursor: q.cursor, limit: q.limit },
+      params: { from: q.from, to: q.to, cursor: q.cursor, limit: q.limit, sort: q.sort },
       ...QUIET,
     });
   }
