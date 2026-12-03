@@ -8,6 +8,7 @@ import { SystemApi, SystemVersion, shortCommit } from './system.api';
 describe('SystemApi', () => {
   let http: HttpTestingController;
   beforeEach(() => {
+    sessionStorage.clear();
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
@@ -33,6 +34,16 @@ describe('SystemApi', () => {
       .subscribe((v) => (got = v));
     http.expectOne('/system/version').flush(null, { status: 502, statusText: 'Bad Gateway' });
     expect(got).toBeNull();
+  });
+
+  it('is cached for the tab: a second read makes no request', () => {
+    const api = TestBed.inject(SystemApi);
+    api.version().subscribe();
+    http.expectOne('/system/version').flush({ version: '0.2.0', commit: null, api_version: 'v1' });
+    let got: SystemVersion | null = null;
+    api.version().subscribe((v) => (got = v));
+    http.expectNone('/system/version');
+    expect(got).toEqual({ version: '0.2.0', commit: null, api_version: 'v1' });
   });
 
   it('shortens commits', () => {

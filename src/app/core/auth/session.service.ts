@@ -3,13 +3,15 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, firstValueFrom, map, of, tap } from 'rxjs';
 import { ApiClient } from '@core/api/api-client';
-import { isApiError } from '@core/api/problem';
+import { isApiError, isTransientError } from '@core/api/problem';
 import { TerminalStore } from '@core/terminal/terminal.store';
 import { AuthTokens, Cashier } from './auth.models';
 import { AuthStore } from './auth.store';
 import { landingUrl } from './landing';
 
 const LAST_USER_KEY = 'openpos.lastUser';
+/** Longest `Retry-After` the start-up waits for before giving up on restoring the session for now. */
+const MAX_RESTORE_WAIT_S = 10;
 
 /** Sign-in / sign-out flows (password, PIN, switch cashier, lock) on top of `AuthStore`. */
 @Injectable({ providedIn: 'root' })
@@ -111,14 +113,26 @@ export class SessionService {
       .subscribe((b) => this.branchName.set(b?.name ?? null));
   }
 
-  /** Restores the session from the stored refresh token (app initializer). */
+  /**
+   * Restores the session from the stored refresh token (app initializer). Rate limited, it waits for `Retry-After`
+   * (up to {@link MAX_RESTORE_WAIT_S} s) and tries once more. Offline, rate limited or a server error keeps the token
+   * (a later request refreshes it); only a rejected token ends the session.
+   */
   async restore(): Promise<void> {
     if (!this.auth.refreshToken()) return;
-    try {
-      await firstValueFrom(this.auth.refresh());
-    } catch (e) {
-      // Offline (status 0): keep the token and retry lazily. Anything else means the session is gone.
-      if (!(isApiError(e) && e.status === 0)) this.auth.clearSession();
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await firstValueFrom(this.auth.refresh());
+        return;
+      } catch (e) {
+        const wait = isApiError(e) && e.status === 429 ? (e.retryAfter ?? 1) : null;
+        if (attempt === 0 && wait !== null && wait <= MAX_RESTORE_WAIT_S) {
+          await new Promise((r) => setTimeout(r, wait * 1000));
+          continue;
+        }
+        if (!isTransientError(e)) this.auth.clearSession();
+        return;
+      }
     }
   }
 
