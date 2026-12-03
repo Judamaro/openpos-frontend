@@ -10,6 +10,7 @@ import {
   untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
@@ -56,7 +57,17 @@ export function importRowName(r: Pick<ImportRow, 'values'>): string {
       />
     </div>
     @if (list.error()) {
-      <p-message severity="error">{{ 'admin.common.loadError' | transloco }}</p-message>
+      <p-message severity="error">
+        <span>{{ 'admin.common.loadError' | transloco }}</span>
+        <p-button
+          size="small"
+          severity="secondary"
+          [text]="true"
+          [label]="'catalog.import.rows.retry' | transloco"
+          data-testid="import-rows-retry"
+          (onClick)="list.reset()"
+        />
+      </p-message>
     }
     <p-table
       [value]="list.items()"
@@ -161,6 +172,9 @@ export function importRowName(r: Pick<ImportRow, 'values'>): string {
 export class ImportRowsComponent {
   private readonly api = inject(ImportsApi);
   private readonly i18n = inject(TranslocoService);
+  private readonly lang = toSignal(this.i18n.langChanges$, {
+    initialValue: this.i18n.getActiveLang(),
+  });
 
   readonly jobId = input.required<string>();
   /** Filter to start with: the rows that need attention when there are any. */
@@ -169,12 +183,13 @@ export class ImportRowsComponent {
   protected readonly status = signal<ImportRowStatus | 'ALL'>('ALL');
   protected readonly name = importRowName;
 
-  protected readonly filterOptions = computed(() =>
-    (['ALL', 'ERROR', 'WARNING', 'VALID'] as const).map((value) => ({
+  protected readonly filterOptions = computed(() => {
+    this.lang();
+    return (['ALL', 'ERROR', 'WARNING', 'VALID'] as const).map((value) => ({
       value,
       label: this.i18n.translate(`catalog.import.rows.filters.${value}`),
-    })),
-  );
+    }));
+  });
 
   protected readonly list = new CursorList<ImportRow>((cursor) => {
     const s = this.status();

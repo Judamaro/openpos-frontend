@@ -32,8 +32,15 @@ export class UsersStore {
     this.list.reset();
   }
 
-  /** Inserts a freshly created user at the top, or refreshes the row after an edit. */
+  /**
+   * Inserts a freshly created user at the top, or refreshes the row after an edit. With a column sort chosen the
+   * server decides where it goes, so the list is reloaded.
+   */
   upsert(user: AdminUser): void {
+    if (this.sort.param()) {
+      this.list.reset();
+      return;
+    }
     const exists = this.list.items().some((u) => u.id === user.id);
     if (exists) this.list.replace((u) => u.id === user.id, user);
     else this.list.items.update((l) => [user, ...l]);

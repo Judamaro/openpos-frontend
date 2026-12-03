@@ -2,6 +2,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { SKIP_AUTH } from './api-context';
 import { SystemApi, SystemVersion, shortCommit } from './system.api';
 
 describe('SystemApi', () => {
@@ -19,9 +20,9 @@ describe('SystemApi', () => {
     TestBed.inject(SystemApi)
       .version()
       .subscribe((v) => (got = v));
-    http
-      .expectOne('/system/version')
-      .flush({ version: '0.1.0', commit: '23474c0abcdef', api_version: 'v1' });
+    const req = http.expectOne('/system/version');
+    expect(req.request.context.get(SKIP_AUTH)).toBe(true);
+    req.flush({ version: '0.1.0', commit: '23474c0abcdef', api_version: 'v1' });
     expect(got).toEqual({ version: '0.1.0', commit: '23474c0', api_version: 'v1' });
   });
 

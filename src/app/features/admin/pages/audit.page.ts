@@ -392,12 +392,12 @@ export class AuditPage implements OnInit {
 
   protected search(): void {
     if (this.rangeError()) return;
-    void this.run(false);
+    void this.run(false, true);
   }
 
   protected clear(): void {
     this.filters.set({ ...EMPTY_AUDIT_FILTERS });
-    void this.run(false);
+    void this.run(false, true);
   }
 
   protected loadMore(): void {
@@ -415,12 +415,19 @@ export class AuditPage implements OnInit {
     this.detailOpen.set(true);
   }
 
-  private async run(more: boolean): Promise<void> {
+  /**
+   * Loads a page with the applied filters. Only Search and Clear pass `commit` to apply the draft filters; a sort
+   * change or a cursor recovery reloads the same scope. A sort changed while the request was in flight discards its
+   * result and reloads the first page with the newest sort.
+   */
+  private async run(more: boolean, commit = false): Promise<void> {
     if (this.loading()) return;
-    if (!more) {
+    if (commit) {
       this.applied = { ...this.filters() };
       this.verification.set(null);
     }
+    const sort = this.sort.param();
+    let reload = false;
     this.loading.set(true);
     this.error.set(null);
     try {
@@ -429,21 +436,22 @@ export class AuditPage implements OnInit {
           buildAuditParams(this.applied, this.settings.timezone()),
           more ? this.nextCursor() : null,
           50,
-          this.sort.param(),
+          sort,
         ),
       );
-      this.items.update((cur) => (more ? [...cur, ...page.data] : page.data));
-      this.nextCursor.set(page.next_cursor);
-    } catch (e) {
-      if (more && isInvalidCursor(e)) {
-        this.loading.set(false);
-        await this.run(false);
-        return;
+      if (sort !== this.sort.param()) {
+        reload = true;
+      } else {
+        this.items.update((cur) => (more ? [...cur, ...page.data] : page.data));
+        this.nextCursor.set(page.next_cursor);
       }
-      this.error.set(apiErrorMessage(this.i18n, e));
+    } catch (e) {
+      if (sort !== this.sort.param() || (more && isInvalidCursor(e))) reload = true;
+      else this.error.set(apiErrorMessage(this.i18n, e));
     } finally {
       this.loading.set(false);
     }
+    if (reload) await this.run(false);
   }
 
   protected async verify(): Promise<void> {

@@ -19,11 +19,16 @@ export function shortCommit(commit: string | null | undefined): string | null {
 export class SystemApi {
   private readonly api = inject(ApiClient);
 
-  /** The server version, or null when it cannot be read (the UI just omits it). */
+  /**
+   * The server version, or null when it cannot be read (the UI just omits it). Public endpoint: it skips the auth
+   * interceptor so a 401 here can never end the session.
+   */
   version(): Observable<SystemVersion | null> {
-    return this.api.get<SystemVersion>('/system/version', { skipErrorToast: true }).pipe(
-      map((v) => ({ ...v, commit: shortCommit(v.commit) })),
-      catchError(() => of(null)),
-    );
+    return this.api
+      .get<SystemVersion>('/system/version', { skipErrorToast: true, skipAuth: true })
+      .pipe(
+        map((v) => ({ ...v, commit: shortCommit(v.commit) })),
+        catchError(() => of(null)),
+      );
   }
 }

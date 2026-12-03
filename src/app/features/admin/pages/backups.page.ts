@@ -200,26 +200,28 @@ export class BackupsPage implements OnInit {
     void this.load(false);
   }
 
+  /** A sort changed while the request was in flight discards its result and reloads the first page with the newest sort. */
   protected async load(more: boolean): Promise<void> {
     if (this.loading()) return;
+    const sort = this.sort.param();
+    let reload = false;
     this.loading.set(true);
     try {
-      const page = await firstValueFrom(
-        this.api.list(more ? this.nextCursor() : null, 25, this.sort.param()),
-      );
-      this.items.update((cur) => (more ? [...cur, ...page.data] : page.data));
-      this.nextCursor.set(page.next_cursor);
-      this.error.set(null);
-    } catch (e) {
-      if (more && isInvalidCursor(e)) {
-        this.loading.set(false);
-        await this.load(false);
-        return;
+      const page = await firstValueFrom(this.api.list(more ? this.nextCursor() : null, 25, sort));
+      if (sort !== this.sort.param()) {
+        reload = true;
+      } else {
+        this.items.update((cur) => (more ? [...cur, ...page.data] : page.data));
+        this.nextCursor.set(page.next_cursor);
+        this.error.set(null);
       }
-      this.error.set(apiErrorMessage(this.i18n, e));
+    } catch (e) {
+      if (sort !== this.sort.param() || (more && isInvalidCursor(e))) reload = true;
+      else this.error.set(apiErrorMessage(this.i18n, e));
     } finally {
       this.loading.set(false);
     }
+    if (reload) await this.load(false);
   }
 
   protected async create(): Promise<void> {
@@ -228,7 +230,9 @@ export class BackupsPage implements OnInit {
     this.error.set(null);
     try {
       const b = await firstValueFrom(this.api.create());
-      this.items.update((cur) => [b, ...cur.filter((x) => x.id !== b.id)]);
+      // Newest first (default or -started_at): it goes on top. Oldest first: its place is on a later page, so reload.
+      if (this.sort.param() === 'started_at') void this.load(false);
+      else this.items.update((cur) => [b, ...cur.filter((x) => x.id !== b.id)]);
       this.toast.add({
         severity: 'success',
         summary: this.i18n.translate('admin.backups.created'),

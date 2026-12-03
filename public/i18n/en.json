@@ -1098,7 +1098,8 @@
           "UPDATE": "Update",
           "UNCHANGED": "Unchanged",
           "INVALID": "Will not be applied"
-        }
+        },
+        "retry": "Retry"
       }
     }
   },
