@@ -47,6 +47,19 @@ function fakeUsbDevice(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function fakePort(info: object = { usbVendorId: 0x0416, usbProductId: 0x5011 }) {
+  const write = vi.fn().mockResolvedValue(undefined);
+  const close = vi.fn().mockResolvedValue(undefined);
+  const releaseLock = vi.fn();
+  const port = {
+    getInfo: () => info,
+    open: vi.fn().mockResolvedValue(undefined),
+    close: vi.fn().mockResolvedValue(undefined),
+    writable: { getWriter: () => ({ write, close, releaseLock }) },
+  };
+  return { port, write, close, releaseLock };
+}
+
 function setNavigator(key: 'usb' | 'serial', value: unknown): void {
   Object.defineProperty(navigator, key, { value, configurable: true });
 }
@@ -146,14 +159,7 @@ describe('DirectPrinter', () => {
   });
 
   it('writes to the serial port at the configured baud rate', async () => {
-    const write = vi.fn().mockResolvedValue(undefined);
-    const releaseLock = vi.fn();
-    const port = {
-      getInfo: () => ({ usbVendorId: 0x0416, usbProductId: 0x5011 }),
-      open: vi.fn().mockResolvedValue(undefined),
-      close: vi.fn().mockResolvedValue(undefined),
-      writable: { getWriter: () => ({ write, ready: Promise.resolve(), releaseLock }) },
-    };
+    const { port, write, close, releaseLock } = fakePort();
     setNavigator('serial', { getPorts: vi.fn().mockResolvedValue([port]) });
     const p = TestBed.inject(DirectPrinter);
     p.save({ ...CONFIG, connection: 'SERIAL', baud_rate: 19200 });
@@ -162,7 +168,68 @@ describe('DirectPrinter', () => {
 
     expect(port.open).toHaveBeenCalledWith({ baudRate: 19200 });
     expect(write).toHaveBeenCalledWith(new Uint8Array([1, 2, 3]));
-    expect(releaseLock).toHaveBeenCalled();
-    expect(port.close).toHaveBeenCalled();
+    // The writer is closed (flushed) before its lock is released and the port closed.
+    expect(close.mock.invocationCallOrder[0]).toBeLessThan(releaseLock.mock.invocationCallOrder[0]);
+    expect(releaseLock.mock.invocationCallOrder[0]).toBeLessThan(
+      port.close.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('asks for a new link when the saved serial ids match several ports', async () => {
+    setNavigator('serial', {
+      getPorts: vi.fn().mockResolvedValue([fakePort().port, fakePort().port]),
+    });
+    const p = TestBed.inject(DirectPrinter);
+    p.save({ ...CONFIG, connection: 'SERIAL' });
+    await expect(p.send(new Uint8Array([1]))).rejects.toMatchObject({ code: 'relink' });
+  });
+
+  it('never guesses a serial port without USB ids after a reload', async () => {
+    const { port } = fakePort({});
+    setNavigator('serial', { getPorts: vi.fn().mockResolvedValue([port]) });
+    const p = TestBed.inject(DirectPrinter);
+    p.save({
+      ...CONFIG,
+      connection: 'SERIAL',
+      device: { vendorId: null, productId: null, label: 'Serial' },
+    });
+    await expect(p.send(new Uint8Array([1]))).rejects.toMatchObject({ code: 'relink' });
+    expect(port.open).not.toHaveBeenCalled();
+  });
+
+  it('writes to the exact serial port picked in this tab, even among twins', async () => {
+    const picked = fakePort();
+    const twin = fakePort();
+    setNavigator('serial', {
+      requestPort: vi.fn().mockResolvedValue(picked.port),
+      getPorts: vi.fn().mockResolvedValue([twin.port, picked.port]),
+    });
+    const p = TestBed.inject(DirectPrinter);
+    const device = await p.pick('SERIAL');
+    p.save({ ...CONFIG, connection: 'SERIAL', device });
+
+    await p.send(new Uint8Array([7]));
+
+    expect(picked.write).toHaveBeenCalled();
+    expect(twin.port.open).not.toHaveBeenCalled();
+  });
+
+  it('refuses to link a USB device without serial number when a twin is granted', async () => {
+    const chosen = fakeUsbDevice();
+    setNavigator('usb', {
+      requestDevice: vi.fn().mockResolvedValue(chosen),
+      getDevices: vi.fn().mockResolvedValue([chosen, fakeUsbDevice()]),
+    });
+    const p = TestBed.inject(DirectPrinter);
+    await expect(p.pick('USB')).rejects.toMatchObject({ code: 'ambiguous' });
+  });
+
+  it('fails instead of picking one of two USB twins after a reload', async () => {
+    setNavigator('usb', {
+      getDevices: vi.fn().mockResolvedValue([fakeUsbDevice(), fakeUsbDevice()]),
+    });
+    const p = TestBed.inject(DirectPrinter);
+    p.save(CONFIG);
+    await expect(p.send(new Uint8Array([1]))).rejects.toMatchObject({ code: 'relink' });
   });
 });

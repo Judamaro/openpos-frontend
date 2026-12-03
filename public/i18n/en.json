@@ -1542,7 +1542,8 @@
       "title": "Sale completed",
       "print": "Print",
       "newSale": "New sale",
-      "printFailed": "The receipt could not be printed"
+      "printFailed": "The receipt could not be printed",
+      "printInBrowser": "Print with the browser"
     }
   },
   "receipt": {
@@ -1584,6 +1585,8 @@
         "unsupported": "This browser cannot print directly.",
         "notConfigured": "This computer has no linked printer.",
         "deviceMissing": "The linked device was not found. Check that it is plugged in and on, or link it again.",
+        "ambiguous": "More than one identical device is connected and this one has no serial number: leave only the one you want plugged in and link it again.",
+        "relink": "The linked device cannot be recognised for sure. Link it again in Administration › Printers and templates.",
         "noEndpoint": "The USB device has no output to print to.",
         "cancelled": "Device selection was cancelled.",
         "io": "The printer did not respond: {{detail}}"

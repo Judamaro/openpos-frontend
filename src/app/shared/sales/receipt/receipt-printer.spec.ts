@@ -49,7 +49,10 @@ describe('ReceiptPrinter (direct ESC/POS)', () => {
     const printer = TestBed.inject(ReceiptPrinter);
     const done = printer.print('s1', null);
     const report = await flushReceipt('/sales/s1/receipt', 'GET');
-    expect(send).toHaveBeenCalledWith(new Uint8Array([0x1b, 0x40]));
+    expect(send).toHaveBeenCalledWith(
+      new Uint8Array([0x1b, 0x40]),
+      expect.objectContaining({ printer_id: 'p1' }),
+    );
     expect(report.request.body).toEqual({ status: 'PRINTED', printer_id: 'p1' });
     report.flush({});
     await expect(done).resolves.toEqual({ ok: true });

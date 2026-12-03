@@ -4,7 +4,11 @@ import { Injectable, computed, inject } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import { Observable, firstValueFrom } from 'rxjs';
 import { apiErrorMessage } from '@shared/forms/api-error-message';
-import { DirectPrintError, DirectPrinter } from '@shared/printing/direct-printer';
+import {
+  DirectPrintError,
+  DirectPrinter,
+  LocalPrinterConfig,
+} from '@shared/printing/direct-printer';
 import { SalesApi } from '../sales.api';
 
 const ROOT_ID = 'receipt-print-root';
@@ -45,7 +49,7 @@ export class ReceiptPrinter {
   ): Promise<PrintOutcome> {
     const config = this.direct.config();
     if (config && this.isDirect()) {
-      return this.printDirect(saleId, this.sales.receiptEscPos(saleId, config.printer_id));
+      return this.printDirect(saleId, config, this.sales.receiptEscPos(saleId, config.printer_id));
     }
     return receiptEl
       ? this.printInBrowser(saleId, receiptEl, paperWidthMm)
@@ -80,11 +84,15 @@ export class ReceiptPrinter {
     const config = this.direct.config();
     if (!config)
       return { ok: false, detail: this.i18n.translate('printing.direct.errors.notConfigured') };
-    return this.printDirect(saleId, this.sales.reprintEscPos(saleId, config.printer_id));
+    return this.printDirect(saleId, config, this.sales.reprintEscPos(saleId, config.printer_id));
   }
 
-  private async printDirect(saleId: string, bytes$: Observable<Uint8Array>): Promise<PrintOutcome> {
-    const printerId = this.direct.config()?.printer_id;
+  /** `config` is read once by the caller, so the rendering, the device and the report name the same printer. */
+  private async printDirect(
+    saleId: string,
+    config: LocalPrinterConfig,
+    bytes$: Observable<Uint8Array>,
+  ): Promise<PrintOutcome> {
     let bytes: Uint8Array;
     try {
       bytes = await firstValueFrom(bytes$);
@@ -94,14 +102,14 @@ export class ReceiptPrinter {
     }
     let error: string | null = null;
     try {
-      await this.direct.send(bytes);
+      await this.direct.send(bytes, config);
     } catch (e) {
       error =
         e instanceof DirectPrintError
           ? this.i18n.translate(`printing.direct.errors.${e.code}`, { detail: e.message })
           : String(e);
     }
-    await this.report(saleId, error, printerId);
+    await this.report(saleId, error, config.printer_id);
     return error === null ? { ok: true } : { ok: false, detail: error };
   }
 

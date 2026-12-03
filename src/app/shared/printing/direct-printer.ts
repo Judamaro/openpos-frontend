@@ -86,7 +86,14 @@ type NavigatorWithDevices = Navigator & { usb?: Usb; serial?: Serial };
 export class DirectPrintError extends Error {
   constructor(
     readonly code:
-      'unsupported' | 'notConfigured' | 'deviceMissing' | 'noEndpoint' | 'cancelled' | 'io',
+      | 'unsupported'
+      | 'notConfigured'
+      | 'deviceMissing'
+      | 'ambiguous'
+      | 'relink'
+      | 'noEndpoint'
+      | 'cancelled'
+      | 'io',
     message?: string,
   ) {
     super(message ?? code);
@@ -155,15 +162,34 @@ export function testPage(title: string, lines: string[]): Uint8Array {
   ]);
 }
 
+/** The device object the user picked in this tab, bound to the key it was saved with. */
+interface SessionDevice {
+  key: DeviceKey;
+  usb?: UsbDevice;
+  port?: SerialPortLike;
+}
+
 @Injectable({ providedIn: 'root' })
 export class DirectPrinter {
-  private readonly nav = inject(DOCUMENT).defaultView?.navigator as
-    NavigatorWithDevices | undefined;
+  private readonly win = inject(DOCUMENT).defaultView;
+  private readonly nav = this.win?.navigator as NavigatorWithDevices | undefined;
   private readonly state = signal<LocalPrinterConfig | null>(read());
+  /**
+   * The exact device picked in this tab. Bytes go to it while it stays granted; after a reload the saved key must
+   * resolve to exactly one granted device, otherwise the send fails and asks for a new link.
+   */
+  private session: SessionDevice | null = null;
 
   /** The printer of this browser, or null to print through the browser dialog. */
   readonly config = this.state.asReadonly();
   readonly enabled = computed(() => !!this.state());
+
+  constructor() {
+    // Another tab linked or forgot the printer: follow it.
+    this.win?.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_KEY || e.key === null) this.state.set(read());
+    });
+  }
 
   supports(connection: DirectConnection): boolean {
     const secure = this.nav ? globalThis.isSecureContext !== false : false;
@@ -176,17 +202,25 @@ export class DirectPrinter {
     try {
       if (connection === 'USB') {
         const d = await this.nav!.usb!.requestDevice({ filters: [] });
-        const name = [d.manufacturerName, d.productName].filter(Boolean).join(' ');
-        return {
+        const key: DeviceKey = {
           vendorId: d.vendorId,
           productId: d.productId,
-          serialNumber: d.serialNumber ?? null,
-          label: name || `USB ${hex(d.vendorId)}:${hex(d.productId)}`,
+          serialNumber: d.serialNumber || null,
+          label:
+            [d.manufacturerName, d.productName].filter(Boolean).join(' ') ||
+            `USB ${hex(d.vendorId)}:${hex(d.productId)}`,
         };
+        // Without a serial number the key cannot tell this device from a twin: refuse rather than guess later.
+        const twins = (await this.nav!.usb!.getDevices()).filter((x) => matchesKey(key, x));
+        if (!key.serialNumber && twins.some((x) => x !== d)) {
+          throw new DirectPrintError('ambiguous');
+        }
+        this.session = { key, usb: d };
+        return key;
       }
       const p = await this.nav!.serial!.requestPort();
       const info = p.getInfo();
-      return {
+      const key: DeviceKey = {
         vendorId: info.usbVendorId ?? null,
         productId: info.usbProductId ?? null,
         label:
@@ -194,7 +228,10 @@ export class DirectPrinter {
             ? `Serial ${hex(info.usbVendorId)}:${hex(info.usbProductId)}`
             : 'Serial',
       };
+      this.session = { key, port: p };
+      return key;
     } catch (e) {
+      if (e instanceof DirectPrintError) throw e;
       if (e instanceof DOMException && e.name === 'NotFoundError') {
         throw new DirectPrintError('cancelled');
       }
@@ -213,6 +250,7 @@ export class DirectPrinter {
 
   forget(): void {
     this.state.set(null);
+    this.session = null;
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch {
@@ -225,18 +263,23 @@ export class DirectPrinter {
     if (!config) throw new DirectPrintError('notConfigured');
     if (!this.supports(config.connection)) throw new DirectPrintError('unsupported');
     try {
-      if (config.connection === 'USB') await this.sendUsb(config.device, bytes);
-      else await this.sendSerial(config.device, bytes, config.baud_rate ?? 9600);
+      // The session device counts only for the key it was picked with (a relink in between makes a new key).
+      const session = this.session?.key === config.device ? this.session : null;
+      if (config.connection === 'USB') await this.sendUsb(config.device, session?.usb, bytes);
+      else await this.sendSerial(config.device, session?.port, bytes, config.baud_rate ?? 9600);
     } catch (e) {
       if (e instanceof DirectPrintError) throw e;
       throw new DirectPrintError('io', e instanceof Error ? e.message : String(e));
     }
   }
 
-  private async sendUsb(key: DeviceKey, bytes: Uint8Array): Promise<void> {
+  private async sendUsb(
+    key: DeviceKey,
+    picked: UsbDevice | undefined,
+    bytes: Uint8Array,
+  ): Promise<void> {
     const devices = await this.nav!.usb!.getDevices();
-    const device = devices.find((d) => matchesKey(key, d));
-    if (!device) throw new DirectPrintError('deviceMissing');
+    const device = picked && devices.includes(picked) ? picked : this.only(devices, key, (d) => d);
     if (!device.opened) await device.open();
     let claimed: number | null = null;
     try {
@@ -255,25 +298,56 @@ export class DirectPrinter {
     }
   }
 
-  private async sendSerial(key: DeviceKey, bytes: Uint8Array, baudRate: number): Promise<void> {
+  private async sendSerial(
+    key: DeviceKey,
+    picked: SerialPortLike | undefined,
+    bytes: Uint8Array,
+    baudRate: number,
+  ): Promise<void> {
     const ports = await this.nav!.serial!.getPorts();
-    const port =
-      ports.find((p) => {
+    let port: SerialPortLike;
+    if (picked && ports.includes(picked)) {
+      port = picked;
+    } else {
+      // A port without USB ids (a native COM/tty port) cannot be recognised after a reload.
+      if (key.vendorId == null) throw new DirectPrintError('relink');
+      port = this.only(ports, key, (p) => {
         const info = p.getInfo();
-        return matchesKey(key, { vendorId: info.usbVendorId, productId: info.usbProductId });
-      }) ?? (key.vendorId == null && ports.length === 1 ? ports[0] : undefined);
-    if (!port) throw new DirectPrintError('deviceMissing');
+        return { vendorId: info.usbVendorId, productId: info.usbProductId };
+      });
+    }
     await port.open({ baudRate });
     try {
       const writer = port.writable!.getWriter();
       try {
         await writer.write(bytes);
-        await writer.ready;
+        // close() resolves once everything buffered has been written to the port.
+        await writer.close();
       } finally {
-        writer.releaseLock();
+        try {
+          writer.releaseLock();
+        } catch {
+          /* already released */
+        }
       }
     } finally {
       await port.close().catch(() => undefined);
     }
+  }
+
+  /** The single granted device the key names: none → `deviceMissing`, several → `relink` (never a guess). */
+  private only<T>(
+    items: T[],
+    key: DeviceKey,
+    ids: (x: T) => {
+      vendorId?: number | null;
+      productId?: number | null;
+      serialNumber?: string | null;
+    },
+  ): T {
+    const matches = items.filter((x) => matchesKey(key, ids(x)));
+    if (matches.length === 0) throw new DirectPrintError('deviceMissing');
+    if (matches.length > 1) throw new DirectPrintError('relink');
+    return matches[0];
   }
 }
