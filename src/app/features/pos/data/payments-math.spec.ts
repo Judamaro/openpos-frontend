@@ -114,4 +114,36 @@ describe('payments math', () => {
     expect(reqs.map((r) => r.amount)).toEqual(['5000.0000', '6900.0000']);
     expect(reqs.map((r) => r.tendered_amount)).toEqual(['5000.0000', '10000.0000']);
   });
+
+  it('card brand and last4 travel only on card rows and only when captured', () => {
+    const d = [
+      draft({ kind: 'CARD', amount: '5000', cardBrand: 'VISA', last4: ' 4242 ' }),
+      draft({ kind: 'CARD', amount: '3000', cardBrand: null, last4: '' }),
+      draft({
+        kind: 'TRANSFER',
+        amount: '3900',
+        reference: 'ABCD',
+        cardBrand: 'AMEX',
+        last4: '1234',
+      }),
+    ];
+    const s = summarizePayments('11900.0000', '0.0000', d);
+    const [card, bare, transfer] = toPaymentRequests(d, s);
+    expect(card.card_brand).toBe('VISA');
+    expect(card.last4).toBe('4242');
+    expect('card_brand' in bare || 'last4' in bare).toBe(false);
+    expect('card_brand' in transfer || 'last4' in transfer).toBe(false);
+  });
+
+  it('last4 must be exactly four digits when given', () => {
+    const ok = (last4: string) => {
+      const d = [draft({ kind: 'CARD', amount: '100', last4 })];
+      return validatePayments(d, summarizePayments('100', '0', d));
+    };
+    expect(ok('')).toBeNull();
+    expect(ok('0042')).toBeNull();
+    expect(ok('42')).toBe('last4');
+    expect(ok('12a4')).toBe('last4');
+    expect(ok('12345')).toBe('last4');
+  });
 });

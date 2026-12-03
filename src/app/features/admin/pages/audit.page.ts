@@ -20,7 +20,9 @@ import { AuthStore } from '@core/auth/auth.store';
 import { BusinessSettingsStore } from '@core/settings/business-settings.store';
 import { ExportJobPoller } from '@shared/exports/export-job-poller';
 import { ExportStatusComponent } from '@shared/exports/export-status.component';
+import { isInvalidCursor } from '@core/api/pagination';
 import { apiErrorMessage } from '@shared/forms/api-error-message';
+import { ListSort } from '@shared/state/list-sort';
 import { DateTzPipe } from '@shared/pipes/date-tz.pipe';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
@@ -234,6 +236,9 @@ import { UsersApi } from '../data/users.api';
     <div class="panel">
       <p-table
         [value]="items()"
+        [lazy]="true"
+        [lazyLoadOnInit]="false"
+        (onLazyLoad)="sort.apply($event)"
         dataKey="id"
         styleClass="stack-table"
         [loading]="loading()"
@@ -242,7 +247,9 @@ import { UsersApi } from '../data/users.api';
       >
         <ng-template #header>
           <tr>
-            <th scope="col">{{ 'admin.audit.cols.when' | transloco }}</th>
+            <th scope="col" pSortableColumn="created_at">
+              {{ 'admin.audit.cols.when' | transloco }} <p-sort-icon field="created_at" />
+            </th>
             <th scope="col">{{ 'admin.audit.cols.actor' | transloco }}</th>
             <th scope="col">{{ 'admin.audit.cols.action' | transloco }}</th>
             <th scope="col">{{ 'admin.audit.cols.entity' | transloco }}</th>
@@ -358,6 +365,7 @@ export class AuditPage implements OnInit {
   private applied: AuditFilters = { ...EMPTY_AUDIT_FILTERS };
   protected readonly items = signal<AuditEntry[]>([]);
   protected readonly nextCursor = signal<string | null>(null);
+  protected readonly sort = new ListSort(['created_at'], () => void this.run(false));
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly users = signal<AdminUser[]>([]);
@@ -384,12 +392,12 @@ export class AuditPage implements OnInit {
 
   protected search(): void {
     if (this.rangeError()) return;
-    void this.run(false);
+    void this.run(false, true);
   }
 
   protected clear(): void {
     this.filters.set({ ...EMPTY_AUDIT_FILTERS });
-    void this.run(false);
+    void this.run(false, true);
   }
 
   protected loadMore(): void {
@@ -407,12 +415,19 @@ export class AuditPage implements OnInit {
     this.detailOpen.set(true);
   }
 
-  private async run(more: boolean): Promise<void> {
+  /**
+   * Loads a page with the applied filters. Only Search and Clear pass `commit` to apply the draft filters; a sort
+   * change or a cursor recovery reloads the same scope. A sort changed while the request was in flight discards its
+   * result and reloads the first page with the newest sort.
+   */
+  private async run(more: boolean, commit = false): Promise<void> {
     if (this.loading()) return;
-    if (!more) {
+    if (commit) {
       this.applied = { ...this.filters() };
       this.verification.set(null);
     }
+    const sort = this.sort.param();
+    let reload = false;
     this.loading.set(true);
     this.error.set(null);
     try {
@@ -420,15 +435,23 @@ export class AuditPage implements OnInit {
         this.api.list(
           buildAuditParams(this.applied, this.settings.timezone()),
           more ? this.nextCursor() : null,
+          50,
+          sort,
         ),
       );
-      this.items.update((cur) => (more ? [...cur, ...page.data] : page.data));
-      this.nextCursor.set(page.next_cursor);
+      if (sort !== this.sort.param()) {
+        reload = true;
+      } else {
+        this.items.update((cur) => (more ? [...cur, ...page.data] : page.data));
+        this.nextCursor.set(page.next_cursor);
+      }
     } catch (e) {
-      this.error.set(apiErrorMessage(this.i18n, e));
+      if (sort !== this.sort.param() || (more && isInvalidCursor(e))) reload = true;
+      else this.error.set(apiErrorMessage(this.i18n, e));
     } finally {
       this.loading.set(false);
     }
+    if (reload) await this.run(false);
   }
 
   protected async verify(): Promise<void> {

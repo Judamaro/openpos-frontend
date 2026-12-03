@@ -3,7 +3,8 @@ import { HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiClient } from '@core/api/api-client';
-import { ImportJob, ImportUploadOptions } from './models';
+import { CursorPage } from '@core/api/pagination';
+import { ImportJob, ImportRow, ImportRowStatus, ImportUploadOptions } from './models';
 
 const OPTS = { skipErrorToast: true };
 
@@ -34,6 +35,16 @@ export class ImportsApi {
   }
   apply(id: string): Observable<ImportJob> {
     return this.api.post<ImportJob>(`/imports/${id}/apply`, null, OPTS);
+  }
+  /** Row-by-row validation result, keyset-paged; only until the job is applied. */
+  rows(
+    id: string,
+    q: { status?: ImportRowStatus | null; cursor?: string | null; limit?: number },
+  ): Observable<CursorPage<ImportRow>> {
+    return this.api.get<CursorPage<ImportRow>>(`/imports/${id}/rows`, {
+      ...OPTS,
+      params: { status: q.status, cursor: q.cursor, limit: q.limit },
+    });
   }
   errorsCsv(id: string): Observable<HttpResponse<Blob>> {
     return this.api.getBlob(`/imports/${id}/errors.csv`, OPTS);

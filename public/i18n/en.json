@@ -26,7 +26,8 @@
     "back": "Back",
     "download": "Download",
     "skipToContent": "Skip to main content",
-    "version": "Version"
+    "version": "Version",
+    "serverVersion": "Server"
   },
   "theme": {
     "label": "Theme",
@@ -1071,6 +1072,34 @@
         "APPLYING": "Applying",
         "COMPLETED": "Completed",
         "FAILED": "Failed"
+      },
+      "rows": {
+        "title": "Result per row",
+        "filter": "Filter rows",
+        "row": "Row",
+        "name": "Name",
+        "status": "Status",
+        "action": "Action",
+        "issues": "Issues",
+        "empty": "No rows match this filter.",
+        "filters": {
+          "ALL": "All",
+          "ERROR": "Errors",
+          "WARNING": "Warnings",
+          "VALID": "Valid"
+        },
+        "statuses": {
+          "VALID": "Valid",
+          "ERROR": "Error",
+          "WARNING": "Warning"
+        },
+        "actions": {
+          "CREATE": "Create",
+          "UPDATE": "Update",
+          "UNCHANGED": "Unchanged",
+          "INVALID": "Will not be applied"
+        },
+        "retry": "Retry"
       }
     }
   },
@@ -1498,6 +1527,11 @@
       "reference": "Reference",
       "referenceHint": "4 to 12 characters (last digits of the voucher or receipt). Never the card number.",
       "panRejected": "This looks like a card number: type only a receipt reference.",
+      "cardBrand": "Card brand",
+      "cardBrandPlaceholder": "Optional",
+      "brandOther": "Other",
+      "last4": "Last 4 digits",
+      "last4Invalid": "Type exactly 4 digits, or leave it empty.",
       "remaining": "Remaining",
       "change": "Change",
       "print": "Print receipt",
@@ -1524,6 +1558,7 @@
     "rounding": "Rounding",
     "total": "TOTAL",
     "reference": "Ref.",
+    "card": "Card",
     "change": "Change",
     "thanks": "Thank you for your purchase!"
   },

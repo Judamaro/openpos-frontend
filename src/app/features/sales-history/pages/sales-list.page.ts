@@ -37,6 +37,7 @@ import {
 import { buildSaleSearchParams } from '@shared/sales/sales-search';
 import { SalesApi } from '@shared/sales/sales.api';
 import { CursorList } from '@shared/state/cursor-list';
+import { ListSort } from '@shared/state/list-sort';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
 import { StatusTagComponent } from '@shared/ui/status-tag/status-tag.component';
@@ -178,6 +179,9 @@ const dateRange = (g: AbstractControl): ValidationErrors | null => {
     <div class="panel">
       <p-table
         [value]="list.items()"
+        [lazy]="true"
+        [lazyLoadOnInit]="false"
+        (onLazyLoad)="sort.apply($event)"
         dataKey="id"
         styleClass="stack-table"
         [loading]="list.loading()"
@@ -185,9 +189,15 @@ const dateRange = (g: AbstractControl): ValidationErrors | null => {
       >
         <ng-template #header>
           <tr>
-            <th>{{ 'salesHistory.cols.ticket' | transloco }}</th>
-            <th>{{ 'salesHistory.cols.date' | transloco }}</th>
-            <th class="num">{{ 'salesHistory.cols.total' | transloco }}</th>
+            <th pSortableColumn="ticket_number">
+              {{ 'salesHistory.cols.ticket' | transloco }} <p-sort-icon field="ticket_number" />
+            </th>
+            <th pSortableColumn="completed_at">
+              {{ 'salesHistory.cols.date' | transloco }} <p-sort-icon field="completed_at" />
+            </th>
+            <th class="num" pSortableColumn="total">
+              {{ 'salesHistory.cols.total' | transloco }} <p-sort-icon field="total" />
+            </th>
             <th>{{ 'salesHistory.cols.status' | transloco }}</th>
             <th class="num">{{ 'salesHistory.cols.reprints' | transloco }}</th>
           </tr>
@@ -316,7 +326,13 @@ export class SalesListPage implements OnInit {
   ]);
 
   protected readonly list = new CursorList<SaleSummary>((cursor) =>
-    this.api.search(buildSaleSearchParams(this.applied(), this.settings.timezone(), cursor)),
+    this.api.search({
+      ...buildSaleSearchParams(this.applied(), this.settings.timezone(), cursor),
+      sort: this.sort.param(),
+    }),
+  );
+  protected readonly sort = new ListSort(['ticket_number', 'completed_at', 'total'], () =>
+    this.list.reset(),
   );
 
   ngOnInit(): void {

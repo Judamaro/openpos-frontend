@@ -22,6 +22,7 @@ import { DateTzPipe } from '@shared/pipes/date-tz.pipe';
 import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { BranchScope } from '@shared/state/branch-scope';
 import { CursorList } from '@shared/state/cursor-list';
+import { ListSort } from '@shared/state/list-sort';
 import { BranchSelectComponent } from '@shared/ui/branch-select/branch-select.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
@@ -82,6 +83,9 @@ import { AdjustmentStatus, StockAdjustment } from '../data/models';
     <div class="panel">
       <p-table
         [value]="list.items()"
+        [lazy]="true"
+        [lazyLoadOnInit]="false"
+        (onLazyLoad)="sort.apply($event)"
         dataKey="id"
         styleClass="stack-table"
         [loading]="list.loading()"
@@ -89,8 +93,12 @@ import { AdjustmentStatus, StockAdjustment } from '../data/models';
       >
         <ng-template #header>
           <tr>
-            <th>{{ 'inventory.adjustments.code' | transloco }}</th>
-            <th>{{ 'inventory.adjustments.date' | transloco }}</th>
+            <th pSortableColumn="number">
+              {{ 'inventory.adjustments.code' | transloco }} <p-sort-icon field="number" />
+            </th>
+            <th pSortableColumn="created_at">
+              {{ 'inventory.adjustments.date' | transloco }} <p-sort-icon field="created_at" />
+            </th>
             <th>{{ 'inventory.adjustments.reason' | transloco }}</th>
             <th>{{ 'admin.common.statusLabel' | transloco }}</th>
             <th class="num">{{ 'inventory.adjustments.totalValue' | transloco }}</th>
@@ -178,8 +186,9 @@ export class AdjustmentsPage implements OnInit {
   );
 
   protected readonly list = new CursorList<StockAdjustment>((cursor) =>
-    this.api.adjustments(this.scope.branchId(), this.status(), cursor),
+    this.api.adjustments(this.scope.branchId(), this.status(), cursor, this.sort.param()),
   );
+  protected readonly sort = new ListSort(['number', 'created_at'], () => this.list.reset());
 
   constructor() {
     effect(() => {

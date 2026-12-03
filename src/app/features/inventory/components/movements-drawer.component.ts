@@ -21,6 +21,7 @@ import { DateTzPipe } from '@shared/pipes/date-tz.pipe';
 import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { QtyPipe } from '@shared/pipes/qty.pipe';
 import { CursorList } from '@shared/state/cursor-list';
+import { ListSort } from '@shared/state/list-sort';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { InventoryApi } from '../data/inventory.api';
 import { MovementType, StockLevel, StockMovement } from '../data/models';
@@ -70,6 +71,9 @@ const SEVERITY: Record<MovementType, Severity> = {
       }
       <p-table
         [value]="list.items()"
+        [lazy]="true"
+        [lazyLoadOnInit]="false"
+        (onLazyLoad)="sort.apply($event)"
         dataKey="id"
         styleClass="stack-table"
         [loading]="list.loading()"
@@ -77,7 +81,9 @@ const SEVERITY: Record<MovementType, Severity> = {
       >
         <ng-template #header>
           <tr>
-            <th>{{ 'inventory.movements.date' | transloco }}</th>
+            <th pSortableColumn="created_at">
+              {{ 'inventory.movements.date' | transloco }} <p-sort-icon field="created_at" />
+            </th>
             <th>{{ 'inventory.movements.type' | transloco }}</th>
             <th class="num">{{ 'inventory.movements.quantity' | transloco }}</th>
             <th class="num">{{ 'inventory.movements.unitCost' | transloco }}</th>
@@ -198,8 +204,9 @@ export class MovementsDrawerComponent {
 
   protected readonly list = new CursorList<StockMovement>((cursor) => {
     const l = this.level();
-    return this.api.movements(l?.variant_id ?? '', l?.branch_id ?? null, cursor);
+    return this.api.movements(l?.variant_id ?? '', l?.branch_id ?? null, cursor, this.sort.param());
   });
+  protected readonly sort = new ListSort(['created_at'], () => this.list.reset());
 
   constructor() {
     effect(() => {

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { computed, signal } from '@angular/core';
 import { Observable } from 'rxjs';
-import { CursorPage } from '@core/api/pagination';
+import { CursorPage, isInvalidCursor } from '@core/api/pagination';
 
 /**
  * Signal-based accumulator for cursor-paginated endpoints ("load more" tables).
  * `fetch(cursor)` returns one page; `reset()` reloads from the start, `loadMore()` appends the next page.
+ * A next page refused with `invalid_cursor` (the server no longer accepts the cursor, e.g. after a sort change or an
+ * upgrade) reloads the list from the first page once instead of showing an error.
  *
  * @example
  * readonly list = new CursorList<User>((cursor) => api.list({ q: this.q(), cursor }));
@@ -19,6 +21,7 @@ export class CursorList<T> {
   readonly hasMore = computed(() => this.nextCursor() !== null);
   readonly empty = computed(() => !this.loading() && !this.error() && this.items().length === 0);
   private generation = 0;
+  private recovered = false;
 
   constructor(private readonly fetch: (cursor: string | null) => Observable<CursorPage<T>>) {}
 
@@ -53,9 +56,15 @@ export class CursorList<T> {
         this.items.update((l) => (cursor ? [...l, ...page.data] : page.data));
         this.nextCursor.set(page.next_cursor);
         this.loading.set(false);
+        if (!cursor) this.recovered = false;
       },
-      error: () => {
+      error: (e: unknown) => {
         if (gen !== this.generation) return;
+        if (cursor && !this.recovered && isInvalidCursor(e)) {
+          this.recovered = true;
+          this.reset();
+          return;
+        }
         this.error.set(true);
         this.loading.set(false);
       },

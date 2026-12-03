@@ -132,4 +132,6 @@ export interface CustomerSalesQuery {
   to?: string | null;
   cursor?: string | null;
   limit?: number;
+  /** `?sort=` (completed_at, total, ticket_number). */
+  sort?: string | null;
 }

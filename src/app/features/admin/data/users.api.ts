@@ -16,6 +16,8 @@ export interface UserListQuery {
   status?: UserStatus | null;
   cursor?: string | null;
   limit?: number;
+  /** `?sort=` (username, full_name, created_at). */
+  sort?: string | null;
 }
 
 const OPTS = { skipErrorToast: true };
@@ -31,6 +33,7 @@ export class UsersApi {
         'filter[status]': q.status?.toLowerCase(),
         cursor: q.cursor,
         limit: q.limit ?? 25,
+        sort: q.sort,
       },
       skipErrorToast: true,
     });

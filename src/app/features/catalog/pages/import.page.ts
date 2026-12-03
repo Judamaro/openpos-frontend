@@ -22,6 +22,7 @@ import { apiErrorMessage } from '@shared/forms/api-error-message';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
 import { StatusTagComponent } from '@shared/ui/status-tag/status-tag.component';
 import { saveResponse } from '@shared/util/download';
+import { ImportRowsComponent } from '../components/import-rows.component';
 import { IMPORT_MAX_BYTES, ImportsApi, validateImportFile } from '../data/imports.api';
 import { canApply, hasErrorReport, pollImport, stepOf } from '../data/import-flow';
 import { ImportJob, ImportMode } from '../data/models';
@@ -41,6 +42,7 @@ import { ImportJob, ImportMode } from '../data/models';
     SelectModule,
     PageHeaderComponent,
     StatusTagComponent,
+    ImportRowsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -188,6 +190,14 @@ import { ImportJob, ImportMode } from '../data/models';
               <p-message severity="info">{{
                 'catalog.import.willSkip' | transloco: { n: j.error_rows }
               }}</p-message>
+            }
+            @if (step() === 'validated') {
+              <app-import-rows
+                [jobId]="j.id"
+                [initialStatus]="
+                  j.error_rows > 0 ? 'ERROR' : j.warning_rows > 0 ? 'WARNING' : 'ALL'
+                "
+              />
             }
             <div class="toolbar">
               @if (reportAvailable()) {

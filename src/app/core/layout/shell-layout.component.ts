@@ -18,6 +18,7 @@ import { ButtonModule } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { MenuModule } from 'primeng/menu';
 import { map } from 'rxjs';
+import { SystemApi } from '@core/api/system.api';
 import { AuthStore } from '@core/auth/auth.store';
 import { SessionService } from '@core/auth/session.service';
 import { TerminalStore } from '@core/terminal/terminal.store';
@@ -126,6 +127,14 @@ const CLOSE_DELAY_MS = 200;
           @if (build.commit) {
             <span class="app-version__commit">· {{ build.commit }}</span>
           }
+          @if (server(); as srv) {
+            <span class="app-version__server" data-testid="server-version">
+              {{ 'common.serverVersion' | transloco }} v{{ srv.version }}
+              @if (srv.commit) {
+                · {{ srv.commit }}
+              }
+            </span>
+          }
         </p>
       </ng-template>
       <main id="main-content" class="content" tabindex="-1"><router-outlet /></main>
@@ -231,8 +240,12 @@ const CLOSE_DELAY_MS = 200;
       white-space: nowrap;
     }
     /* The collapsed rail only has room for the version number. */
-    .sidebar:not(.sidebar--open) .app-version__commit {
+    .sidebar:not(.sidebar--open) .app-version__commit,
+    .sidebar:not(.sidebar--open) .app-version__server {
       display: none;
+    }
+    .app-version__server {
+      display: block;
     }
     .sidebar--open .app-version {
       text-align: left;
@@ -270,6 +283,8 @@ export class ShellLayoutComponent {
 
   /** App version (package.json) and commit, generated at build time by scripts/build-info.mjs. */
   protected readonly build = BUILD_INFO;
+  /** Server version (`GET /system/version`); omitted when it cannot be read. */
+  protected readonly server = toSignal(inject(SystemApi).version(), { initialValue: null });
   protected readonly drawerOpen = signal(false);
   protected readonly sidebarOpen = signal(false);
   private hoverTimer: ReturnType<typeof setTimeout> | undefined;

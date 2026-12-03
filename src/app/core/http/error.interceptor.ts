@@ -7,6 +7,7 @@ import { MessageService } from 'primeng/api';
 import { catchError, from, switchMap, throwError } from 'rxjs';
 import { SKIP_ERROR_TOAST } from '@core/api/api-context';
 import { ApiError } from '@core/api/problem';
+import { isInvalidCursor } from '@core/api/pagination';
 
 /** Replaces a Blob error body (JSON problem) with the parsed object; any other error passes through. */
 function parseBlobProblem(err: unknown) {
@@ -69,8 +70,9 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         });
         return throwError(() => apiError);
       }
-      // 401 is owned by the auth interceptor / login screens; callers can opt out of the generic toast.
-      if (err.status !== 401 && !req.context.get(SKIP_ERROR_TOAST)) {
+      // 401 is owned by the auth interceptor / login screens; callers can opt out of the generic toast. An invalid
+      // cursor is recovered by the list itself (`CursorList` reloads from the first page).
+      if (err.status !== 401 && !req.context.get(SKIP_ERROR_TOAST) && !isInvalidCursor(apiError)) {
         const network = err.status === 0;
         toast.add({
           severity: 'error',

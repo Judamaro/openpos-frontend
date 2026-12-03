@@ -24,6 +24,7 @@ import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { QtyPipe } from '@shared/pipes/qty.pipe';
 import { BranchScope } from '@shared/state/branch-scope';
 import { CursorList } from '@shared/state/cursor-list';
+import { ListSort } from '@shared/state/list-sort';
 import { BranchSelectComponent } from '@shared/ui/branch-select/branch-select.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
@@ -92,6 +93,9 @@ import { StockLevel } from '../data/models';
     <div class="panel">
       <p-table
         [value]="list.items()"
+        [lazy]="true"
+        [lazyLoadOnInit]="false"
+        (onLazyLoad)="sort.apply($event)"
         dataKey="variant_id"
         styleClass="stack-table"
         [loading]="list.loading()"
@@ -101,7 +105,9 @@ import { StockLevel } from '../data/models';
           <tr>
             <th>{{ 'inventory.stock.sku' | transloco }}</th>
             <th>{{ 'inventory.stock.name' | transloco }}</th>
-            <th class="num">{{ 'inventory.stock.onHand' | transloco }}</th>
+            <th class="num" pSortableColumn="on_hand">
+              {{ 'inventory.stock.onHand' | transloco }} <p-sort-icon field="on_hand" />
+            </th>
             <th class="num">{{ 'inventory.stock.reserved' | transloco }}</th>
             <th class="num">{{ 'inventory.stock.available' | transloco }}</th>
             <th class="num">{{ 'inventory.stock.avgCost' | transloco }}</th>
@@ -251,8 +257,15 @@ export class StockPage {
   );
 
   protected readonly list = new CursorList<StockLevel>((cursor) =>
-    this.api.stock({ branchId: this.scope.branchId(), low: this.lowOnly(), q: this.q(), cursor }),
+    this.api.stock({
+      branchId: this.scope.branchId(),
+      low: this.lowOnly(),
+      q: this.q(),
+      cursor,
+      sort: this.sort.param(),
+    }),
   );
+  protected readonly sort = new ListSort(['on_hand', 'updated_at'], () => this.list.reset());
 
   private debounce: ReturnType<typeof setTimeout> | undefined;
 

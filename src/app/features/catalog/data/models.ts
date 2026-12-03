@@ -229,6 +229,8 @@ export interface ProductListQuery {
   category?: string | null;
   cursor?: string | null;
   limit?: number;
+  /** `?sort=` (name, sku, price, created_at, updated_at; `-` = descending). */
+  sort?: string | null;
 }
 
 /* ---------- imports ---------- */
@@ -241,6 +243,29 @@ export interface ImportOptionsDto {
   delimiter: string;
   skip_invalid: boolean;
   create_missing_categories: boolean;
+}
+
+/** Validation status of one import row (`GET /imports/{id}/rows`). */
+export type ImportRowStatus = 'VALID' | 'ERROR' | 'WARNING';
+export type ImportRowAction = 'CREATE' | 'UPDATE' | 'UNCHANGED' | 'INVALID';
+
+export interface ImportRowIssue {
+  column: string;
+  code: string;
+  message: string;
+  severity: string;
+}
+
+/** `ImportRowDto`: one row of the file after validation; kept until the job is applied. */
+export interface ImportRow {
+  /** Row number in the file, header included. */
+  row: number;
+  status: ImportRowStatus;
+  action: ImportRowAction;
+  sku: string | null;
+  /** Values read from the file (money as strings). */
+  values: Record<string, unknown>;
+  issues: ImportRowIssue[];
 }
 
 export interface ImportJob {

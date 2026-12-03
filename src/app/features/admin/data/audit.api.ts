@@ -18,9 +18,10 @@ export class AuditApi {
     params: Record<string, QueryValue>,
     cursor: string | null,
     limit = 50,
+    sort: string | null = null,
   ): Observable<CursorPage<AuditEntry>> {
     return this.api.get<CursorPage<AuditEntry>>('/audit', {
-      params: { ...params, cursor, limit },
+      params: { ...params, cursor, limit, sort },
       ...OPTS,
     });
   }
