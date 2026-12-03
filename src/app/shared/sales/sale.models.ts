@@ -73,6 +73,18 @@ export interface TaxBreakdownEntry {
   tax_amount: string;
 }
 
+/** Backend `CardBrand` (SNAKE_CASE_UPPER). */
+export const CARD_BRANDS = [
+  'VISA',
+  'MASTERCARD',
+  'AMEX',
+  'DINERS',
+  'DISCOVER',
+  'JCB',
+  'OTHER',
+] as const;
+export type CardBrand = (typeof CARD_BRANDS)[number];
+
 export interface SalePayment {
   id: string;
   method_id: string;
@@ -83,6 +95,8 @@ export interface SalePayment {
   tendered_amount: string | null;
   change_amount: string;
   reference: string | null;
+  card_brand?: CardBrand | null;
+  last4?: string | null;
   proof_asset_id: string | null;
   status: string;
   opens_drawer: boolean;
@@ -172,6 +186,10 @@ export interface PaymentRequest {
   amount: string;
   tendered_amount?: string;
   reference?: string;
+  /** Card methods only (PAG-05). */
+  card_brand?: CardBrand;
+  /** Card methods only: exactly four digits, never the card number. */
+  last4?: string;
 }
 
 export interface CompleteSaleRequest {
@@ -220,6 +238,8 @@ export interface ReceiptPayment {
   tendered_amount: string | null;
   change_amount: string;
   reference: string | null;
+  card_brand?: CardBrand | null;
+  last4?: string | null;
 }
 
 export interface ReceiptDocument {

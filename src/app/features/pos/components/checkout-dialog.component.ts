@@ -17,12 +17,14 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
+import { SelectModule } from 'primeng/select';
 import { firstValueFrom } from 'rxjs';
 import { isApiError } from '@core/api/problem';
 import { AuthStore } from '@core/auth/auth.store';
 import { apiErrorMessage } from '@shared/forms/api-error-message';
 import { MoneyPipe } from '@shared/pipes/money.pipe';
-import { Sale } from '@shared/sales/sale.models';
+import { BRAND_LABELS } from '@shared/sales/card-label';
+import { CARD_BRANDS, CardBrand, Sale } from '@shared/sales/sale.models';
 import { SalesApi } from '@shared/sales/sales.api';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
 import { MoneyInputComponent } from '@shared/ui/money-input/money-input.component';
@@ -32,6 +34,7 @@ import { uuid7 } from '@shared/util/uuid7';
 import { PosDenomination, PosPaymentMethod } from '../data/models';
 import { PosApi } from '../data/pos.api';
 import {
+  LAST4_PATTERN,
   MAX_PAYMENTS,
   MAX_REFERENCE,
   PaymentDraft,
@@ -58,6 +61,7 @@ import { PosStore } from '../state/pos.store';
     DialogModule,
     InputTextModule,
     MessageModule,
+    SelectModule,
     MoneyInputComponent,
     MoneyPipe,
   ],
@@ -158,21 +162,62 @@ import { PosStore } from '../state/pos.store';
                       />
                     }
                   </div>
-                } @else if (needsReference(d)) {
-                  <div class="form-field">
-                    <label [for]="'pay-ref-' + i">{{ 'pos.checkout.reference' | transloco }}</label>
-                    <input
-                      pInputText
-                      [id]="'pay-ref-' + i"
-                      autocomplete="off"
-                      [maxLength]="refMax"
-                      [ngModel]="d.reference"
-                      (ngModelChange)="setReference(i, $event)"
-                      [ngModelOptions]="{ standalone: true }"
-                      [attr.data-testid]="'checkout-reference-' + i"
-                    />
-                    <small class="hint">{{ 'pos.checkout.referenceHint' | transloco }}</small>
-                  </div>
+                } @else {
+                  @if (d.kind === 'CARD') {
+                    <div class="card-fields">
+                      <div class="form-field">
+                        <label [for]="'pay-brand-' + i">{{
+                          'pos.checkout.cardBrand' | transloco
+                        }}</label>
+                        <p-select
+                          [inputId]="'pay-brand-' + i"
+                          [options]="brandOptions()"
+                          optionLabel="label"
+                          optionValue="value"
+                          [showClear]="true"
+                          [placeholder]="'pos.checkout.cardBrandPlaceholder' | transloco"
+                          [ngModel]="d.cardBrand ?? null"
+                          (ngModelChange)="setCardBrand(i, $event)"
+                          [ngModelOptions]="{ standalone: true }"
+                          [attr.data-testid]="'checkout-brand-' + i"
+                        />
+                      </div>
+                      <div class="form-field">
+                        <label [for]="'pay-last4-' + i">{{
+                          'pos.checkout.last4' | transloco
+                        }}</label>
+                        <input
+                          pInputText
+                          [id]="'pay-last4-' + i"
+                          autocomplete="off"
+                          inputmode="numeric"
+                          maxlength="4"
+                          [ngModel]="d.last4 ?? ''"
+                          (ngModelChange)="setLast4(i, $event)"
+                          [ngModelOptions]="{ standalone: true }"
+                          [attr.data-testid]="'checkout-last4-' + i"
+                        />
+                      </div>
+                    </div>
+                  }
+                  @if (needsReference(d)) {
+                    <div class="form-field">
+                      <label [for]="'pay-ref-' + i">{{
+                        'pos.checkout.reference' | transloco
+                      }}</label>
+                      <input
+                        pInputText
+                        [id]="'pay-ref-' + i"
+                        autocomplete="off"
+                        [maxLength]="refMax"
+                        [ngModel]="d.reference"
+                        (ngModelChange)="setReference(i, $event)"
+                        [ngModelOptions]="{ standalone: true }"
+                        [attr.data-testid]="'checkout-reference-' + i"
+                      />
+                      <small class="hint">{{ 'pos.checkout.referenceHint' | transloco }}</small>
+                    </div>
+                  }
                 }
                 @if (rowError(i); as re) {
                   <small class="err" role="alert" [attr.data-testid]="'checkout-row-error-' + i">{{
@@ -277,6 +322,11 @@ import { PosStore } from '../state/pos.store';
     .hint {
       color: var(--p-text-muted-color);
     }
+    .card-fields {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 0.5rem;
+    }
     .err {
       color: var(--app-danger-text);
     }
@@ -350,6 +400,12 @@ export class CheckoutDialogComponent {
       .filter((d) => d.kind === 'BILL')
       .sort((a, b) => compareDecimals(a.value, b.value)),
   );
+  protected readonly brandOptions = computed(() =>
+    CARD_BRANDS.map((b) => ({
+      value: b,
+      label: b === 'OTHER' ? this.i18n.translate('pos.checkout.brandOther') : BRAND_LABELS[b],
+    })),
+  );
   protected readonly issue = computed(() => {
     if (this.drafts().some((_, i) => this.panRow(i))) return 'reference';
     return validatePayments(this.drafts(), this.summary());
@@ -400,6 +456,8 @@ export class CheckoutDialogComponent {
         requiresReference: m.requires_reference,
         amount: amount && !isZero(amount) ? amount : null,
         reference: '',
+        cardBrand: null,
+        last4: '',
       },
     ]);
   }
@@ -416,6 +474,18 @@ export class CheckoutDialogComponent {
 
   protected setReference(i: number, value: string): void {
     this.drafts.update((l) => l.map((d, idx) => (idx === i ? { ...d, reference: value } : d)));
+    this.error.set(null);
+    this.serverRowErrors.set({});
+  }
+
+  protected setCardBrand(i: number, value: CardBrand | null): void {
+    this.drafts.update((l) => l.map((d, idx) => (idx === i ? { ...d, cardBrand: value } : d)));
+    this.error.set(null);
+    this.serverRowErrors.set({});
+  }
+
+  protected setLast4(i: number, value: string): void {
+    this.drafts.update((l) => l.map((d, idx) => (idx === i ? { ...d, last4: value } : d)));
     this.error.set(null);
     this.serverRowErrors.set({});
   }
@@ -453,6 +523,11 @@ export class CheckoutDialogComponent {
 
   protected rowError(i: number): string | null {
     if (this.panRow(i)) return this.i18n.translate('pos.checkout.panRejected');
+    const d = this.drafts()[i];
+    const last4 = d?.kind === 'CARD' ? (d.last4 ?? '').trim() : '';
+    if (last4 && !LAST4_PATTERN.test(last4)) {
+      return this.i18n.translate('pos.checkout.last4Invalid');
+    }
     return this.serverRowErrors()[i] ?? null;
   }
 

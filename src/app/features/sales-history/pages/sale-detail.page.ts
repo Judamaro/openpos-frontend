@@ -24,6 +24,7 @@ import { ReceiptDocument, Sale, VoidReason } from '@shared/sales/sale.models';
 import { SalesApi } from '@shared/sales/sales.api';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
 import { StatusTagComponent } from '@shared/ui/status-tag/status-tag.component';
+import { cardLabel } from '@shared/sales/card-label';
 import { isZero } from '@shared/util/decimal';
 import { ReprintDialogComponent } from '../components/reprint-dialog.component';
 import { VoidDialogComponent } from '../components/void-dialog.component';
@@ -245,6 +246,9 @@ import { VoidDialogComponent } from '../components/void-dialog.component';
                         >{{ 'receipt.reference' | transloco }} {{ p.reference }}</small
                       >
                     }
+                    @if (card(p); as c) {
+                      <small class="field-hint" data-testid="sale-payment-card">{{ c }}</small>
+                    }
                     @if (p.status === 'REFUNDED') {
                       <small class="field-hint"
                         >({{ 'salesHistory.detail.refunded' | transloco }})</small
@@ -374,6 +378,7 @@ import { VoidDialogComponent } from '../components/void-dialog.component';
   `,
 })
 export class SaleDetailPage implements OnInit {
+  protected readonly card = cardLabel;
   private readonly api = inject(SalesApi);
   private readonly auth = inject(AuthStore);
   private readonly i18n = inject(TranslocoService);

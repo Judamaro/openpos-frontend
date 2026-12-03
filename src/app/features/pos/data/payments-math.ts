@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import Big from 'big.js';
-import { PaymentKind, PaymentRequest } from '@shared/sales/sale.models';
+import { CardBrand, PaymentKind, PaymentRequest } from '@shared/sales/sale.models';
 import { fromBig, parseDecimal, toBig } from '@shared/util/decimal';
 
 /** Backend `PaymentPlanner.MaxPayments`. */
@@ -19,7 +19,14 @@ export interface PaymentDraft {
   /** Decimal string typed by the user ("20000", "12500.50") or null when empty. */
   amount: string | null;
   reference: string;
+  /** Card rows only (PAG-05). */
+  cardBrand?: CardBrand | null;
+  /** Card rows only: last four digits, empty when not captured. */
+  last4?: string;
 }
+
+/** `last4` must be exactly four digits (backend `CompleteSaleCommandValidator`). */
+export const LAST4_PATTERN = /^\d{4}$/;
 
 export interface PaymentSummary {
   /** Amount to be covered: sale total plus the cash rounding adjustment when the sale is paid only in cash. */
@@ -72,7 +79,14 @@ export function summarizePayments(
 }
 
 export type PaymentIssue =
-  'empty' | 'tooMany' | 'amount' | 'reference' | 'insufficient' | 'overpaid' | 'cashNotNeeded';
+  | 'empty'
+  | 'tooMany'
+  | 'amount'
+  | 'reference'
+  | 'last4'
+  | 'insufficient'
+  | 'overpaid'
+  | 'cashNotNeeded';
 
 /** Client-side validation mirroring `PaymentPlanner`; the server stays the authority. Returns the first issue or null. */
 export function validatePayments(
@@ -87,6 +101,8 @@ export function validatePayments(
     const ref = d.reference.trim();
     const needs = d.requiresReference || d.kind === 'TRANSFER';
     if (needs && (ref.length < MIN_REFERENCE || ref.length > MAX_REFERENCE)) return 'reference';
+    const last4 = d.kind === 'CARD' ? (d.last4 ?? '').trim() : '';
+    if (last4 && !LAST4_PATTERN.test(last4)) return 'last4';
   }
   if (toBig(summary.overpaid).gt(0)) return 'overpaid';
   if (summary.hasCash && toBig(summary.cashDue).lte(0)) return 'cashNotNeeded';
@@ -116,11 +132,15 @@ export function toPaymentRequests(
         tendered_amount: fromBig(typed),
       };
     }
+    const card = d.kind === 'CARD';
+    const last4 = card ? (d.last4 ?? '').trim() : '';
     return {
       id: d.id,
       method_id: d.methodId,
       amount: fromBig(typed),
       ...(reference ? { reference } : {}),
+      ...(card && d.cardBrand ? { card_brand: d.cardBrand } : {}),
+      ...(last4 ? { last4 } : {}),
     };
   });
 }

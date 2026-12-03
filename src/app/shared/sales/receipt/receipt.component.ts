@@ -11,6 +11,7 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import { formatMoney } from '@shared/pipes/money.pipe';
 import { parseDecimal } from '@shared/util/decimal';
+import { cardLabel } from '../card-label';
 import { ReceiptDocument } from '../sale.models';
 
 /**
@@ -135,6 +136,11 @@ import { ReceiptDocument } from '../sale.models';
         @if (p.reference) {
           <div class="rcpt__muted">{{ 'receipt.reference' | transloco }}: {{ p.reference }}</div>
         }
+        @if (card(p); as c) {
+          <div class="rcpt__muted" data-testid="receipt-card">
+            {{ 'receipt.card' | transloco }}: {{ c }}
+          </div>
+        }
       }
       @if (!isZero(r.change_total)) {
         <div class="rcpt__row rcpt__total">
@@ -213,6 +219,8 @@ export class ReceiptComponent {
       return r.issued_at;
     }
   });
+
+  protected readonly card = cardLabel;
 
   protected money(v: string | null): string {
     const r = this.receipt();
