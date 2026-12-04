@@ -472,6 +472,7 @@ export class PosPage implements OnInit, OnDestroy {
   }
 
   protected onCompleted(_sale: Sale): void {
+    this.search()?.refresh(); // the stock shown in the catalog changed
     this.autoPrint.set(readPrintFlag());
     this.receiptOpen.set(true);
   }

@@ -1,10 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, map, of, switchMap } from 'rxjs';
 import { ApiClient } from '@core/api/api-client';
 import { PosCategory, PosDenomination, PosLookup, PosPaymentMethod, PosVariant } from './models';
 
 const QUIET = { skipErrorToast: true } as const;
+/** Page size of `GET /pos/catalog-snapshot` (the backend maximum). */
+const SNAPSHOT_PAGE = 2000;
+/** Safety stop: 10 pages are 20,000 variants, far more than a store sells from one screen. */
+const SNAPSHOT_MAX_PAGES = 10;
+
+interface CatalogSnapshot {
+  changed: PosVariant[];
+  deleted: string[];
+  next_cursor: string | null;
+  has_more: boolean;
+}
 
 /** HTTP layer of the POS catalog and payment methods (customers live in `shared/customers`) (cart operations live in `shared/sales`). */
 @Injectable({ providedIn: 'root' })
@@ -23,6 +34,31 @@ export class PosApi {
         ...QUIET,
       })
       .pipe(map((r) => r.data));
+  }
+
+  /**
+   * Every sellable variant (active product and variant), with the branch stock: the full `GET /pos/catalog-snapshot`
+   * from the start, page by page. Removed items only come back as `deleted` ids, so `changed` is the catalog.
+   */
+  catalog(): Observable<PosVariant[]> {
+    const page = (since: string | null, acc: PosVariant[], n: number): Observable<PosVariant[]> =>
+      this.api
+        .get<CatalogSnapshot>('/pos/catalog-snapshot', {
+          params: { since, limit: SNAPSHOT_PAGE },
+          ...QUIET,
+        })
+        .pipe(
+          switchMap((r) => {
+            // A variant deactivated while paging comes back as `deleted` in a later page: drop its earlier copy.
+            const gone = new Set(r.deleted);
+            const all = [...acc.filter((v) => !gone.has(v.id)), ...r.changed];
+            return r.has_more && r.next_cursor && n < SNAPSHOT_MAX_PAGES
+              ? page(r.next_cursor, all, n + 1)
+              : // A variant edited while paging shows up again later: keep its latest version.
+                of([...new Map(all.map((v) => [v.id, v])).values()]);
+          }),
+        );
+    return page(null, [], 1);
   }
 
   /** Needs `catalog.read`; callers hide the category filter when it fails. */

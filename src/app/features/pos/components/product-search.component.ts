@@ -2,6 +2,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   OnInit,
   computed,
@@ -17,9 +18,11 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
+import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
 import {
   EMPTY,
+  Subscription,
   catchError,
   combineLatest,
   debounceTime,
@@ -31,10 +34,17 @@ import {
 import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { QtyPipe } from '@shared/pipes/qty.pipe';
 import { CategoryTreeSelectComponent } from '@shared/ui/category-tree-select/category-tree-select.component';
+import { browseCatalog } from '../data/catalog-browse';
 import { PosCategory, PosVariant } from '../data/models';
 import { PosApi } from '../data/pos.api';
 
-/** POS-01 search: text + category filter over `GET /pos/search`; a grid of products with price and available stock. */
+/** Cards rendered per step while browsing the catalog. */
+const BROWSE_PAGE = 60;
+
+/**
+ * POS-01 search: text + category filter over `GET /pos/search`; a grid of products with price and available stock.
+ * With an empty search box it lists the whole sellable catalog (`GET /pos/catalog-snapshot`), by name and in pages.
+ */
 @Component({
   selector: 'app-product-search',
   imports: [
@@ -43,6 +53,7 @@ import { PosApi } from '../data/pos.api';
     IconFieldModule,
     InputIconModule,
     InputTextModule,
+    ButtonModule,
     TagModule,
     MoneyPipe,
     QtyPipe,
@@ -72,20 +83,18 @@ import { PosApi } from '../data/pos.api';
           [categories]="categories()"
           [placeholder]="'pos.search.category' | transloco"
           [ngModel]="categoryId()"
-          (ngModelChange)="categoryId.set($event)"
+          (ngModelChange)="onCategory($event)"
         />
       }
     </div>
 
-    @if (loading()) {
+    @if (busy()) {
       <p class="hint">{{ 'common.loading' | transloco }}</p>
-    } @else if (results().length === 0) {
-      <p class="hint" data-testid="pos-search-empty">
-        {{ (searched() ? 'pos.search.none' : 'pos.search.hint') | transloco }}
-      </p>
+    } @else if (visible().length === 0) {
+      <p class="hint" data-testid="pos-search-empty">{{ emptyKey() | transloco }}</p>
     } @else {
       <ul class="grid" data-testid="pos-results">
-        @for (v of results(); track v.id) {
+        @for (v of visible(); track v.id) {
           <li>
             <button
               type="button"
@@ -105,6 +114,18 @@ import { PosApi } from '../data/pos.api';
                 }
               </span>
             </button>
+          </li>
+        }
+        @if (remaining() > 0) {
+          <li class="more">
+            <p-button
+              type="button"
+              severity="secondary"
+              [outlined]="true"
+              [label]="'pos.search.showMore' | transloco: { count: remaining() }"
+              (onClick)="showMore()"
+              data-testid="pos-show-more"
+            />
           </li>
         }
       </ul>
@@ -181,6 +202,12 @@ import { PosApi } from '../data/pos.api';
       align-items: center;
       gap: 0.25rem;
     }
+    .more {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: center;
+      padding: 0.5rem 0;
+    }
     .card__price {
       font-variant-numeric: tabular-nums;
     }
@@ -188,6 +215,7 @@ import { PosApi } from '../data/pos.api';
 })
 export class ProductSearchComponent implements OnInit {
   private readonly api = inject(PosApi);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
 
   /** Initial query (a CODE_AMBIGUOUS scan searches by that code). */
@@ -200,6 +228,32 @@ export class ProductSearchComponent implements OnInit {
   protected readonly results = signal<PosVariant[]>([]);
   protected readonly loading = signal(false);
   protected readonly searched = computed(() => this.query().trim().length > 0);
+  /** Whole sellable catalog for browsing; null until loaded or when it cannot be loaded. */
+  private readonly catalog = signal<PosVariant[] | null>(null);
+  private readonly catalogLoading = signal(false);
+  private catalogLoad: Subscription | null = null;
+  private readonly shown = signal(BROWSE_PAGE);
+  private readonly browse = computed(() =>
+    browseCatalog(this.catalog() ?? [], this.categoryId(), this.categories()),
+  );
+  protected readonly visible = computed(() =>
+    this.searched() ? this.results() : this.browse().slice(0, this.shown()),
+  );
+  protected readonly remaining = computed(() =>
+    this.searched() ? 0 : Math.max(0, this.browse().length - this.shown()),
+  );
+  protected readonly busy = computed(() =>
+    this.searched() ? this.loading() : this.catalogLoading() && this.catalog() === null,
+  );
+  protected readonly emptyKey = computed(() =>
+    this.searched()
+      ? 'pos.search.none'
+      : this.catalog() === null
+        ? 'pos.search.hint'
+        : this.categoryId()
+          ? 'pos.search.emptyCategory'
+          : 'pos.search.emptyCatalog',
+  );
 
   constructor() {
     combineLatest([toObservable(this.query), toObservable(this.categoryId)])
@@ -225,11 +279,43 @@ export class ProductSearchComponent implements OnInit {
 
   ngOnInit(): void {
     if (this.initialQuery()) this.query.set(this.initialQuery());
+    this.refresh();
     // The category filter needs `catalog.read`; without it the POS simply has no filter.
     this.api
       .categories()
       .pipe(catchError(() => of([] as PosCategory[])))
       .subscribe((c) => this.categories.set(c.filter((x) => x.status === 'ACTIVE')));
+  }
+
+  /**
+   * Reloads the browsable catalog (after a sale, so the stock shown is current). Keeps the old list meanwhile.
+   * Only the latest load counts: a new one cancels the previous, so a slow older answer cannot bring back stale
+   * stock or end the loading state of the newer one.
+   */
+  refresh(): void {
+    this.catalogLoad?.unsubscribe();
+    this.catalogLoading.set(true);
+    this.catalogLoad = this.api
+      .catalog()
+      .pipe(
+        // Without it (older backend, no permission) the POS falls back to search only: a failed reload also drops
+        // the list loaded before, instead of showing stock that can no longer be checked.
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((list) => {
+        this.catalog.set(list);
+        this.catalogLoading.set(false);
+      });
+  }
+
+  protected onCategory(id: string | null): void {
+    this.categoryId.set(id);
+    this.shown.set(BROWSE_PAGE);
+  }
+
+  protected showMore(): void {
+    this.shown.update((n) => n + BROWSE_PAGE);
   }
 
   focus(): void {
