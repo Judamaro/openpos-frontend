@@ -40,7 +40,7 @@ type Row = CustomerListItem | CustomerSearchResult;
 
 /**
  * CLI-01: the customer list, by name and paginated (`GET /customers`), filtered by name, document, phone or e-mail.
- * On a backend without the list endpoint (404/405) the page falls back to search only (`GET /customers/search`).
+ * On a backend without the list endpoint the page falls back to search only (`GET /customers/search`).
  */
 @Component({
   selector: 'app-customers-list-page',
@@ -183,7 +183,7 @@ export class CustomersListPage {
   protected readonly canCreate = computed(() => this.auth.hasPermission('customers.create'));
   protected readonly enough = computed(() => this.query().trim().length >= MIN_CHARS);
 
-  /** False once the backend answered the list with 404/405: the page then works as a search. */
+  /** False once the backend showed it has no list endpoint (see `isListMissing`): the page then works as a search. */
   protected readonly listSupported = signal(true);
   protected readonly list = new CursorList<CustomerListItem>((cursor) => this.fetchPage(cursor));
 
@@ -251,7 +251,7 @@ export class CustomersListPage {
   private fetchPage(cursor: string | null): Observable<CursorPage<CustomerListItem>> {
     return this.api.list(this.applied(), cursor).pipe(
       catchError((e: unknown) => {
-        if (isApiError(e) && (e.status === 404 || e.status === 405)) {
+        if (isListMissing(e)) {
           // The backend has no list (a fact about the backend, whichever request found it out): switch to search
           // through the same stream as later searches.
           this.listSupported.set(false);
@@ -266,4 +266,14 @@ export class CustomersListPage {
   protected onCreated(c: Customer): void {
     void this.router.navigate(['/customers', c.id]);
   }
+}
+
+/**
+ * The backend has no `GET /customers`. A plain 404/405, or, as OpenPOS answers it, a 403: the "method not allowed"
+ * route declares no access policy, so the permission middleware fails closed with this detail.
+ */
+function isListMissing(e: unknown): boolean {
+  if (!isApiError(e)) return false;
+  if (e.status === 404 || e.status === 405) return true;
+  return e.status === 403 && e.problem.detail === 'endpoint without access policy';
 }

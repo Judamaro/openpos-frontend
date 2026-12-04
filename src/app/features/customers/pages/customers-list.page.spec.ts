@@ -102,6 +102,35 @@ describe('CustomersListPage', () => {
       expect(list).toHaveBeenLastCalledWith('', 'c1');
     });
 
+    it('falls back on the 403 an OpenPOS backend without the list answers', async () => {
+      const list = vi.fn(() =>
+        throwError(
+          () =>
+            new ApiError({
+              status: 403,
+              code: 'FORBIDDEN',
+              detail: 'endpoint without access policy',
+            }),
+        ),
+      );
+      const search = vi.fn(() => of([customer('7')]));
+      const view = setup({ list, search });
+      expect(view.listSupported()).toBe(false);
+      await type(view, '1020');
+      expect(search).toHaveBeenCalledWith('1020', 50);
+      expect(view.rows().map((r) => r.id)).toEqual(['7']);
+    });
+
+    it('keeps the list on a real permission denial', () => {
+      const list = vi.fn(() =>
+        throwError(
+          () => new ApiError({ status: 403, code: 'FORBIDDEN', detail: 'customers.read' }),
+        ),
+      );
+      const view = setup({ list, search: vi.fn() });
+      expect(view.listSupported()).toBe(true);
+    });
+
     it('lets the newest fallback search win', async () => {
       const answers: Subject<ReturnType<typeof customer>[]>[] = [];
       const list = vi.fn(() => throwError(() => new ApiError({ status: 404 })));
