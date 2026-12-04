@@ -9,6 +9,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { ApiClient } from '@core/api/api-client';
 import { isApiError } from '@core/api/problem';
+import { SessionService } from '@core/auth/session.service';
 import { TerminalStore } from '@core/terminal/terminal.store';
 import { FieldErrorComponent } from '@shared/forms/field-error.component';
 import { applyApiErrors } from '@shared/forms/form-error-mapper';
@@ -86,6 +87,7 @@ interface PairedTerminal {
 export class PairPage {
   private readonly api = inject(ApiClient);
   private readonly terminal = inject(TerminalStore);
+  private readonly session = inject(SessionService);
   private readonly router = inject(Router);
   private readonly i18n = inject(TranslocoService);
 
@@ -121,13 +123,16 @@ export class PairPage {
         { skipAuth: true, skipErrorToast: true },
       )
       .subscribe({
-        next: (t) => {
+        next: async (t) => {
           this.terminal.set({
             device_token: t.device_token,
             terminal_id: t.terminal_id,
             register_id: t.register_id,
             branch_id: t.branch_id,
           });
+          // A session opened before the pairing is not bound to the terminal (the backend reads the terminal of
+          // a sale from the session), and the PIN screen only admits guests: sign it out so the next sign-in is.
+          await this.session.logout();
           void this.router.navigateByUrl('/auth/pin');
         },
         error: (e: unknown) => {
