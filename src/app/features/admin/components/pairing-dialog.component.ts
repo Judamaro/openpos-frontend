@@ -9,6 +9,7 @@ import {
   input,
   model,
   signal,
+  untracked,
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { MessageService } from 'primeng/api';
@@ -141,14 +142,20 @@ export class PairingDialogComponent {
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor() {
+    // Only `visible` and `register` drive this effect. `generate()` reads and writes `busy`, so it runs
+    // untracked: otherwise every finished request re-ran the effect, which asked for a new code and restarted
+    // the timer, and the countdown never moved.
     effect(() => {
-      if (this.visible() && this.register()) {
-        void this.generate();
-        this.startTimer();
-      } else {
-        this.stopTimer();
-        this.code.set(null);
-      }
+      const open = this.visible() && !!this.register();
+      untracked(() => {
+        if (open) {
+          void this.generate();
+          this.startTimer();
+        } else {
+          this.stopTimer();
+          this.code.set(null);
+        }
+      });
     });
     this.destroyRef.onDestroy(() => this.stopTimer());
   }
