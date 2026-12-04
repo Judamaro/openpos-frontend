@@ -8,32 +8,47 @@ import { BranchesApi } from '../data/branches.api';
 import { PairingCode, Register } from '../data/models';
 import { PairingDialogComponent } from './pairing-dialog.component';
 
-const REGISTER = { id: 'r1', name: 'Caja 1', code: 'C1' } as Register;
+const CAJA_1 = { id: 'r1', name: 'Caja 1', code: 'C1' } as Register;
+const CAJA_2 = { id: 'r2', name: 'Caja 2', code: 'C2' } as Register;
 
 @Component({
   imports: [PairingDialogComponent],
-  template: `<app-pairing-dialog [(visible)]="visible" [register]="register" />`,
+  template: `<app-pairing-dialog [(visible)]="visible" [register]="register()" />`,
 })
 class HostComponent {
   visible = signal(false);
-  register = REGISTER;
+  register = signal<Register | null>(CAJA_1);
+}
+
+interface DialogView {
+  code: () => PairingCode | null;
+  expired: () => boolean;
+  busy: () => boolean;
 }
 
 describe('PairingDialogComponent', () => {
-  let calls: number;
+  /** One entry per request: the register asked for and the function that answers it. */
+  let requests: { registerId: string; answer: () => void }[];
 
   beforeEach(() => {
-    calls = 0;
+    requests = [];
     const api = {
-      createPairingCode: () => {
-        calls++;
-        const code: PairingCode = {
-          code: `CODE${calls}`,
-          expires_at: new Date(Date.now() + 600_000).toISOString(),
-        };
-        // Asynchronous like HTTP: a synchronous mock would turn the old request loop into a hang, not a failure.
-        return defer(() => Promise.resolve(code));
-      },
+      createPairingCode: (registerId: string) =>
+        // Asynchronous like HTTP (a synchronous mock would turn a request loop into a hang, not a failure),
+        // and answered on demand so a test can choose the order of the responses.
+        defer(
+          () =>
+            new Promise<PairingCode>((resolve) =>
+              requests.push({
+                registerId,
+                answer: () =>
+                  resolve({
+                    code: `CODE-${registerId}`,
+                    expires_at: new Date(Date.now() + 600_000).toISOString(),
+                  }),
+              }),
+            ),
+        ),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -44,22 +59,62 @@ describe('PairingDialogComponent', () => {
     });
   });
 
-  it('asks for one code when it opens and keeps showing it', async () => {
+  async function setup() {
     const fixture = TestBed.createComponent(HostComponent);
     await fixture.whenStable();
-    expect(calls).toBe(0);
+    const dialog = fixture.debugElement.children[0].componentInstance as unknown as DialogView;
+    const settle = async () => {
+      await Promise.resolve();
+      await fixture.whenStable();
+    };
+    return { host: fixture.componentInstance, dialog, settle };
+  }
 
-    fixture.componentInstance.visible.set(true);
-    await fixture.whenStable();
-    await fixture.whenStable();
+  it('asks for one code when it opens and keeps showing it', async () => {
+    const { host, dialog, settle } = await setup();
+    expect(requests.length).toBe(0);
+
+    host.visible.set(true);
+    await settle();
+    requests[0].answer();
+    await settle();
 
     // Regression: the effect used to track `busy`, so each finished request asked for another code.
-    expect(calls).toBe(1);
-    const dialog = fixture.debugElement.children[0].componentInstance as unknown as {
-      code: () => PairingCode | null;
-      expired: () => boolean;
-    };
-    expect(dialog.code()?.code).toBe('CODE1');
+    expect(requests.length).toBe(1);
+    expect(dialog.code()?.code).toBe('CODE-r1');
     expect(dialog.expired()).toBe(false);
+    expect(dialog.busy()).toBe(false);
+  });
+
+  it('drops the code of a register that is no longer selected and asks for the current one', async () => {
+    const { host, dialog, settle } = await setup();
+    host.visible.set(true);
+    await settle();
+    host.register.set(CAJA_2);
+    await settle();
+
+    expect(requests.map((r) => r.registerId)).toEqual(['r1', 'r2']);
+    requests[0].answer(); // the late answer for Caja 1
+    await settle();
+    expect(dialog.code()).toBeNull();
+    expect(dialog.busy()).toBe(true);
+
+    requests[1].answer();
+    await settle();
+    expect(dialog.code()?.code).toBe('CODE-r2');
+    expect(dialog.busy()).toBe(false);
+  });
+
+  it('ignores an answer that arrives after the dialog closed', async () => {
+    const { host, dialog, settle } = await setup();
+    host.visible.set(true);
+    await settle();
+    host.visible.set(false);
+    await settle();
+
+    requests[0].answer();
+    await settle();
+    expect(dialog.code()).toBeNull();
+    expect(dialog.busy()).toBe(false);
   });
 });

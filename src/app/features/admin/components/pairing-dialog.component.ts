@@ -140,20 +140,27 @@ export class PairingDialogComponent {
   protected readonly expired = computed(() => !!this.code() && this.remaining() === 0);
   protected readonly label = computed(() => formatCountdown(this.remaining()));
   private timer: ReturnType<typeof setInterval> | null = null;
+  /** Number of the latest request: only its response is applied, older ones are stale. */
+  private seq = 0;
+  /** Register whose code is being requested, so a second open of the same register does not ask twice. */
+  private pendingFor: string | null = null;
+  private readonly registerId = computed(() => this.register()?.id ?? null);
 
   constructor() {
-    // Only `visible` and `register` drive this effect. `generate()` reads and writes `busy`, so it runs
+    // Only `visible` and the register id drive this effect. `generate()` reads and writes `busy`, so it runs
     // untracked: otherwise every finished request re-ran the effect, which asked for a new code and restarted
     // the timer, and the countdown never moved.
     effect(() => {
-      const open = this.visible() && !!this.register();
+      const open = this.visible() && this.registerId() !== null;
       untracked(() => {
+        this.code.set(null);
+        this.error.set(null);
         if (open) {
           void this.generate();
           this.startTimer();
         } else {
+          this.discardPending();
           this.stopTimer();
-          this.code.set(null);
         }
       });
     });
@@ -170,18 +177,31 @@ export class PairingDialogComponent {
     this.timer = null;
   }
 
+  private discardPending(): void {
+    this.seq++;
+    this.pendingFor = null;
+    this.busy.set(false);
+  }
+
   protected async generate(): Promise<void> {
     const r = this.register();
-    if (!r || this.busy()) return;
+    if (!r || this.pendingFor === r.id) return;
+    const seq = ++this.seq;
+    this.pendingFor = r.id;
     this.busy.set(true);
     this.error.set(null);
     try {
-      this.code.set(await firstValueFrom(this.api.createPairingCode(r.id)));
+      const code = await firstValueFrom(this.api.createPairingCode(r.id));
+      if (seq !== this.seq) return; // the dialog closed or moved to another register meanwhile
+      this.code.set(code);
       this.now.set(Date.now());
     } catch (e) {
-      this.error.set(apiErrorMessage(this.i18n, e));
+      if (seq === this.seq) this.error.set(apiErrorMessage(this.i18n, e));
     } finally {
-      this.busy.set(false);
+      if (seq === this.seq) {
+        this.pendingFor = null;
+        this.busy.set(false);
+      }
     }
   }
 
