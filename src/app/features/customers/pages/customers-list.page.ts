@@ -9,14 +9,13 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import {
-  EMPTY,
   Observable,
+  Subject,
   catchError,
   debounceTime,
-  distinctUntilChanged,
+  filter,
   map,
   of,
-  skip,
   switchMap,
   tap,
   throwError,
@@ -203,21 +202,30 @@ export class CustomersListPage {
     this.listSupported() ? this.list.error() : this.searchFailed(),
   );
 
+  /** The filter in force (debounced, trimmed): list pages and cursors always belong to it. */
+  private readonly applied = signal('');
+  /** Searches of the fallback: one stream, so a newer search cancels an older one. */
+  private readonly search$ = new Subject<string>();
+
   constructor() {
     this.list.reset();
-    const query$ = toObservable(this.query).pipe(
-      debounceTime(250),
-      map((q) => q.trim()),
-      distinctUntilChanged(),
-    );
-    // The list reloads from its first page when the filter changes (the first value is the reset above).
-    query$.pipe(skip(1), takeUntilDestroyed()).subscribe(() => {
-      if (this.listSupported()) this.list.reset();
-    });
-    query$
+    toObservable(this.query)
+      .pipe(
+        debounceTime(250),
+        map((q) => q.trim()),
+        // Compared with the filter in force, not with the previous emission: the first debounced value can
+        // already be a typed filter, and it must not be dropped.
+        filter((term) => term !== this.applied()),
+        takeUntilDestroyed(),
+      )
+      .subscribe((term) => {
+        this.applied.set(term);
+        if (this.listSupported()) this.list.reset();
+        else this.search$.next(term);
+      });
+    this.search$
       .pipe(
         switchMap((term) => {
-          if (this.listSupported()) return EMPTY;
           if (term.length < MIN_CHARS) {
             this.results.set([]);
             this.searching.set(false);
@@ -241,30 +249,18 @@ export class CustomersListPage {
   }
 
   private fetchPage(cursor: string | null): Observable<CursorPage<CustomerListItem>> {
-    return this.api.list(this.query(), cursor).pipe(
+    return this.api.list(this.applied(), cursor).pipe(
       catchError((e: unknown) => {
         if (isApiError(e) && (e.status === 404 || e.status === 405)) {
+          // The backend has no list (a fact about the backend, whichever request found it out): switch to search
+          // through the same stream as later searches.
           this.listSupported.set(false);
-          this.searchFallback();
+          this.search$.next(this.applied());
           return of({ data: [], next_cursor: null });
         }
         return throwError(() => e);
       }),
     );
-  }
-
-  /** Runs the current filter as a search once the page switched to the fallback. */
-  private searchFallback(): void {
-    const term = this.query().trim();
-    if (term.length < MIN_CHARS) return;
-    this.searching.set(true);
-    this.api
-      .search(term, 50)
-      .pipe(catchError(() => (this.searchFailed.set(true), of([] as CustomerSearchResult[]))))
-      .subscribe((list) => {
-        this.results.set(list);
-        this.searching.set(false);
-      });
   }
 
   protected onCreated(c: Customer): void {

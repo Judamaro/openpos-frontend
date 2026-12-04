@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTransloco } from '@jsverse/transloco';
 import { MessageService } from 'primeng/api';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { ApiError } from '@core/api/problem';
 import { AuthStore } from '@core/auth/auth.store';
 import { CustomersApi } from '@shared/customers/customers.api';
@@ -74,5 +74,48 @@ describe('CustomersListPage', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('with fake timers', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    const type = async (view: View, q: string) => {
+      view.query.set(q);
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(300);
+    };
+
+    it('applies a filter typed before the first debounce ends', async () => {
+      const list = vi.fn(() => of({ data: [], next_cursor: null }));
+      const view = setup({ list, search: vi.fn() });
+      await type(view, 'Ana');
+      expect(list).toHaveBeenLastCalledWith('Ana', null);
+    });
+
+    it('keeps "load more" on the filter in force while a new one is pending', async () => {
+      const list = vi.fn(() => of({ data: [customer('1')], next_cursor: 'c1' }));
+      const view = setup({ list, search: vi.fn() });
+      view.query.set('x'); // not debounced yet
+      TestBed.tick();
+      view.list.loadMore();
+      expect(list).toHaveBeenLastCalledWith('', 'c1');
+    });
+
+    it('lets the newest fallback search win', async () => {
+      const answers: Subject<ReturnType<typeof customer>[]>[] = [];
+      const list = vi.fn(() => throwError(() => new ApiError({ status: 404 })));
+      const search = vi.fn(() => {
+        const s = new Subject<ReturnType<typeof customer>[]>();
+        answers.push(s);
+        return s;
+      });
+      const view = setup({ list, search });
+      await type(view, 'Cli');
+      await type(view, 'Clie');
+      answers[1].next([customer('new')]);
+      answers[0].next([customer('old')]);
+      expect(view.rows().map((r) => r.id)).toEqual(['new']);
+    });
   });
 });
