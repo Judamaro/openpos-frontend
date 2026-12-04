@@ -19,6 +19,8 @@ import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { AuthStore } from '@core/auth/auth.store';
+import { SessionService } from '@core/auth/session.service';
+import { TerminalStore } from '@core/terminal/terminal.store';
 import { ThemeToggleComponent } from '@core/theme/theme-toggle.component';
 import { CurrentCashSessionStore } from '@shared/cash/current-cash-session.store';
 import { MoneyPipe } from '@shared/pipes/money.pipe';
@@ -110,6 +112,19 @@ import { ScannerService } from '../state/scanner.service';
         [title]="'pos.noTerminal.title' | transloco"
         [description]="'pos.noTerminal.description' | transloco"
       />
+    } @else if (unboundSession()) {
+      <app-empty-state
+        icon="pi-sign-in"
+        [title]="'pos.unboundSession.title' | transloco"
+        [description]="'pos.unboundSession.description' | transloco"
+      >
+        <p-button
+          icon="pi pi-sign-in"
+          [label]="'pos.unboundSession.cta' | transloco"
+          (onClick)="signInHere()"
+          data-testid="pos-sign-in-here"
+        />
+      </app-empty-state>
     } @else if (!cash.hasOpenSession()) {
       <app-empty-state
         icon="pi-lock"
@@ -324,6 +339,8 @@ export class PosPage implements OnInit, OnDestroy {
   protected readonly store = inject(PosStore);
   protected readonly cash = inject(CurrentCashSessionStore);
   protected readonly auth = inject(AuthStore);
+  private readonly terminal = inject(TerminalStore);
+  private readonly session = inject(SessionService);
   private readonly scanner = inject(ScannerService);
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(MessageService);
@@ -344,6 +361,14 @@ export class PosPage implements OnInit, OnDestroy {
   protected readonly searchSeed = signal('');
   protected readonly autoPrint = signal(false);
 
+  /**
+   * This browser is paired, but the user signed in before it was (or on another terminal): the backend takes the
+   * terminal of a sale from the session, so every sale would fail with NO_OPEN_CASH_SESSION.
+   */
+  protected readonly unboundSession = computed(() => {
+    const paired = this.terminal.terminalId();
+    return !!paired && this.auth.terminalId() !== paired;
+  });
   protected readonly canPay = computed(() => this.store.lines().length > 0 && !this.store.busy());
   protected readonly canDiscard = computed(
     () => !!this.store.sale() || !!this.store.pendingCustomer(),
@@ -379,8 +404,13 @@ export class PosPage implements OnInit, OnDestroy {
 
   // ---- actions -----------------------------------------------------------------------------------------------------
 
+  /** Signs out and opens the PIN screen, so the next session is bound to this terminal. */
+  protected signInHere(): Promise<void> {
+    return this.session.switchCashier();
+  }
+
   protected async onScan(code: string): Promise<void> {
-    if (!this.cash.hasOpenSession()) return;
+    if (!this.cash.hasOpenSession() || this.unboundSession()) return;
     this.notFound.set(null);
     const r = await this.store.addCode(code);
     switch (r.kind) {

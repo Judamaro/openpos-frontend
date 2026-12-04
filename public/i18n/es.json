@@ -1437,6 +1437,11 @@
       "title": "Esta terminal no está emparejada",
       "description": "Las ventas se hacen desde una terminal emparejada con una caja. Empareja este navegador en Administración > Sucursales y cajas."
     },
+    "unboundSession": {
+      "title": "Inicia sesión otra vez en esta terminal",
+      "description": "Este navegador ya está emparejado con una caja, pero tu sesión se inició antes del emparejamiento y no está ligada a la terminal, así que no se pueden registrar ventas. Vuelve a iniciar sesión para continuar.",
+      "cta": "Iniciar sesión en esta terminal"
+    },
     "noSession": {
       "title": "No hay una caja abierta",
       "description": "Abre la sesión de caja para empezar a vender.",

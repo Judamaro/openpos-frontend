@@ -1437,6 +1437,11 @@
       "title": "This terminal is not paired",
       "description": "Sales are made from a terminal paired to a register. Pair this browser in Administration > Branches and registers."
     },
+    "unboundSession": {
+      "title": "Sign in again on this terminal",
+      "description": "This browser is paired with a register, but your session started before the pairing and is not bound to the terminal, so sales cannot be recorded. Sign in again to continue.",
+      "cta": "Sign in on this terminal"
+    },
     "noSession": {
       "title": "No cash session is open",
       "description": "Open the cash session to start selling.",
