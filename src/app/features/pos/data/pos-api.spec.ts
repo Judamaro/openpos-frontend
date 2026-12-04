@@ -41,4 +41,20 @@ describe('PosApi.catalog', () => {
 
     expect(result.map((x) => x.display_name)).toEqual(['a edited', 'b', 'c']);
   });
+
+  it('drops a variant collected earlier that a later page reports as deleted', () => {
+    let result: PosVariant[] = [];
+    TestBed.inject(PosApi)
+      .catalog()
+      .subscribe((list) => (result = list));
+
+    http
+      .expectOne((r) => r.url === '/pos/catalog-snapshot')
+      .flush({ changed: [v('a'), v('b')], deleted: [], next_cursor: 'c1', has_more: true });
+    http
+      .expectOne((r) => r.url === '/pos/catalog-snapshot')
+      .flush({ changed: [v('c')], deleted: ['a'], next_cursor: 'c2', has_more: false });
+
+    expect(result.map((x) => x.id)).toEqual(['b', 'c']);
+  });
 });

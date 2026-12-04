@@ -22,6 +22,7 @@ import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
 import {
   EMPTY,
+  Subscription,
   catchError,
   combineLatest,
   debounceTime,
@@ -37,13 +38,13 @@ import { browseCatalog } from '../data/catalog-browse';
 import { PosCategory, PosVariant } from '../data/models';
 import { PosApi } from '../data/pos.api';
 
+/** Cards rendered per step while browsing the catalog. */
+const BROWSE_PAGE = 60;
+
 /**
  * POS-01 search: text + category filter over `GET /pos/search`; a grid of products with price and available stock.
  * With an empty search box it lists the whole sellable catalog (`GET /pos/catalog-snapshot`), by name and in pages.
  */
-/** Cards rendered per step while browsing the catalog. */
-const BROWSE_PAGE = 60;
-
 @Component({
   selector: 'app-product-search',
   imports: [
@@ -230,6 +231,7 @@ export class ProductSearchComponent implements OnInit {
   /** Whole sellable catalog for browsing; null until loaded or when it cannot be loaded. */
   private readonly catalog = signal<PosVariant[] | null>(null);
   private readonly catalogLoading = signal(false);
+  private catalogLoad: Subscription | null = null;
   private readonly shown = signal(BROWSE_PAGE);
   private readonly browse = computed(() =>
     browseCatalog(this.catalog() ?? [], this.categoryId(), this.categories()),
@@ -285,18 +287,24 @@ export class ProductSearchComponent implements OnInit {
       .subscribe((c) => this.categories.set(c.filter((x) => x.status === 'ACTIVE')));
   }
 
-  /** Reloads the browsable catalog (after a sale, so the stock shown is current). Keeps the old list meanwhile. */
+  /**
+   * Reloads the browsable catalog (after a sale, so the stock shown is current). Keeps the old list meanwhile.
+   * Only the latest load counts: a new one cancels the previous, so a slow older answer cannot bring back stale
+   * stock or end the loading state of the newer one.
+   */
   refresh(): void {
+    this.catalogLoad?.unsubscribe();
     this.catalogLoading.set(true);
-    this.api
+    this.catalogLoad = this.api
       .catalog()
       .pipe(
-        // Without it (older backend, no permission) the POS falls back to search only.
+        // Without it (older backend, no permission) the POS falls back to search only: a failed reload also drops
+        // the list loaded before, instead of showing stock that can no longer be checked.
         catchError(() => of(null)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((list) => {
-        if (list) this.catalog.set(list);
+        this.catalog.set(list);
         this.catalogLoading.set(false);
       });
   }

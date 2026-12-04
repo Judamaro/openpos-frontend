@@ -49,7 +49,9 @@ export class PosApi {
         })
         .pipe(
           switchMap((r) => {
-            const all = [...acc, ...r.changed];
+            // A variant deactivated while paging comes back as `deleted` in a later page: drop its earlier copy.
+            const gone = new Set(r.deleted);
+            const all = [...acc.filter((v) => !gone.has(v.id)), ...r.changed];
             return r.has_more && r.next_cursor && n < SNAPSHOT_MAX_PAGES
               ? page(r.next_cursor, all, n + 1)
               : // A variant edited while paging shows up again later: keep its latest version.
