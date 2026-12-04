@@ -1462,7 +1462,10 @@
       "placeholder": "Buscar producto por nombre o SKU (F2)",
       "category": "Categoría",
       "none": "Sin resultados.",
-      "hint": "Escribe para buscar o escanea un código de barras."
+      "hint": "Escribe para buscar o escanea un código de barras.",
+      "showMore": "Mostrar más ({{count}} restantes)",
+      "emptyCatalog": "No hay productos activos para vender.",
+      "emptyCategory": "No hay productos en esta categoría."
     },
     "customer": {
       "final": "Consumidor final",

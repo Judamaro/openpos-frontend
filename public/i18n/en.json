@@ -1462,7 +1462,10 @@
       "placeholder": "Search product by name or SKU (F2)",
       "category": "Category",
       "none": "No results.",
-      "hint": "Type to search or scan a barcode."
+      "hint": "Type to search or scan a barcode.",
+      "showMore": "Show more ({{count}} left)",
+      "emptyCatalog": "There are no active products to sell.",
+      "emptyCategory": "There are no products in this category."
     },
     "customer": {
       "final": "Walk-in customer",
