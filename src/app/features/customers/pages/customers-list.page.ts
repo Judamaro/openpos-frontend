@@ -8,17 +8,41 @@ import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
-import { catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
+import {
+  EMPTY,
+  Observable,
+  catchError,
+  debounceTime,
+  distinctUntilChanged,
+  map,
+  of,
+  skip,
+  switchMap,
+  tap,
+  throwError,
+} from 'rxjs';
+import { isApiError } from '@core/api/problem';
+import { CursorPage } from '@core/api/pagination';
 import { AuthStore } from '@core/auth/auth.store';
-import { Customer, CustomerSearchResult } from '@shared/customers/customer.models';
+import {
+  Customer,
+  CustomerListItem,
+  CustomerSearchResult,
+} from '@shared/customers/customer.models';
 import { CustomersApi } from '@shared/customers/customers.api';
+import { CursorList } from '@shared/state/cursor-list';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
 import { CustomerFormDialogComponent } from '../components/customer-form-dialog.component';
 
 const MIN_CHARS = 2;
 
-/** CLI-01: there is no customer list endpoint: customers are found by name, document, phone or e-mail. */
+type Row = CustomerListItem | CustomerSearchResult;
+
+/**
+ * CLI-01: the customer list, by name and paginated (`GET /customers`), filtered by name, document, phone or e-mail.
+ * On a backend without the list endpoint (404/405) the page falls back to search only (`GET /customers/search`).
+ */
 @Component({
   selector: 'app-customers-list-page',
   imports: [
@@ -67,7 +91,7 @@ const MIN_CHARS = 2;
       <p-message severity="error">{{ 'admin.common.loadError' | transloco }}</p-message>
     }
     <div class="panel">
-      @if (!enough()) {
+      @if (!listSupported() && !enough()) {
         <app-empty-state
           icon="pi-users"
           [title]="'customers.hintTitle' | transloco"
@@ -75,7 +99,7 @@ const MIN_CHARS = 2;
         />
       } @else {
         <p-table
-          [value]="results()"
+          [value]="rows()"
           dataKey="id"
           styleClass="stack-table"
           [loading]="loading()"
@@ -109,11 +133,26 @@ const MIN_CHARS = 2;
             ><tr>
               <td colspan="100" class="table-empty">
                 @if (!loading()) {
-                  <app-empty-state icon="pi-users" [title]="'customers.none' | transloco" />
+                  <app-empty-state
+                    icon="pi-users"
+                    [title]="(query().trim() ? 'customers.none' : 'customers.empty') | transloco"
+                  />
                 }
               </td></tr
           ></ng-template>
         </p-table>
+        @if (listSupported() && list.hasMore()) {
+          <div class="more">
+            <p-button
+              [label]="'common.loadMore' | transloco"
+              severity="secondary"
+              [outlined]="true"
+              [loading]="list.loading()"
+              (onClick)="list.loadMore()"
+              data-testid="customers-load-more"
+            />
+          </div>
+        }
       }
     </div>
 
@@ -128,6 +167,11 @@ const MIN_CHARS = 2;
       width: 100%;
       max-width: 28rem;
     }
+    .more {
+      display: flex;
+      justify-content: center;
+      padding-top: 0.75rem;
+    }
   `,
 })
 export class CustomersListPage {
@@ -136,39 +180,90 @@ export class CustomersListPage {
   private readonly router = inject(Router);
 
   protected readonly query = signal('');
-  protected readonly results = signal<CustomerSearchResult[]>([]);
-  protected readonly loading = signal(false);
-  protected readonly failed = signal(false);
   protected readonly formVisible = signal(false);
   protected readonly canCreate = computed(() => this.auth.hasPermission('customers.create'));
   protected readonly enough = computed(() => this.query().trim().length >= MIN_CHARS);
 
+  /** False once the backend answered the list with 404/405: the page then works as a search. */
+  protected readonly listSupported = signal(true);
+  protected readonly list = new CursorList<CustomerListItem>((cursor) => this.fetchPage(cursor));
+
+  // Search-only fallback.
+  private readonly results = signal<CustomerSearchResult[]>([]);
+  private readonly searching = signal(false);
+  private readonly searchFailed = signal(false);
+
+  protected readonly rows = computed<Row[]>(() =>
+    this.listSupported() ? this.list.items() : this.results(),
+  );
+  protected readonly loading = computed(() =>
+    this.listSupported() ? this.list.loading() : this.searching(),
+  );
+  protected readonly failed = computed(() =>
+    this.listSupported() ? this.list.error() : this.searchFailed(),
+  );
+
   constructor() {
-    toObservable(this.query)
+    this.list.reset();
+    const query$ = toObservable(this.query).pipe(
+      debounceTime(250),
+      map((q) => q.trim()),
+      distinctUntilChanged(),
+    );
+    // The list reloads from its first page when the filter changes (the first value is the reset above).
+    query$.pipe(skip(1), takeUntilDestroyed()).subscribe(() => {
+      if (this.listSupported()) this.list.reset();
+    });
+    query$
       .pipe(
-        debounceTime(250),
-        distinctUntilChanged(),
-        switchMap((q) => {
-          const term = q.trim();
+        switchMap((term) => {
+          if (this.listSupported()) return EMPTY;
           if (term.length < MIN_CHARS) {
             this.results.set([]);
-            this.loading.set(false);
+            this.searching.set(false);
             return of(null);
           }
-          this.loading.set(true);
-          this.failed.set(false);
+          this.searching.set(true);
+          this.searchFailed.set(false);
           return this.api.search(term, 50).pipe(
             catchError(() => {
-              this.failed.set(true);
+              this.searchFailed.set(true);
               return of([] as CustomerSearchResult[]);
             }),
-            tap(() => this.loading.set(false)),
+            tap(() => this.searching.set(false)),
           );
         }),
         takeUntilDestroyed(),
       )
       .subscribe((list) => {
         if (list) this.results.set(list);
+      });
+  }
+
+  private fetchPage(cursor: string | null): Observable<CursorPage<CustomerListItem>> {
+    return this.api.list(this.query(), cursor).pipe(
+      catchError((e: unknown) => {
+        if (isApiError(e) && (e.status === 404 || e.status === 405)) {
+          this.listSupported.set(false);
+          this.searchFallback();
+          return of({ data: [], next_cursor: null });
+        }
+        return throwError(() => e);
+      }),
+    );
+  }
+
+  /** Runs the current filter as a search once the page switched to the fallback. */
+  private searchFallback(): void {
+    const term = this.query().trim();
+    if (term.length < MIN_CHARS) return;
+    this.searching.set(true);
+    this.api
+      .search(term, 50)
+      .pipe(catchError(() => (this.searchFailed.set(true), of([] as CustomerSearchResult[]))))
+      .subscribe((list) => {
+        this.results.set(list);
+        this.searching.set(false);
       });
   }
 

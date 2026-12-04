@@ -18,6 +18,13 @@ export interface CustomerSearchResult {
   is_system: boolean;
 }
 
+/** Item of `GET /customers` (the paginated list, by name): the search fields plus the credit account. */
+export interface CustomerListItem extends Omit<CustomerSearchResult, 'is_system'> {
+  credit_enabled?: boolean;
+  credit_limit?: string | null;
+  balance?: string | null;
+}
+
 /** `CustomerDto`. `version` is the ETag / `If-Match` value. */
 export interface Customer {
   id: string;
