@@ -1300,6 +1300,11 @@
       "admin": "Esta terminal no está emparejada. Elige la caja de la sucursal sobre la que quieres operar.",
       "choose": "Elegir caja"
     },
+    "takenByOther": {
+      "title": "La caja está en uso por otro usuario",
+      "description": "Esta caja tiene una sesión abierta por otro cajero, y solo ese cajero o un supervisor pueden verla y vender en ella. Inicia sesión con ese usuario, o pide a un supervisor que haga el arqueo y la cierre para abrir la tuya.",
+      "cta": "Cambiar de usuario"
+    },
     "status": {
       "OPEN": "Abierta",
       "CLOSING": "En cierre",

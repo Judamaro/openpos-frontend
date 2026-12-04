@@ -60,6 +60,18 @@ describe('CurrentCashSessionStore', () => {
     api.get.mockReturnValue(throwError(() => new ApiError({ status: 500 })));
     await store.refresh();
     expect(store.error()).toBeInstanceOf(ApiError);
+    expect(store.takenByOther()).toBe(false);
+  });
+
+  it('403 means another cashier holds the session', async () => {
+    api.get.mockReturnValue(throwError(() => new ApiError({ status: 403, code: 'FORBIDDEN' })));
+    await store.refresh();
+    expect(store.takenByOther()).toBe(true);
+    expect(store.hasOpenSession()).toBe(false);
+
+    api.get.mockReturnValue(of({ id: 's1', status: 'OPEN' }));
+    await store.refresh();
+    expect(store.takenByOther()).toBe(false);
   });
 
   it('without terminal or login register an admin can choose one', async () => {

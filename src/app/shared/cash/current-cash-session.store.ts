@@ -37,6 +37,14 @@ export class CurrentCashSessionStore {
   readonly status = computed(() => this.session()?.status ?? null);
   /** A session is OPEN (sales allowed). CLOSING rejects new sales. */
   readonly hasOpenSession = computed(() => this.status() === 'OPEN');
+  /**
+   * The register has a session this user may not see (403): another cashier opened it, and only that cashier or a
+   * supervisor can see or use it. Distinct from a missing session, which is a 404.
+   */
+  readonly takenByOther = computed(() => {
+    const e = this.error();
+    return isApiError(e) && e.status === 403;
+  });
 
   choose(registerId: string | null): void {
     this.chosen.set(registerId);

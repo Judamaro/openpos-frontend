@@ -19,6 +19,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { firstValueFrom } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
+import { SessionService } from '@core/auth/session.service';
 import { OverrideService } from '@core/override/override.service';
 import { BusinessSettingsStore } from '@core/settings/business-settings.store';
 import { CashSession } from '@shared/cash/cash-session.models';
@@ -106,6 +107,19 @@ const LAST_CLOSED_KEY = 'openpos.cash.lastClosed';
           [description]="'cash.noRegister.description' | transloco"
         />
       }
+    } @else if (store.takenByOther()) {
+      <app-empty-state
+        icon="pi-users"
+        [title]="'cash.takenByOther.title' | transloco"
+        [description]="'cash.takenByOther.description' | transloco"
+      >
+        <p-button
+          icon="pi pi-sign-in"
+          [label]="'cash.takenByOther.cta' | transloco"
+          (onClick)="switchUser()"
+          data-testid="cash-switch-user"
+        />
+      </app-empty-state>
     } @else if (store.error()) {
       <p-message severity="error" data-testid="cash-load-error">{{ loadError() }}</p-message>
       <p-button [label]="'cash.retry' | transloco" (onClick)="reload()" />
@@ -411,6 +425,7 @@ export class CashPage implements OnInit {
   private readonly toast = inject(MessageService);
   private readonly router = inject(Router);
   private readonly i18n = inject(TranslocoService);
+  private readonly session = inject(SessionService);
 
   protected readonly registers = signal<RegisterOption[]>([]);
   protected readonly movements = signal<CashMovement[]>([]);
@@ -429,6 +444,11 @@ export class CashPage implements OnInit {
   protected readonly canChooseRegister = computed(
     () => !this.store.fromTerminal() && this.auth.hasPermission('settings.branches.manage'),
   );
+  /** Signs out and opens the PIN screen, to continue as the cashier of the open session (or a supervisor). */
+  protected switchUser(): Promise<void> {
+    return this.session.switchCashier();
+  }
+
   protected readonly loadError = computed(() => apiErrorMessage(this.i18n, this.store.error()));
 
   constructor() {
