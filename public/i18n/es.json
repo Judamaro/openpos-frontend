@@ -1679,6 +1679,7 @@
     "hintTitle": "Busca un cliente",
     "hint": "Escribe al menos 2 caracteres. No hay listado completo de clientes.",
     "none": "No hay clientes con esa búsqueda.",
+    "empty": "Aún no hay clientes.",
     "cols": {
       "name": "Nombre",
       "document": "Documento",

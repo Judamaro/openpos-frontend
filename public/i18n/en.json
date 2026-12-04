@@ -1679,6 +1679,7 @@
     "hintTitle": "Search for a customer",
     "hint": "Type at least 2 characters. There is no full customer list.",
     "none": "No customers match that search.",
+    "empty": "There are no customers yet.",
     "cols": {
       "name": "Name",
       "document": "Document",

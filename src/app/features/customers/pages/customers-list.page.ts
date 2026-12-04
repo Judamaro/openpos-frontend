@@ -8,17 +8,40 @@ import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
-import { catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
+import {
+  Observable,
+  Subject,
+  catchError,
+  debounceTime,
+  filter,
+  map,
+  of,
+  switchMap,
+  tap,
+  throwError,
+} from 'rxjs';
+import { isApiError } from '@core/api/problem';
+import { CursorPage } from '@core/api/pagination';
 import { AuthStore } from '@core/auth/auth.store';
-import { Customer, CustomerSearchResult } from '@shared/customers/customer.models';
+import {
+  Customer,
+  CustomerListItem,
+  CustomerSearchResult,
+} from '@shared/customers/customer.models';
 import { CustomersApi } from '@shared/customers/customers.api';
+import { CursorList } from '@shared/state/cursor-list';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
 import { CustomerFormDialogComponent } from '../components/customer-form-dialog.component';
 
 const MIN_CHARS = 2;
 
-/** CLI-01: there is no customer list endpoint: customers are found by name, document, phone or e-mail. */
+type Row = CustomerListItem | CustomerSearchResult;
+
+/**
+ * CLI-01: the customer list, by name and paginated (`GET /customers`), filtered by name, document, phone or e-mail.
+ * On a backend without the list endpoint the page falls back to search only (`GET /customers/search`).
+ */
 @Component({
   selector: 'app-customers-list-page',
   imports: [
@@ -67,7 +90,7 @@ const MIN_CHARS = 2;
       <p-message severity="error">{{ 'admin.common.loadError' | transloco }}</p-message>
     }
     <div class="panel">
-      @if (!enough()) {
+      @if (!listSupported() && !enough()) {
         <app-empty-state
           icon="pi-users"
           [title]="'customers.hintTitle' | transloco"
@@ -75,7 +98,7 @@ const MIN_CHARS = 2;
         />
       } @else {
         <p-table
-          [value]="results()"
+          [value]="rows()"
           dataKey="id"
           styleClass="stack-table"
           [loading]="loading()"
@@ -109,11 +132,26 @@ const MIN_CHARS = 2;
             ><tr>
               <td colspan="100" class="table-empty">
                 @if (!loading()) {
-                  <app-empty-state icon="pi-users" [title]="'customers.none' | transloco" />
+                  <app-empty-state
+                    icon="pi-users"
+                    [title]="(query().trim() ? 'customers.none' : 'customers.empty') | transloco"
+                  />
                 }
               </td></tr
           ></ng-template>
         </p-table>
+        @if (listSupported() && list.hasMore()) {
+          <div class="more">
+            <p-button
+              [label]="'common.loadMore' | transloco"
+              severity="secondary"
+              [outlined]="true"
+              [loading]="list.loading()"
+              (onClick)="list.loadMore()"
+              data-testid="customers-load-more"
+            />
+          </div>
+        }
       }
     </div>
 
@@ -128,6 +166,11 @@ const MIN_CHARS = 2;
       width: 100%;
       max-width: 28rem;
     }
+    .more {
+      display: flex;
+      justify-content: center;
+      padding-top: 0.75rem;
+    }
   `,
 })
 export class CustomersListPage {
@@ -136,33 +179,66 @@ export class CustomersListPage {
   private readonly router = inject(Router);
 
   protected readonly query = signal('');
-  protected readonly results = signal<CustomerSearchResult[]>([]);
-  protected readonly loading = signal(false);
-  protected readonly failed = signal(false);
   protected readonly formVisible = signal(false);
   protected readonly canCreate = computed(() => this.auth.hasPermission('customers.create'));
   protected readonly enough = computed(() => this.query().trim().length >= MIN_CHARS);
 
+  /** False once the backend showed it has no list endpoint (see `isListMissing`): the page then works as a search. */
+  protected readonly listSupported = signal(true);
+  protected readonly list = new CursorList<CustomerListItem>((cursor) => this.fetchPage(cursor));
+
+  // Search-only fallback.
+  private readonly results = signal<CustomerSearchResult[]>([]);
+  private readonly searching = signal(false);
+  private readonly searchFailed = signal(false);
+
+  protected readonly rows = computed<Row[]>(() =>
+    this.listSupported() ? this.list.items() : this.results(),
+  );
+  protected readonly loading = computed(() =>
+    this.listSupported() ? this.list.loading() : this.searching(),
+  );
+  protected readonly failed = computed(() =>
+    this.listSupported() ? this.list.error() : this.searchFailed(),
+  );
+
+  /** The filter in force (debounced, trimmed): list pages and cursors always belong to it. */
+  private readonly applied = signal('');
+  /** Searches of the fallback: one stream, so a newer search cancels an older one. */
+  private readonly search$ = new Subject<string>();
+
   constructor() {
+    this.list.reset();
     toObservable(this.query)
       .pipe(
         debounceTime(250),
-        distinctUntilChanged(),
-        switchMap((q) => {
-          const term = q.trim();
+        map((q) => q.trim()),
+        // Compared with the filter in force, not with the previous emission: the first debounced value can
+        // already be a typed filter, and it must not be dropped.
+        filter((term) => term !== this.applied()),
+        takeUntilDestroyed(),
+      )
+      .subscribe((term) => {
+        this.applied.set(term);
+        if (this.listSupported()) this.list.reset();
+        else this.search$.next(term);
+      });
+    this.search$
+      .pipe(
+        switchMap((term) => {
           if (term.length < MIN_CHARS) {
             this.results.set([]);
-            this.loading.set(false);
+            this.searching.set(false);
             return of(null);
           }
-          this.loading.set(true);
-          this.failed.set(false);
+          this.searching.set(true);
+          this.searchFailed.set(false);
           return this.api.search(term, 50).pipe(
             catchError(() => {
-              this.failed.set(true);
+              this.searchFailed.set(true);
               return of([] as CustomerSearchResult[]);
             }),
-            tap(() => this.loading.set(false)),
+            tap(() => this.searching.set(false)),
           );
         }),
         takeUntilDestroyed(),
@@ -172,7 +248,32 @@ export class CustomersListPage {
       });
   }
 
+  private fetchPage(cursor: string | null): Observable<CursorPage<CustomerListItem>> {
+    return this.api.list(this.applied(), cursor).pipe(
+      catchError((e: unknown) => {
+        if (isListMissing(e)) {
+          // The backend has no list (a fact about the backend, whichever request found it out): switch to search
+          // through the same stream as later searches.
+          this.listSupported.set(false);
+          this.search$.next(this.applied());
+          return of({ data: [], next_cursor: null });
+        }
+        return throwError(() => e);
+      }),
+    );
+  }
+
   protected onCreated(c: Customer): void {
     void this.router.navigate(['/customers', c.id]);
   }
+}
+
+/**
+ * The backend has no `GET /customers`. A plain 404/405, or, as OpenPOS answers it, a 403: the "method not allowed"
+ * route declares no access policy, so the permission middleware fails closed with this detail.
+ */
+function isListMissing(e: unknown): boolean {
+  if (!isApiError(e)) return false;
+  if (e.status === 404 || e.status === 405) return true;
+  return e.status === 403 && e.problem.detail === 'endpoint without access policy';
 }

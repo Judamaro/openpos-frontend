@@ -7,6 +7,7 @@ import {
   CreateCustomerRequest,
   Customer,
   CustomerExport,
+  CustomerListItem,
   CustomerSale,
   CustomerSalesQuery,
   CustomerSearchResult,
@@ -32,6 +33,17 @@ export class CustomersApi {
         ...QUIET,
       })
       .pipe(map((r) => r.data));
+  }
+
+  /**
+   * `GET /customers?q=&cursor=&limit=`: active customers by name, cursor paginated (`customers.read`). `q` filters
+   * like `search`. Older backends do not have it (404/405): callers fall back to `search`.
+   */
+  list(q: string, cursor: string | null, limit = 50): Observable<CursorPage<CustomerListItem>> {
+    return this.api.get<CursorPage<CustomerListItem>>('/customers', {
+      params: { q: q.trim() || null, cursor, limit },
+      ...QUIET,
+    });
   }
 
   /** `POST /customers` (`customers.create`). The client chooses the UUID v7 `id`. */
