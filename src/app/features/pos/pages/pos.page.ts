@@ -125,6 +125,19 @@ import { ScannerService } from '../state/scanner.service';
           data-testid="pos-sign-in-here"
         />
       </app-empty-state>
+    } @else if (cash.takenByOther()) {
+      <app-empty-state
+        icon="pi-users"
+        [title]="'cash.takenByOther.title' | transloco"
+        [description]="'cash.takenByOther.description' | transloco"
+      >
+        <p-button
+          icon="pi pi-sign-in"
+          [label]="'cash.takenByOther.cta' | transloco"
+          (onClick)="signInHere()"
+          data-testid="pos-switch-user"
+        />
+      </app-empty-state>
     } @else if (!cash.hasOpenSession()) {
       <app-empty-state
         icon="pi-lock"

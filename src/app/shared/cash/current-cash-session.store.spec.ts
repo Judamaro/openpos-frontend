@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { ApiClient } from '@core/api/api-client';
 import { ApiError } from '@core/api/problem';
 import { AuthStore } from '@core/auth/auth.store';
@@ -60,6 +60,47 @@ describe('CurrentCashSessionStore', () => {
     api.get.mockReturnValue(throwError(() => new ApiError({ status: 500 })));
     await store.refresh();
     expect(store.error()).toBeInstanceOf(ApiError);
+    expect(store.takenByOther()).toBe(false);
+  });
+
+  it('403 means another cashier holds the session, and drops a session kept from before', async () => {
+    api.get.mockReturnValue(of({ id: 's1', status: 'OPEN' }));
+    await store.refresh();
+    expect(store.hasOpenSession()).toBe(true);
+
+    api.get.mockReturnValue(throwError(() => new ApiError({ status: 403, code: 'FORBIDDEN' })));
+    await store.refresh();
+    expect(store.takenByOther()).toBe(true);
+    expect(store.session()).toBeNull();
+    expect(store.hasOpenSession()).toBe(false);
+
+    api.get.mockReturnValue(of({ id: 's1', status: 'OPEN' }));
+    await store.refresh();
+    expect(store.takenByOther()).toBe(false);
+  });
+
+  it('a 403 asking for a password change is not a session of another cashier', async () => {
+    api.get.mockReturnValue(
+      throwError(
+        () => new ApiError({ status: 403, code: 'FORBIDDEN', detail: 'PASSWORD_CHANGE_REQUIRED' }),
+      ),
+    );
+    await store.refresh();
+    expect(store.takenByOther()).toBe(false);
+  });
+
+  it('the latest answer wins when two loads overlap', async () => {
+    const denied = new Subject<never>();
+    const opened = new Subject<{ id: string; status: string }>();
+    api.get.mockReturnValueOnce(denied).mockReturnValueOnce(opened);
+    const first = store.refresh();
+    const second = store.refresh();
+    denied.error(new ApiError({ status: 403, code: 'FORBIDDEN' }));
+    opened.next({ id: 's1', status: 'OPEN' });
+    opened.complete();
+    await Promise.all([first, second]);
+    expect(store.hasOpenSession()).toBe(true);
+    expect(store.takenByOther()).toBe(false);
   });
 
   it('without terminal or login register an admin can choose one', async () => {

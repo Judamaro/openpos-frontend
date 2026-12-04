@@ -1300,6 +1300,11 @@
       "admin": "This terminal is not paired. Choose the branch register you want to work on.",
       "choose": "Choose register"
     },
+    "takenByOther": {
+      "title": "The register is in use by another user",
+      "description": "This register has a cash session opened by another cashier, and only that cashier or a supervisor can see it and sell in it. Sign in as that user, or ask a supervisor to count and close it so you can open yours.",
+      "cta": "Switch user"
+    },
     "status": {
       "OPEN": "Open",
       "CLOSING": "Closing",

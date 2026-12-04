@@ -37,6 +37,11 @@ export class CurrentCashSessionStore {
   readonly status = computed(() => this.session()?.status ?? null);
   /** A session is OPEN (sales allowed). CLOSING rejects new sales. */
   readonly hasOpenSession = computed(() => this.status() === 'OPEN');
+  /**
+   * The register has a session this user may not see (403): another cashier opened it, and only that cashier or a
+   * supervisor can see or use it. Distinct from a missing session, which is a 404.
+   */
+  readonly takenByOther = computed(() => isSessionOfOther(this.error()));
 
   choose(registerId: string | null): void {
     this.chosen.set(registerId);
@@ -60,11 +65,14 @@ export class CurrentCashSessionStore {
       );
       this.session.set(s);
       this.suggestedFloat.set(null);
+      this.error.set(null); // a concurrent load may have failed meanwhile: the latest answer wins
     } catch (e) {
       if (isApiError(e) && e.status === 404) {
         this.session.set(null);
         this.suggestedFloat.set(e.extra<string | null>('suggested_float') ?? null);
       } else {
+        // Not ours to sell in: drop any session kept from before, so nothing can still sell in it.
+        if (isSessionOfOther(e)) this.session.set(null);
         this.error.set(e);
       }
     } finally {
@@ -78,4 +86,17 @@ export class CurrentCashSessionStore {
     this.session.set(session);
     this.loaded.set(true);
   }
+}
+
+/**
+ * The 403 of `current-session` for a session opened by another cashier. A 403 that asks for a password change
+ * (`PASSWORD_CHANGE_REQUIRED`, handled by the error interceptor) means something else.
+ */
+function isSessionOfOther(e: unknown): boolean {
+  return (
+    isApiError(e) &&
+    e.status === 403 &&
+    e.code === 'FORBIDDEN' &&
+    e.problem.detail !== 'PASSWORD_CHANGE_REQUIRED'
+  );
 }
