@@ -104,12 +104,19 @@ import { TranslocoPipe } from '@jsverse/transloco';
       opacity: 0.45;
       cursor: not-allowed;
     }
-    .key--ok {
+    .key .pi {
+      font-size: 1.4rem;
+    }
+    /* Repeated under :host-context(.app-dark): otherwise the dark .key rules, more specific, paint the OK key with
+       the surface colour and its primary-contrast (dark) icon disappears. */
+    .key--ok,
+    :host-context(.app-dark) .key--ok {
       background: var(--p-primary-color);
       color: var(--p-primary-contrast-color);
       border-color: var(--p-primary-color);
     }
-    .key--ok:hover:not(:disabled) {
+    .key--ok:hover:not(:disabled),
+    :host-context(.app-dark) .key--ok:hover:not(:disabled) {
       background: var(--p-primary-hover-color);
     }
   `,
