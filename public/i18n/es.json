@@ -221,7 +221,16 @@
     "VARIANT_COMBINATION_TAKEN": "Ya existe una variante con esa combinación de valores.",
     "VARIANT_IS_DEFAULT": "La variante predeterminada no se puede archivar; elige otra como predeterminada primero.",
     "VARIANT_LIMIT_EXCEEDED": "El producto llegó al máximo de 100 variantes.",
-    "LAST_ACTIVE_VARIANT": "El producto debe conservar al menos una variante activa."
+    "LAST_ACTIVE_VARIANT": "El producto debe conservar al menos una variante activa.",
+    "BRANCH_CODE_TAKEN": "Ya existe una sucursal con ese código.",
+    "BRANCH_HAS_ACTIVE_REGISTERS": "La sucursal tiene cajas activas: desactívalas primero.",
+    "BRANCH_INACTIVE": "La sucursal está inactiva.",
+    "BRANCH_IS_MAIN": "La sucursal principal no se puede desactivar; haz principal a otra primero.",
+    "REGISTER_CODE_TAKEN": "Ya existe una caja con ese código.",
+    "REGISTER_HAS_OPEN_SESSION": "La caja tiene una sesión abierta: ciérrala primero.",
+    "REGISTER_INACTIVE": "La caja está inactiva.",
+    "TICKET_NUMBER_DECREASE": "El siguiente número de ticket no puede bajar.",
+    "TICKET_PREFIX_TAKEN": "Otra caja ya usa ese prefijo de ticket."
   },
   "auth": {
     "fields": {
@@ -369,7 +378,8 @@
       "status": {
         "ACTIVE": "Activo",
         "INACTIVE": "Inactivo"
-      }
+      },
+      "staleReopen": "Otra persona modificó este registro y se recargó la versión actual. Cierra y vuelve a abrir para editarla."
     },
     "home": {
       "title": "Administración",
@@ -583,8 +593,30 @@
         "revoke": "Revocar",
         "revokeConfirm": "¿Revocar la terminal {{name}}? Se cerrarán sus sesiones y deberá emparejarse de nuevo.",
         "revoked": "Terminal revocada",
-        "empty": "Sin terminales emparejadas."
-      }
+        "empty": "Sin terminales emparejadas.",
+        "rename": "Renombrar"
+      },
+      "newBranch": "Nueva sucursal",
+      "editBranch": "Editar sucursal",
+      "code": "Código",
+      "name": "Nombre",
+      "address": "Dirección",
+      "phone": "Teléfono",
+      "fiscalCode": "Código de establecimiento fiscal",
+      "timezone": "Zona horaria",
+      "timezoneInherit": "La del negocio",
+      "branchCodeHint": "2 a 10 caracteres: letras, números y guion. No se puede cambiar después.",
+      "makeMain": "Hacer principal",
+      "makeMainConfirm": "¿Hacer de {{name}} la sucursal principal? La principal actual deja de serlo.",
+      "activate": "Activar",
+      "deactivate": "Desactivar",
+      "deactivateBranchConfirm": "¿Desactivar la sucursal {{name}}? Primero deben estar desactivadas sus cajas.",
+      "deactivateRegisterConfirm": "¿Desactivar la caja {{name}}? Sus terminales quedan revocadas y deberán emparejarse de nuevo.",
+      "addRegister": "Agregar caja",
+      "newRegister": "Nueva caja · {{branch}}",
+      "editRegister": "Editar caja · {{branch}}",
+      "nextTicketHint": "Solo puede aumentar.",
+      "registerCodeHint": "Código: 1 a 10 caracteres (letras, números y guion), no se puede cambiar después. Prefijo: hasta 10, único entre todas las cajas."
     },
     "payments": {
       "title": "Medios de pago",
@@ -1719,8 +1751,6 @@
     "subtitle": "Busca por nombre, documento, teléfono o correo.",
     "new": "Cliente nuevo",
     "searchPlaceholder": "Nombre, documento, teléfono o correo",
-    "hintTitle": "Busca un cliente",
-    "hint": "Escribe al menos 2 caracteres. No hay listado completo de clientes.",
     "none": "No hay clientes con esa búsqueda.",
     "empty": "Aún no hay clientes.",
     "cols": {

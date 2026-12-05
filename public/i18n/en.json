@@ -221,7 +221,16 @@
     "VARIANT_COMBINATION_TAKEN": "A variant with that combination of values already exists.",
     "VARIANT_IS_DEFAULT": "The default variant cannot be archived; make another one the default first.",
     "VARIANT_LIMIT_EXCEEDED": "The product reached the maximum of 100 variants.",
-    "LAST_ACTIVE_VARIANT": "The product must keep at least one active variant."
+    "LAST_ACTIVE_VARIANT": "The product must keep at least one active variant.",
+    "BRANCH_CODE_TAKEN": "A branch with that code already exists.",
+    "BRANCH_HAS_ACTIVE_REGISTERS": "The branch has active registers: deactivate them first.",
+    "BRANCH_INACTIVE": "The branch is inactive.",
+    "BRANCH_IS_MAIN": "The main branch cannot be deactivated; make another one the main branch first.",
+    "REGISTER_CODE_TAKEN": "A register with that code already exists.",
+    "REGISTER_HAS_OPEN_SESSION": "The register has an open session: close it first.",
+    "REGISTER_INACTIVE": "The register is inactive.",
+    "TICKET_NUMBER_DECREASE": "The next ticket number cannot go down.",
+    "TICKET_PREFIX_TAKEN": "Another register already uses that ticket prefix."
   },
   "auth": {
     "fields": {
@@ -369,7 +378,8 @@
       "status": {
         "ACTIVE": "Active",
         "INACTIVE": "Inactive"
-      }
+      },
+      "staleReopen": "Someone else changed this record and the current version was reloaded. Close and reopen to edit it."
     },
     "home": {
       "title": "Administration",
@@ -583,8 +593,30 @@
         "revoke": "Revoke",
         "revokeConfirm": "Revoke the terminal {{name}}? Its sessions will be closed and it must be paired again.",
         "revoked": "Terminal revoked",
-        "empty": "No paired terminals."
-      }
+        "empty": "No paired terminals.",
+        "rename": "Rename"
+      },
+      "newBranch": "New branch",
+      "editBranch": "Edit branch",
+      "code": "Code",
+      "name": "Name",
+      "address": "Address",
+      "phone": "Phone",
+      "fiscalCode": "Fiscal establishment code",
+      "timezone": "Time zone",
+      "timezoneInherit": "The business one",
+      "branchCodeHint": "2 to 10 characters: letters, digits and hyphen. It cannot be changed later.",
+      "makeMain": "Make main",
+      "makeMainConfirm": "Make {{name}} the main branch? The current main branch stops being it.",
+      "activate": "Activate",
+      "deactivate": "Deactivate",
+      "deactivateBranchConfirm": "Deactivate the branch {{name}}? Its registers must be deactivated first.",
+      "deactivateRegisterConfirm": "Deactivate the register {{name}}? Its terminals are revoked and will have to be paired again.",
+      "addRegister": "Add register",
+      "newRegister": "New register · {{branch}}",
+      "editRegister": "Edit register · {{branch}}",
+      "nextTicketHint": "It can only go up.",
+      "registerCodeHint": "Code: 1 to 10 characters (letters, digits and hyphen), it cannot be changed later. Prefix: up to 10, unique among all registers."
     },
     "payments": {
       "title": "Payment methods",
@@ -1719,8 +1751,6 @@
     "subtitle": "Search by name, document, phone or e-mail.",
     "new": "New customer",
     "searchPlaceholder": "Name, document, phone or e-mail",
-    "hintTitle": "Search for a customer",
-    "hint": "Type at least 2 characters. There is no full customer list.",
     "none": "No customers match that search.",
     "empty": "There are no customers yet.",
     "cols": {

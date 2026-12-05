@@ -160,6 +160,35 @@ export interface Terminal {
   version: number;
 }
 
+/** `POST /branches`. The code (2 to 10 of A-Z, 0-9 and -) is immutable afterwards. */
+export interface CreateBranchRequest {
+  code: string;
+  name: string;
+  address: string | null;
+  phone: string | null;
+  timezone: string | null;
+  fiscal_establishment_code: string | null;
+}
+
+/** `PATCH /branches/{id}`: absent leaves a field unchanged; an empty string clears an optional text. */
+export type UpdateBranchRequest = Partial<Omit<CreateBranchRequest, 'code'>>;
+
+/** `POST /registers`. Code: 1 to 10 of A-Z, 0-9 and -; ticket prefix: 0 to 10, unique among registers. */
+export interface CreateRegisterRequest {
+  branch_id: string;
+  code: string;
+  name: string;
+  ticket_prefix: string;
+  next_ticket_number: number | null;
+}
+
+/** `PATCH /registers/{id}`: absent leaves a field unchanged; the next ticket number can only go up. */
+export interface UpdateRegisterRequest {
+  name?: string;
+  ticket_prefix?: string;
+  next_ticket_number?: number;
+}
+
 export interface PairingCode {
   code: string;
   expires_at: string;
