@@ -381,7 +381,7 @@ function barcodeValidator(c: AbstractControl): ValidationErrors | null {
           </form>
           @if (variantsSync() === 'failed') {
             <p-message severity="warn" data-testid="variants-sync-failed">
-              <span>{{ 'catalog.variants.syncFailed' | transloco }}</span>
+              <span>{{ 'catalog.variants.syncFailed' | transloco }} {{ syncError() }}</span>
               <p-button
                 [label]="'catalog.variants.retry' | transloco"
                 [text]="true"
@@ -549,7 +549,12 @@ export class ProductFormPage implements OnInit {
   protected readonly selectedVariantId = signal<string | null>(null);
   /** Whether the product shown reflects the last variant change (the card acts only on reconciled rows). */
   protected readonly variantsSync = signal<'ok' | 'loading' | 'failed'>('ok');
-  /** Only the latest product read applies (reads are not cancelled): an earlier one never overwrites a later one. */
+  /** Why the read-back after a variant change failed; kept apart from the product's own save errors. */
+  protected readonly syncError = signal<string | null>(null);
+  /**
+   * Only the latest product read applies (reads are not cancelled): an earlier one never overwrites a later read,
+   * nor a snapshot installed from a write response (installing one advances the counter too).
+   */
   private productRead = 0;
   protected readonly selectedVariant = computed(() => {
     const p = this.product();
@@ -642,12 +647,25 @@ export class ProductFormPage implements OnInit {
     if (!id) return;
     try {
       const p = await this.readProduct(id);
-      if (!p) return;
-      this.applyProduct(p);
-      this.variantsSync.set('ok');
+      if (p) this.applyProduct(p);
     } catch (e) {
       this.error.set(apiErrorMessage(this.i18n, e));
+      // This read may have superseded a pending variant read-back: it then fails that read-back too.
+      if (this.variantsSync() !== 'ok') this.failVariantsSync(e);
     }
+  }
+
+  /** A fresh product snapshot (read or write response) is shown: older reads are discarded, variant rows unlock. */
+  private markVariantsSynced(): void {
+    this.productRead++;
+    this.variantsSync.set('ok');
+    this.syncError.set(null);
+  }
+
+  /** The variant rows stay locked, with a retry. */
+  private failVariantsSync(e: unknown): void {
+    this.variantsSync.set('failed');
+    this.syncError.set(apiErrorMessage(this.i18n, e));
   }
 
   /**
@@ -667,6 +685,7 @@ export class ProductFormPage implements OnInit {
 
   private applyProduct(p: Product): void {
     this.product.set(p);
+    this.markVariantsSynced();
     const v = toFormValue(p);
     this.barcodes.clear();
     v.barcodes.forEach((b) => this.addBarcode(b.code, b.symbology, true));
@@ -806,9 +825,9 @@ export class ProductFormPage implements OnInit {
       if (!fresh) return;
       if (this.variantsSync() === 'ok') this.product.set(fresh);
       else this.refreshVariants(fresh);
-    } catch {
+    } catch (e) {
       /* keep the optimistic copy; variant rows still awaiting their read stay locked, with the retry */
-      if (this.variantsSync() !== 'ok') this.variantsSync.set('failed');
+      if (this.variantsSync() !== 'ok') this.failVariantsSync(e);
     }
   }
 
@@ -818,7 +837,7 @@ export class ProductFormPage implements OnInit {
    */
   protected refreshVariants(p: Product): void {
     this.product.set(p);
-    this.variantsSync.set('ok');
+    this.markVariantsSynced();
     const v = toFormValue(p);
     this.barcodes.clear();
     v.barcodes.forEach((b) => this.addBarcode(b.code, b.symbology, true));
@@ -841,8 +860,7 @@ export class ProductFormPage implements OnInit {
       const p = await this.readProduct(this.id() as string);
       if (p) this.refreshVariants(p);
     } catch (e) {
-      this.variantsSync.set('failed');
-      this.error.set(apiErrorMessage(this.i18n, e));
+      this.failVariantsSync(e);
     }
   }
 
