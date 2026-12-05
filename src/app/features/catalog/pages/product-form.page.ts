@@ -50,6 +50,7 @@ import {
 import { uuid7 } from '@shared/util/uuid7';
 import { EffectiveTaxCardComponent } from '../components/effective-tax-card.component';
 import { ProductPriceCardComponent } from '../components/product-price-card.component';
+import { ProductVariantsCardComponent } from '../components/product-variants-card.component';
 import { CategoriesApi } from '../data/categories.api';
 import { Product, SellBy, TaxProfile, Variant, WEIGHT_UOMS } from '../data/models';
 import {
@@ -62,6 +63,7 @@ import {
 import { ProductsApi } from '../data/products.api';
 import { mapSaveError } from '../data/save-error';
 import { TaxesApi } from '../data/taxes.api';
+import { variantLabel } from '../data/variant-options';
 
 type BarcodeGroup = FormGroup<{
   code: FormControl<string>;
@@ -77,7 +79,10 @@ function barcodeValidator(c: AbstractControl): ValidationErrors | null {
   return problem ? { barcode: problem } : null;
 }
 
-/** CAT-01: create (`/catalog/products/new`) or edit/detail (`/catalog/products/:id`) a product with its default variant. */
+/**
+ * CAT-01 / CAT-02: create (`/catalog/products/new`) or edit/detail (`/catalog/products/:id`) a product. A new product
+ * gets its default variant here; the detail adds the variants card (options, variants) once the product exists.
+ */
 @Component({
   selector: 'app-product-form-page',
   imports: [
@@ -99,6 +104,7 @@ function barcodeValidator(c: AbstractControl): ValidationErrors | null {
     MoneyInputComponent,
     PageHeaderComponent,
     ProductPriceCardComponent,
+    ProductVariantsCardComponent,
     StatusTagComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -135,232 +141,269 @@ function barcodeValidator(c: AbstractControl): ValidationErrors | null {
       <p-message severity="error">{{ loadError() }}</p-message>
     } @else if (ready()) {
       <div class="layout">
-        <form [formGroup]="form" (ngSubmit)="submit()" class="panel form-stack" novalidate>
-          @if (error()) {
-            <p-message severity="error" data-testid="product-error">{{ error() }}</p-message>
-          }
-          @if (readOnly()) {
-            <p-message severity="info">{{ 'admin.common.readOnly' | transloco }}</p-message>
-          }
-          <p-fluid>
-            <div class="form-stack">
-              <div class="form-field">
-                <label for="p-name">{{ 'catalog.products.name' | transloco }}</label>
-                <input
-                  pInputText
-                  id="p-name"
-                  formControlName="name"
-                  maxlength="200"
-                  data-testid="product-name"
-                />
-                <app-field-error [control]="form.controls.name" />
-              </div>
-              <div class="form-grid">
+        <div class="main">
+          <form [formGroup]="form" (ngSubmit)="submit()" class="panel form-stack" novalidate>
+            @if (error()) {
+              <p-message severity="error" data-testid="product-error">{{ error() }}</p-message>
+            }
+            @if (readOnly()) {
+              <p-message severity="info">{{ 'admin.common.readOnly' | transloco }}</p-message>
+            }
+            <p-fluid>
+              <div class="form-stack">
                 <div class="form-field">
-                  <label for="p-brand">{{ 'catalog.products.brand' | transloco }}</label>
-                  <input pInputText id="p-brand" formControlName="brand" maxlength="100" />
-                  <app-field-error [control]="form.controls.brand" />
-                </div>
-                <div class="form-field">
-                  <label for="p-category">{{ 'catalog.products.category' | transloco }}</label>
-                  <app-category-tree-select
-                    inputId="p-category"
-                    formControlName="category_id"
-                    [categories]="categories()"
-                    [placeholder]="'catalog.products.noCategory' | transloco"
-                  />
-                  <app-field-error [control]="form.controls.category_id" />
-                </div>
-              </div>
-              <div class="form-field">
-                <label for="p-desc">{{ 'catalog.products.description' | transloco }}</label>
-                <textarea pTextarea id="p-desc" formControlName="description" rows="3"></textarea>
-                <app-field-error [control]="form.controls.description" />
-              </div>
-              @if (profilesAvailable()) {
-                <div class="form-field">
-                  <label for="p-tax">{{ 'catalog.products.taxProfile' | transloco }}</label>
-                  <p-select
-                    inputId="p-tax"
-                    formControlName="tax_profile_id"
-                    [options]="profiles()"
-                    optionLabel="name"
-                    optionValue="id"
-                    [showClear]="true"
-                    [placeholder]="'catalog.products.inheritTax' | transloco"
-                    appendTo="body"
-                  />
-                  <app-field-error [control]="form.controls.tax_profile_id" />
-                </div>
-              }
-
-              <h2>{{ 'catalog.products.sectionSelling' | transloco }}</h2>
-              <div class="form-grid">
-                <div class="form-field">
-                  <label for="p-sellby">{{ 'catalog.products.sellBy' | transloco }}</label>
-                  <p-select
-                    inputId="p-sellby"
-                    formControlName="sell_by"
-                    [options]="sellByOptions()"
-                    optionLabel="label"
-                    optionValue="value"
-                    appendTo="body"
-                    (onChange)="onSellByChange($event.value)"
-                  />
-                </div>
-                @if (form.controls.sell_by.value === 'WEIGHT') {
-                  <div class="form-field">
-                    <label for="p-uom">{{ 'catalog.products.uom' | transloco }}</label>
-                    <p-select
-                      inputId="p-uom"
-                      formControlName="uom"
-                      [options]="uoms"
-                      appendTo="body"
-                    />
-                  </div>
-                }
-              </div>
-              <div class="switches">
-                <label class="switch-row" for="p-track">
-                  <p-toggleswitch inputId="p-track" formControlName="track_stock" />
-                  {{ 'catalog.products.trackStock' | transloco }}
-                </label>
-                <label class="switch-row" for="p-negstock">
-                  <p-toggleswitch inputId="p-negstock" formControlName="allow_negative_stock" />
-                  {{ 'catalog.products.allowNegativeStock' | transloco }}
-                </label>
-                <label class="switch-row" for="p-zero">
-                  <p-toggleswitch inputId="p-zero" formControlName="allow_zero_price" />
-                  {{ 'catalog.products.allowZeroPrice' | transloco }}
-                </label>
-                <label class="switch-row" for="p-nodisc">
-                  <p-toggleswitch inputId="p-nodisc" formControlName="no_discount" />
-                  {{ 'catalog.products.noDiscount' | transloco }}
-                </label>
-              </div>
-
-              <h2>{{ 'catalog.products.sectionVariant' | transloco }}</h2>
-              <div class="form-grid">
-                <div class="form-field">
-                  <label for="p-sku">{{ 'catalog.products.sku' | transloco }}</label>
+                  <label for="p-name">{{ 'catalog.products.name' | transloco }}</label>
                   <input
                     pInputText
-                    id="p-sku"
-                    formControlName="sku"
-                    maxlength="64"
-                    [placeholder]="'catalog.products.skuAuto' | transloco"
-                    data-testid="product-sku"
+                    id="p-name"
+                    formControlName="name"
+                    maxlength="200"
+                    data-testid="product-name"
                   />
-                  <app-field-error [control]="form.controls.sku" />
+                  <app-field-error [control]="form.controls.name" />
                 </div>
-                <div class="form-field">
-                  <label for="p-suffix">{{ 'catalog.products.nameSuffix' | transloco }}</label>
-                  <input pInputText id="p-suffix" formControlName="name_suffix" maxlength="100" />
-                  <app-field-error [control]="form.controls.name_suffix" />
-                </div>
-                @if (isNew()) {
+                <div class="form-grid">
                   <div class="form-field">
-                    <label for="p-price">{{ 'catalog.products.price' | transloco }}</label>
-                    <app-money-input
-                      inputId="p-price"
-                      formControlName="price"
-                      data-testid="product-price"
-                    />
-                    <app-field-error [control]="form.controls.price" />
+                    <label for="p-brand">{{ 'catalog.products.brand' | transloco }}</label>
+                    <input pInputText id="p-brand" formControlName="brand" maxlength="100" />
+                    <app-field-error [control]="form.controls.brand" />
                   </div>
                   <div class="form-field">
-                    <label for="p-cost">{{ 'catalog.products.cost' | transloco }}</label>
-                    <app-money-input inputId="p-cost" formControlName="cost" />
-                    <app-field-error [control]="form.controls.cost" />
+                    <label for="p-category">{{ 'catalog.products.category' | transloco }}</label>
+                    <app-category-tree-select
+                      inputId="p-category"
+                      formControlName="category_id"
+                      [categories]="categories()"
+                      [placeholder]="'catalog.products.noCategory' | transloco"
+                    />
+                    <app-field-error [control]="form.controls.category_id" />
+                  </div>
+                </div>
+                <div class="form-field">
+                  <label for="p-desc">{{ 'catalog.products.description' | transloco }}</label>
+                  <textarea pTextarea id="p-desc" formControlName="description" rows="3"></textarea>
+                  <app-field-error [control]="form.controls.description" />
+                </div>
+                @if (profilesAvailable()) {
+                  <div class="form-field">
+                    <label for="p-tax">{{ 'catalog.products.taxProfile' | transloco }}</label>
+                    <p-select
+                      inputId="p-tax"
+                      formControlName="tax_profile_id"
+                      [options]="profiles()"
+                      optionLabel="name"
+                      optionValue="id"
+                      [showClear]="true"
+                      [placeholder]="'catalog.products.inheritTax' | transloco"
+                      appendTo="body"
+                    />
+                    <app-field-error [control]="form.controls.tax_profile_id" />
                   </div>
                 }
-                <div class="form-field">
-                  <label for="p-low">{{ 'catalog.products.lowStock' | transloco }}</label>
-                  <p-inputnumber
-                    inputId="p-low"
-                    formControlName="low_stock_threshold"
-                    [min]="0"
-                    [maxFractionDigits]="3"
-                    [useGrouping]="false"
-                  />
-                  <app-field-error [control]="form.controls.low_stock_threshold" />
-                </div>
-              </div>
 
-              <h2>{{ 'catalog.products.barcodes' | transloco }}</h2>
-              <div formArrayName="barcodes" class="barcodes" data-testid="barcodes">
-                @for (g of barcodes.controls; track g; let i = $index) {
-                  <div class="barcode-row" [formGroupName]="i">
-                    <div class="barcode-row__fields">
+                <h2>{{ 'catalog.products.sectionSelling' | transloco }}</h2>
+                <div class="form-grid">
+                  <div class="form-field">
+                    <label for="p-sellby">{{ 'catalog.products.sellBy' | transloco }}</label>
+                    <p-select
+                      inputId="p-sellby"
+                      formControlName="sell_by"
+                      [options]="sellByOptions()"
+                      optionLabel="label"
+                      optionValue="value"
+                      appendTo="body"
+                      (onChange)="onSellByChange($event.value)"
+                    />
+                  </div>
+                  @if (form.controls.sell_by.value === 'WEIGHT') {
+                    <div class="form-field">
+                      <label for="p-uom">{{ 'catalog.products.uom' | transloco }}</label>
+                      <p-select
+                        inputId="p-uom"
+                        formControlName="uom"
+                        [options]="uoms"
+                        appendTo="body"
+                      />
+                    </div>
+                  }
+                </div>
+                <div class="switches">
+                  <label class="switch-row" for="p-track">
+                    <p-toggleswitch inputId="p-track" formControlName="track_stock" />
+                    {{ 'catalog.products.trackStock' | transloco }}
+                  </label>
+                  <label class="switch-row" for="p-negstock">
+                    <p-toggleswitch inputId="p-negstock" formControlName="allow_negative_stock" />
+                    {{ 'catalog.products.allowNegativeStock' | transloco }}
+                  </label>
+                  <label class="switch-row" for="p-zero">
+                    <p-toggleswitch inputId="p-zero" formControlName="allow_zero_price" />
+                    {{ 'catalog.products.allowZeroPrice' | transloco }}
+                  </label>
+                  <label class="switch-row" for="p-nodisc">
+                    <p-toggleswitch inputId="p-nodisc" formControlName="no_discount" />
+                    {{ 'catalog.products.noDiscount' | transloco }}
+                  </label>
+                </div>
+
+                @if (hasOptions()) {
+                  <p class="field-hint" data-testid="variant-managed-hint">
+                    {{ 'catalog.variants.managedHint' | transloco }}
+                  </p>
+                } @else {
+                  <h2>{{ 'catalog.products.sectionVariant' | transloco }}</h2>
+                  <div class="form-grid">
+                    <div class="form-field">
+                      <label for="p-sku">{{ 'catalog.products.sku' | transloco }}</label>
                       <input
                         pInputText
-                        formControlName="code"
-                        inputmode="numeric"
+                        id="p-sku"
+                        formControlName="sku"
                         maxlength="64"
-                        [attr.aria-label]="'catalog.products.barcode' | transloco"
-                        [attr.data-testid]="'barcode-code-' + i"
-                        [placeholder]="'catalog.products.barcodePlaceholder' | transloco"
-                        class="barcode-code"
+                        [placeholder]="'catalog.products.skuAuto' | transloco"
+                        data-testid="product-sku"
                       />
-                      <p-select
-                        formControlName="symbology"
-                        [ariaLabel]="'catalog.products.symbology' | transloco"
-                        [options]="symbologies"
-                        appendTo="body"
-                        [attr.data-testid]="'barcode-symbology-' + i"
-                        (onChange)="manual.add(g)"
-                        class="barcode-sym"
-                      />
-                      @if (!readOnly()) {
-                        <p-button
-                          type="button"
-                          icon="pi pi-times"
-                          [text]="true"
-                          severity="danger"
-                          [ariaLabel]="'common.remove' | transloco"
-                          (onClick)="removeBarcode(i)"
-                        />
-                      }
+                      <app-field-error [control]="form.controls.sku" />
                     </div>
-                    @if (barcodeMessage(g.controls.code); as m) {
-                      <small
-                        class="field-error"
-                        role="alert"
-                        [attr.data-testid]="'barcode-error-' + i"
-                        >{{ m }}</small
-                      >
+                    <div class="form-field">
+                      <label for="p-suffix">{{ 'catalog.products.nameSuffix' | transloco }}</label>
+                      <input
+                        pInputText
+                        id="p-suffix"
+                        formControlName="name_suffix"
+                        maxlength="100"
+                      />
+                      <app-field-error [control]="form.controls.name_suffix" />
+                    </div>
+                    @if (isNew()) {
+                      <div class="form-field">
+                        <label for="p-price">{{ 'catalog.products.price' | transloco }}</label>
+                        <app-money-input
+                          inputId="p-price"
+                          formControlName="price"
+                          data-testid="product-price"
+                        />
+                        <app-field-error [control]="form.controls.price" />
+                      </div>
+                      <div class="form-field">
+                        <label for="p-cost">{{ 'catalog.products.cost' | transloco }}</label>
+                        <app-money-input inputId="p-cost" formControlName="cost" />
+                        <app-field-error [control]="form.controls.cost" />
+                      </div>
                     }
+                    <div class="form-field">
+                      <label for="p-low">{{ 'catalog.products.lowStock' | transloco }}</label>
+                      <p-inputnumber
+                        inputId="p-low"
+                        formControlName="low_stock_threshold"
+                        [min]="0"
+                        [maxFractionDigits]="3"
+                        [useGrouping]="false"
+                      />
+                      <app-field-error [control]="form.controls.low_stock_threshold" />
+                    </div>
+                  </div>
+
+                  <h2>{{ 'catalog.products.barcodes' | transloco }}</h2>
+                  <div formArrayName="barcodes" class="barcodes" data-testid="barcodes">
+                    @for (g of barcodes.controls; track g; let i = $index) {
+                      <div class="barcode-row" [formGroupName]="i">
+                        <div class="barcode-row__fields">
+                          <input
+                            pInputText
+                            formControlName="code"
+                            inputmode="numeric"
+                            maxlength="64"
+                            [attr.aria-label]="'catalog.products.barcode' | transloco"
+                            [attr.data-testid]="'barcode-code-' + i"
+                            [placeholder]="'catalog.products.barcodePlaceholder' | transloco"
+                            class="barcode-code"
+                          />
+                          <p-select
+                            formControlName="symbology"
+                            [ariaLabel]="'catalog.products.symbology' | transloco"
+                            [options]="symbologies"
+                            appendTo="body"
+                            [attr.data-testid]="'barcode-symbology-' + i"
+                            (onChange)="manual.add(g)"
+                            class="barcode-sym"
+                          />
+                          @if (!readOnly()) {
+                            <p-button
+                              type="button"
+                              icon="pi pi-times"
+                              [text]="true"
+                              severity="danger"
+                              [ariaLabel]="'common.remove' | transloco"
+                              (onClick)="removeBarcode(i)"
+                            />
+                          }
+                        </div>
+                        @if (barcodeMessage(g.controls.code); as m) {
+                          <small
+                            class="field-error"
+                            role="alert"
+                            [attr.data-testid]="'barcode-error-' + i"
+                            >{{ m }}</small
+                          >
+                        }
+                      </div>
+                    }
+                  </div>
+                  @if (!readOnly()) {
+                    <div>
+                      <p-button
+                        type="button"
+                        icon="pi pi-plus"
+                        severity="secondary"
+                        [outlined]="true"
+                        size="small"
+                        [label]="'catalog.products.addBarcode' | transloco"
+                        data-testid="barcode-add"
+                        (onClick)="addBarcode()"
+                      />
+                    </div>
+                  }
+                }
+
+                @if (!readOnly()) {
+                  <div class="actions">
+                    <p-button
+                      type="submit"
+                      [label]="'common.save' | transloco"
+                      [loading]="busy()"
+                      data-testid="product-save"
+                    />
                   </div>
                 }
               </div>
-              @if (!readOnly()) {
-                <div>
-                  <p-button
-                    type="button"
-                    icon="pi pi-plus"
-                    severity="secondary"
-                    [outlined]="true"
-                    size="small"
-                    [label]="'catalog.products.addBarcode' | transloco"
-                    data-testid="barcode-add"
-                    (onClick)="addBarcode()"
-                  />
-                </div>
-              }
-
-              @if (!readOnly()) {
-                <div class="actions">
-                  <p-button
-                    type="submit"
-                    [label]="'common.save' | transloco"
-                    [loading]="busy()"
-                    data-testid="product-save"
-                  />
-                </div>
-              }
-            </div>
-          </p-fluid>
-        </form>
+            </p-fluid>
+          </form>
+          @if (variantsSync() === 'failed') {
+            <p-message severity="warn" data-testid="variants-sync-failed">
+              <span>{{ 'catalog.variants.syncFailed' | transloco }} {{ syncError() }}</span>
+              <p-button
+                [label]="'catalog.variants.retry' | transloco"
+                [text]="true"
+                size="small"
+                (onClick)="reloadVariants()"
+                data-testid="variants-sync-retry"
+              />
+            </p-message>
+          }
+          @if (product(); as p) {
+            <app-product-variants-card
+              [product]="p"
+              [canUpdate]="canUpdate()"
+              [canCreate]="canCreateVariant()"
+              [(selected)]="selectedVariantId"
+              [locked]="variantsSync() !== 'ok'"
+              (productChanged)="refreshVariants($event)"
+              (variantChanged)="reloadVariants()"
+              (stale)="reload()"
+            />
+          }
+        </div>
 
         @if (product(); as p) {
           <aside class="aside">
@@ -374,6 +417,8 @@ function barcodeValidator(c: AbstractControl): ValidationErrors | null {
             }
             <app-product-price-card
               [product]="p"
+              [variant]="selectedVariant()"
+              [label]="selectedLabel()"
               [canChange]="canChangePrice()"
               (changed)="onPriceChanged($event)"
               (stale)="reload()"
@@ -395,6 +440,12 @@ function barcodeValidator(c: AbstractControl): ValidationErrors | null {
       .layout {
         grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
       }
+    }
+    .main {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      min-width: 0;
     }
     .aside {
       display: flex;
@@ -489,6 +540,32 @@ export class ProductFormPage implements OnInit {
       : this.auth.hasPermission('catalog.products.update'),
   );
   protected readonly readOnly = computed(() => !this.canUpdate());
+  protected readonly canCreateVariant = computed(() =>
+    this.auth.hasPermission('catalog.products.create'),
+  );
+  /** With option axes the variants (the default one included) are edited in the variants card. */
+  protected readonly hasOptions = computed(() => (this.product()?.options ?? []).length > 0);
+  /** The variant whose price the price card shows; null means the default one. */
+  protected readonly selectedVariantId = signal<string | null>(null);
+  /** Whether the product shown reflects the last variant change (the card acts only on reconciled rows). */
+  protected readonly variantsSync = signal<'ok' | 'loading' | 'failed'>('ok');
+  /** Why the read-back after a variant change failed; kept apart from the product's own save errors. */
+  protected readonly syncError = signal<string | null>(null);
+  /**
+   * Only the latest product read applies (reads are not cancelled): an earlier one never overwrites a later read,
+   * nor a snapshot installed from a write response (installing one advances the counter too).
+   */
+  private productRead = 0;
+  protected readonly selectedVariant = computed(() => {
+    const p = this.product();
+    if (!p) return null;
+    return (p.variants ?? []).find((v) => v.id === this.selectedVariantId()) ?? p.variant;
+  });
+  protected readonly selectedLabel = computed(() => {
+    const p = this.product();
+    const v = this.selectedVariant();
+    return p && v && (p.variants ?? []).length > 1 ? variantLabel(v, p.options ?? []) : null;
+  });
   protected readonly canChangePrice = computed(() =>
     this.auth.hasPermission('catalog.prices.update'),
   );
@@ -569,14 +646,46 @@ export class ProductFormPage implements OnInit {
     const id = this.id();
     if (!id) return;
     try {
-      this.applyProduct(await firstValueFrom(this.api.get(id)));
+      const p = await this.readProduct(id);
+      if (p) this.applyProduct(p);
     } catch (e) {
       this.error.set(apiErrorMessage(this.i18n, e));
+      // This read may have superseded a pending variant read-back: it then fails that read-back too.
+      if (this.variantsSync() !== 'ok') this.failVariantsSync(e);
+    }
+  }
+
+  /** A fresh product snapshot (read or write response) is shown: older reads are discarded, variant rows unlock. */
+  private markVariantsSynced(): void {
+    this.productRead++;
+    this.variantsSync.set('ok');
+    this.syncError.set(null);
+  }
+
+  /** The variant rows stay locked, with a retry. */
+  private failVariantsSync(e: unknown): void {
+    this.variantsSync.set('failed');
+    this.syncError.set(apiErrorMessage(this.i18n, e));
+  }
+
+  /**
+   * Reads the product back; resolves `null` (and swallows a failure) when a later read started meanwhile, so only
+   * the latest read updates the product and the variants' sync state.
+   */
+  private async readProduct(id: string): Promise<Product | null> {
+    const read = ++this.productRead;
+    try {
+      const p = await firstValueFrom(this.api.get(id));
+      return read === this.productRead ? p : null;
+    } catch (e) {
+      if (read === this.productRead) throw e;
+      return null;
     }
   }
 
   private applyProduct(p: Product): void {
     this.product.set(p);
+    this.markVariantsSynced();
     const v = toFormValue(p);
     this.barcodes.clear();
     v.barcodes.forEach((b) => this.addBarcode(b.code, b.symbology, true));
@@ -709,11 +818,49 @@ export class ProductFormPage implements OnInit {
   /** The price card saved: refresh the product (new variant/product versions) without touching unsaved form edits. */
   protected async onPriceChanged(variant: Variant): Promise<void> {
     const p = this.product();
-    if (p) this.product.set({ ...p, variant: { ...p.variant, ...variant } });
+    if (p) this.product.set(withVariant(p, variant));
+    // This read may supersede a pending variant reconciliation: it then settles that reconciliation too.
     try {
-      this.product.set(await firstValueFrom(this.api.get(this.id() as string)));
-    } catch {
-      /* keep the optimistic copy */
+      const fresh = await this.readProduct(this.id() as string);
+      if (!fresh) return;
+      if (this.variantsSync() === 'ok') this.product.set(fresh);
+      else this.refreshVariants(fresh);
+    } catch (e) {
+      /* keep the optimistic copy; variant rows still awaiting their read stay locked, with the retry */
+      if (this.variantsSync() !== 'ok') this.failVariantsSync(e);
+    }
+  }
+
+  /**
+   * The variants card changed the product. Product fields keep their unsaved edits; the default variant's fields are
+   * taken from the server, since a variant edit, a new default or new options may have changed them.
+   */
+  protected refreshVariants(p: Product): void {
+    this.product.set(p);
+    this.markVariantsSynced();
+    const v = toFormValue(p);
+    this.barcodes.clear();
+    v.barcodes.forEach((b) => this.addBarcode(b.code, b.symbology, true));
+    this.form.patchValue({
+      sku: v.sku,
+      name_suffix: v.name_suffix,
+      low_stock_threshold: v.low_stock_threshold,
+    });
+    for (const c of ['sku', 'name_suffix', 'low_stock_threshold'] as const)
+      this.form.controls[c].markAsPristine();
+  }
+
+  /**
+   * A variant changed: its row stays locked until the product is read back. A failed read keeps it locked and offers
+   * a retry, which keeps the unsaved product fields.
+   */
+  protected async reloadVariants(): Promise<void> {
+    this.variantsSync.set('loading');
+    try {
+      const p = await this.readProduct(this.id() as string);
+      if (p) this.refreshVariants(p);
+    } catch (e) {
+      this.failVariantsSync(e);
     }
   }
 
@@ -730,4 +877,10 @@ export class ProductFormPage implements OnInit {
       this.toast.add({ severity: 'error', summary: apiErrorMessage(this.i18n, e), life: 6000 });
     }
   }
+}
+
+/** The product with one of its variants replaced (the default one too when it is that variant). */
+function withVariant(p: Product, v: Variant): Product {
+  const merge = (x: Variant): Variant => (x.id === v.id ? { ...x, ...v } : x);
+  return { ...p, variant: merge(p.variant), variants: p.variants?.map(merge) };
 }

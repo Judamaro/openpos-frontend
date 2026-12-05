@@ -7,6 +7,10 @@ import { CursorPage } from '@core/api/pagination';
 import {
   ChangePriceRequest,
   CreateProductRequest,
+  AddVariantRequest,
+  GenerateVariantsRequest,
+  PatchVariantRequest,
+  SetOptionsRequest,
   PriceHistoryEntry,
   Product,
   ProductListQuery,
@@ -16,7 +20,7 @@ import {
 
 const OPTS = { skipErrorToast: true };
 
-/** CAT-01: products and their default variant. */
+/** CAT-01 / CAT-02: products, their option axes and their variants. */
 @Injectable({ providedIn: 'root' })
 export class ProductsApi {
   private readonly api = inject(ApiClient);
@@ -52,6 +56,35 @@ export class ProductsApi {
   }
   delete(id: string): Observable<void> {
     return this.api.delete<void>(`/products/${id}`, OPTS);
+  }
+
+  /** `version` is the PRODUCT version. Returns the product with its new options (and renamed variant suffixes). */
+  setOptions(id: string, body: SetOptionsRequest, version: number): Observable<Product> {
+    return this.api.put<Product>(`/products/${id}/options`, body, { version, ...OPTS });
+  }
+  createVariant(productId: string, body: AddVariantRequest): Observable<Variant> {
+    return this.api.post<Variant>(`/products/${productId}/variants`, body, OPTS);
+  }
+  /** Creates every missing combination of option values with one price and cost; returns the product. */
+  generateVariants(productId: string, body: GenerateVariantsRequest): Observable<Product> {
+    return this.api.post<Product>(`/products/${productId}/variants/generate`, body, OPTS);
+  }
+  /** `version` is the VARIANT version. */
+  updateVariant(
+    variantId: string,
+    body: PatchVariantRequest,
+    version: number,
+  ): Observable<Variant> {
+    return this.api.patch<Variant>(`/variants/${variantId}`, body, { version, ...OPTS });
+  }
+  archiveVariant(variantId: string): Observable<Variant> {
+    return this.api.post<Variant>(`/variants/${variantId}/archive`, null, OPTS);
+  }
+  restoreVariant(variantId: string): Observable<Variant> {
+    return this.api.post<Variant>(`/variants/${variantId}/restore`, null, OPTS);
+  }
+  makeDefaultVariant(variantId: string): Observable<Variant> {
+    return this.api.post<Variant>(`/variants/${variantId}/make-default`, null, OPTS);
   }
 
   /** `variantVersion` is the VARIANT version (`product.variant.version`). Sensitive: wrap with `withOverride`. */

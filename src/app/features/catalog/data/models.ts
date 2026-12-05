@@ -134,7 +134,61 @@ export interface Variant {
   low_stock_threshold: string | null;
   status: ItemStatus;
   barcodes: Barcode[];
+  /** The value the variant takes on each option axis (empty for a product without options). */
+  option_values?: VariantOptionValue[];
   version: number;
+}
+
+/** `VariantOptionValueDto`. */
+export interface VariantOptionValue {
+  option_id: string;
+  option: string;
+  value_id: string;
+  value: string;
+}
+
+/** `ProductOptionValueDto`. */
+export interface ProductOptionValue {
+  id: string;
+  value: string;
+  sort_order: number;
+}
+
+/** `ProductOptionDto`: an option axis (size, colour...) and its values. */
+export interface ProductOption {
+  id: string;
+  name: string;
+  position: number;
+  values: ProductOptionValue[];
+}
+
+/** `PUT /products/{id}/options`: the complete definition, in order (at most 3 axes, 1 to 50 values each). */
+export interface SetOptionsRequest {
+  options: { id?: string; name: string; values: { id?: string; value: string }[] }[];
+}
+
+/** `POST /products/{id}/variants`. `option_values` maps every axis NAME to a value text. */
+export interface AddVariantRequest {
+  sku: string | null;
+  price: string;
+  cost: string | null;
+  low_stock_threshold: string | null;
+  barcodes: Barcode[];
+  option_values: Record<string, string>;
+}
+
+/** `POST /products/{id}/variants/generate`. */
+export interface GenerateVariantsRequest {
+  price: string;
+  cost: string | null;
+}
+
+/** `PATCH /variants/{id}`: absent leaves a field unchanged; never price, cost or name suffix. */
+export interface PatchVariantRequest {
+  sku?: string;
+  low_stock_threshold?: string | null;
+  barcodes?: Barcode[];
+  option_values?: Record<string, string>;
 }
 
 export interface Product {
@@ -152,7 +206,12 @@ export interface Product {
   no_discount: boolean;
   image_asset_id: string | null;
   status: ItemStatus;
+  /** The default variant. */
   variant: Variant;
+  /** Option axes, by position. Absent on list rows. */
+  options?: ProductOption[];
+  /** Every variant, archived ones included. Absent on list rows. */
+  variants?: Variant[];
   updated_at: string;
   version: number;
 }
