@@ -71,6 +71,15 @@ describe('BranchDialogComponent', () => {
     expect(updateBranch).toHaveBeenCalledWith('b1', { phone: '601 555' }, 3);
   });
 
+  it('after a version conflict the opening cannot save again until reopened', async () => {
+    const updateBranch = vi.fn(() => throwError(() => new ApiError({ status: 412 })));
+    const view = setup({ updateBranch }, branch);
+    view.form.patchValue({ phone: '601' });
+    await view.submit();
+    await view.submit();
+    expect(updateBranch).toHaveBeenCalledTimes(1);
+  });
+
   it('pins BRANCH_CODE_TAKEN to the code field', async () => {
     const createBranch = vi.fn(() =>
       throwError(() => new ApiError({ status: 409, code: 'BRANCH_CODE_TAKEN', detail: 'taken' })),

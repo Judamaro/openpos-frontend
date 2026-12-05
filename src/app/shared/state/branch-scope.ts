@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { Subscription, finalize } from 'rxjs';
 import { ApiClient } from '@core/api/api-client';
 import { AuthStore } from '@core/auth/auth.store';
 
@@ -22,7 +23,9 @@ export class BranchScope {
 
   private readonly chosen = signal<string | null>(null);
   readonly branches = signal<BranchOption[]>([]);
-  private loaded = false;
+  /** A load succeeded once: later branch changes refresh the list (it stays lazy until then). */
+  private initialized = false;
+  private request: Subscription | null = null;
 
   /** Effective branch: the chosen one, else the user's. `null` lets the backend default to the token's branch. */
   readonly branchId = computed(() => this.chosen() ?? this.auth.branchId());
@@ -34,20 +37,33 @@ export class BranchScope {
     this.chosen.set(id && id !== this.auth.branchId() ? id : null);
   }
 
-  /** Branches were created, renamed or (de)activated: load the list again. */
+  /** Branches were created, renamed or (de)activated: load the list again if it was ever loaded. */
   invalidate(): void {
-    if (!this.loaded) return;
-    this.loaded = false;
-    this.ensureLoaded();
+    if (this.initialized) this.load();
   }
 
   /** Loads the branch list once (only for users allowed to see more than their own branch). */
   ensureLoaded(): void {
-    if (this.loaded || !this.auth.hasPermission('settings.branches.manage')) return;
-    this.loaded = true;
-    this.api.get<{ data: BranchOption[] }>('/branches', { skipErrorToast: true }).subscribe({
-      next: (r) => this.branches.set(r.data.filter((b) => (b.status ?? 'ACTIVE') === 'ACTIVE')),
-      error: () => (this.loaded = false),
-    });
+    if (this.initialized || this.request) return;
+    this.load();
+  }
+
+  /** The latest load wins: a new one cancels the request still in flight. */
+  private load(): void {
+    if (!this.auth.hasPermission('settings.branches.manage')) return;
+    this.request?.unsubscribe();
+    this.request = this.api
+      .get<{ data: BranchOption[] }>('/branches', { skipErrorToast: true })
+      .pipe(finalize(() => (this.request = null)))
+      .subscribe({
+        next: (r) => {
+          this.initialized = true;
+          const active = r.data.filter((b) => (b.status ?? 'ACTIVE') === 'ACTIVE');
+          // A chosen branch that is no longer active stays listed, so the selector keeps showing the branch the
+          // screens operate on; nothing switches the target behind the operator's back.
+          const chosen = r.data.find((b) => b.id === this.chosen());
+          this.branches.set(chosen && !active.includes(chosen) ? [...active, chosen] : active);
+        },
+      });
   }
 }

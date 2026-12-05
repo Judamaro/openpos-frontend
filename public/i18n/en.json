@@ -371,7 +371,8 @@
       "status": {
         "ACTIVE": "Active",
         "INACTIVE": "Inactive"
-      }
+      },
+      "staleReopen": "Someone else changed this record and the current version was reloaded. Close and reopen to edit it."
     },
     "home": {
       "title": "Administration",

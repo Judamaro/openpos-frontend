@@ -14,13 +14,16 @@ export const BRANCH_CODE = /^[A-Z0-9-]{2,10}$/;
 export const REGISTER_CODE = /^[A-Z0-9-]{1,10}$/;
 export const TICKET_PREFIX = /^[A-Z0-9-]{0,10}$/;
 
-/** Matches `re` once trimmed and upper-cased (codes are stored in upper case); empty passes. */
+/**
+ * Matches `re` once trimmed and upper-cased (codes are stored in upper case). A blank value is tested too, so a code
+ * of spaces is refused; `TICKET_PREFIX` itself accepts the empty prefix.
+ */
 export function upperPattern(re: RegExp): ValidatorFn {
   return (c: AbstractControl): ValidationErrors | null => {
     const v = String(c.value ?? '')
       .trim()
       .toUpperCase();
-    return !v || re.test(v) ? null : { pattern: true };
+    return re.test(v) ? null : { pattern: true };
   };
 }
 

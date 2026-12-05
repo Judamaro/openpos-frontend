@@ -292,6 +292,8 @@ import { Branch, Register, Terminal } from '../data/models';
       [header]="'admin.branches.terminal.rename' | transloco"
       [style]="{ width: '26rem' }"
       [breakpoints]="breakpoints"
+      [closable]="!busy()"
+      [closeOnEscape]="!busy()"
     >
       <form class="form-stack" (ngSubmit)="rename()" novalidate>
         <div class="form-field">
@@ -312,6 +314,7 @@ import { Branch, Register, Terminal } from '../data/models';
             severity="secondary"
             [outlined]="true"
             [label]="'common.cancel' | transloco"
+            [disabled]="busy()"
             (onClick)="renameOpen.set(false)"
           />
           <p-button
@@ -392,12 +395,15 @@ export class BranchesPage implements OnInit {
   protected readonly renameOpen = signal(false);
   protected readonly renameText = signal('');
   private renaming: Terminal | null = null;
+  /** Only the latest `load()` applies its result: an older refresh never overwrites a newer one. */
+  private loadGeneration = 0;
 
   ngOnInit(): void {
     void this.load();
   }
 
   protected async load(): Promise<void> {
+    const generation = ++this.loadGeneration;
     this.loading.set(true);
     try {
       const [b, r, t] = await Promise.all([
@@ -405,14 +411,15 @@ export class BranchesPage implements OnInit {
         firstValueFrom(this.api.registers()),
         firstValueFrom(this.api.terminals()),
       ]);
+      if (generation !== this.loadGeneration) return;
       this.branches.set(b);
       this.registers.set(r);
       this.terminals.set(t);
       this.error.set(null);
     } catch (e) {
-      this.error.set(apiErrorMessage(this.i18n, e));
+      if (generation === this.loadGeneration) this.error.set(apiErrorMessage(this.i18n, e));
     } finally {
-      this.loading.set(false);
+      if (generation === this.loadGeneration) this.loading.set(false);
     }
   }
 
@@ -512,13 +519,19 @@ export class BranchesPage implements OnInit {
       () => this.api.renameTerminal(t, name),
       (updated) => {
         this.terminals.update((l) => l.map((x) => (x.id === updated.id ? updated : x)));
-        this.renameOpen.set(false);
+        if (this.renaming === t) this.renameOpen.set(false);
       },
+      // The terminal changed under the dialog: close it so a retry starts from the reloaded terminal.
+      () => this.renameOpen.set(false),
     );
   }
 
-  /** Runs one action; a version conflict reloads the page data, other errors become a toast. */
-  private async act<T>(call: () => Observable<T>, done: (result: T) => void): Promise<void> {
+  /** Runs one action; a version conflict reloads the page data (and calls `onStale`), other errors become a toast. */
+  private async act<T>(
+    call: () => Observable<T>,
+    done: (result: T) => void,
+    onStale?: () => void,
+  ): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);
     try {
@@ -531,6 +544,7 @@ export class BranchesPage implements OnInit {
     } catch (e) {
       if (isVersionConflict(e)) {
         this.toast.add({ severity: 'warn', summary: this.i18n.translate('admin.common.stale') });
+        onStale?.();
         void this.load();
       } else {
         this.toast.add({ severity: 'error', summary: apiErrorMessage(this.i18n, e), life: 6000 });

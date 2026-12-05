@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { AbstractControl } from '@angular/forms';
 import {
   BRANCH_CODE,
   REGISTER_CODE,
@@ -9,6 +10,7 @@ import {
   toCreateRegister,
   toUpdateBranch,
   toUpdateRegister,
+  upperPattern,
 } from './branch-form';
 import { Branch, Register } from './models';
 
@@ -94,5 +96,12 @@ describe('branch form', () => {
     expect(REGISTER_CODE.test('1')).toBe(true);
     expect(TICKET_PREFIX.test('')).toBe(true);
     expect(TICKET_PREFIX.test('A B')).toBe(false);
+  });
+
+  it('refuses a code of spaces and accepts an empty ticket prefix', () => {
+    const control = (value: string) => ({ value }) as AbstractControl;
+    expect(upperPattern(BRANCH_CODE)(control('   '))).toEqual({ pattern: true });
+    expect(upperPattern(REGISTER_CODE)(control(' caja-1 '))).toBeNull();
+    expect(upperPattern(TICKET_PREFIX)(control(''))).toBeNull();
   });
 });

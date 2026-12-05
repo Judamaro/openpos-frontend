@@ -64,6 +64,8 @@ import { Branch, Register } from '../data/models';
       "
       [style]="{ width: '32rem' }"
       [breakpoints]="breakpoints"
+      [closable]="!busy()"
+      [closeOnEscape]="!busy()"
     >
       <p-fluid>
         <form
@@ -134,12 +136,14 @@ import { Branch, Register } from '../data/models';
               severity="secondary"
               [outlined]="true"
               [label]="'common.cancel' | transloco"
+              [disabled]="busy()"
               (onClick)="visible.set(false)"
             />
             <p-button
               type="submit"
               [label]="'common.save' | transloco"
               [loading]="busy()"
+              [disabled]="staleRecord()"
               data-testid="register-save"
             />
           </div>
@@ -175,6 +179,8 @@ export class RegisterDialogComponent {
   protected readonly breakpoints = DIALOG_BREAKPOINTS;
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** The record changed on the server: this opening cannot save; it has to be reopened on the reloaded record. */
+  protected readonly staleRecord = signal(false);
 
   protected readonly form = new FormGroup({
     code: new FormControl('', {
@@ -198,6 +204,7 @@ export class RegisterDialogComponent {
       untracked(() => {
         const r = this.register();
         this.error.set(null);
+        this.staleRecord.set(false);
         this.form.reset(registerFormValue(r));
         this.form.controls.code[r ? 'disable' : 'enable']();
       });
@@ -206,7 +213,7 @@ export class RegisterDialogComponent {
 
   protected async submit(): Promise<void> {
     this.form.markAllAsTouched();
-    if (this.form.invalid || this.busy()) return;
+    if (this.form.invalid || this.busy() || this.staleRecord()) return;
     const v = this.form.getRawValue();
     const existing = this.register();
     const branch = this.branch();
@@ -234,7 +241,8 @@ export class RegisterDialogComponent {
       this.visible.set(false);
     } catch (e) {
       if (isVersionConflict(e)) {
-        this.error.set(this.i18n.translate('admin.common.stale'));
+        this.error.set(this.i18n.translate('admin.common.staleReopen'));
+        this.staleRecord.set(true);
         this.stale.emit();
       } else if (isApiError(e)) {
         const { mapped, unmapped } = applyApiErrors(this.form, e);
