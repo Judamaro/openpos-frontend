@@ -2,11 +2,12 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  OnInit,
   computed,
+  effect,
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -20,6 +21,7 @@ import { TableModule } from 'primeng/table';
 import { TooltipModule } from 'primeng/tooltip';
 import { firstValueFrom } from 'rxjs';
 import { isApiError, isTransientError } from '@core/api/problem';
+import { loadAllPages } from '@core/api/pagination';
 import { AuthStore } from '@core/auth/auth.store';
 import { apiErrorMessage, isVersionConflict } from '@shared/forms/api-error-message';
 import { DateTzPipe } from '@shared/pipes/date-tz.pipe';
@@ -389,7 +391,7 @@ const SUPPLIER_SKU_MAX = 40;
     }
   `,
 })
-export class SupplierDetailPage implements OnInit {
+export class SupplierDetailPage {
   private readonly api = inject(SuppliersApi);
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
@@ -418,25 +420,43 @@ export class SupplierDetailPage implements OnInit {
     this.api.products(this.id(), cursor),
   );
   /**
-   * Removing rewrites the whole list (`replace`), which needs every relation loaded and keeps at least one (the
-   * backend takes 1 to 500 items). The reason it is blocked, as an i18n key, or null.
+   * Removing rewrites the whole list (`replace`, re-read from the server first), which keeps at least one product
+   * (the backend takes 1 to 500 items); it waits for a successful load. The reason it is blocked (i18n key) or null.
    */
   protected readonly removeBlocked = computed(() => {
-    if (this.products.hasMore()) return 'purchasing.suppliers.products.removeLoadAll';
-    if (this.products.items().length <= 1) return 'purchasing.suppliers.products.removeLast';
+    if (this.products.loading() || this.products.error())
+      return 'purchasing.suppliers.products.removeWait';
+    if (!this.products.hasMore() && this.products.items().length <= 1)
+      return 'purchasing.suppliers.products.removeLast';
     return null;
   });
 
-  ngOnInit(): void {
-    void this.reload();
-    this.products.reset();
+  constructor() {
+    // The page can be reused for another supplier (same route, new id): everything shown is reloaded for it.
+    effect(() => {
+      this.id();
+      untracked(() => {
+        this.supplier.set(null);
+        this.loadError.set(null);
+        this.skuOpen.set(false);
+        this.formVisible.set(false);
+        void this.reload();
+        this.products.reset();
+      });
+    });
   }
 
   protected async reload(): Promise<void> {
+    const id = this.id();
     try {
-      this.supplier.set(await firstValueFrom(this.api.get(this.id())));
+      const s = await firstValueFrom(this.api.get(id));
+      if (id !== this.id()) return;
+      this.supplier.set(s);
       this.loadError.set(null);
     } catch (e) {
+      if (id !== this.id()) return;
+      // Gone (e.g. a delete whose answer was lost): nothing is left to act on.
+      if (isApiError(e) && e.status === 404) this.supplier.set(null);
       this.loadError.set(apiErrorMessage(this.i18n, e));
     }
   }
@@ -528,9 +548,10 @@ export class SupplierDetailPage implements OnInit {
       this.skuOpen.set(false);
       return;
     }
-    // "" clears the supplier's SKU (null would keep it).
-    if (await this.upsert([{ variant_id: p.variant_id, supplier_sku: sku }]))
-      if (this.skuTarget() === p) this.skuOpen.set(false);
+    // "" clears the supplier's SKU (null would keep it). After an unknown outcome the dialog closes: it is reopened
+    // on the reloaded row, so a stale baseline never skips a save as "unchanged".
+    const r = await this.upsert([{ variant_id: p.variant_id, supplier_sku: sku }]);
+    if (r !== 'failed' && this.skuTarget() === p) this.skuOpen.set(false);
   }
 
   protected async removeProduct(p: SupplierProduct): Promise<void> {
@@ -542,43 +563,72 @@ export class SupplierDetailPage implements OnInit {
       danger: true,
       acceptLabel: this.i18n.translate('purchasing.suppliers.products.remove'),
     });
-    if (!ok || this.removeBlocked()) return;
-    // Every other relation is listed with nulls (kept as they are); replace removes the one left out.
-    const rest = this.products.items().filter((x) => x.variant_id !== p.variant_id);
-    const done = await this.upsert(
+    if (!ok || this.removeBlocked() || this.productBusy()) return;
+    const id = this.id();
+    // The replacement is built from the server's current list (not the pages shown), so a product another operator
+    // added meanwhile is kept; every other relation is listed with nulls (kept as it is).
+    let current: SupplierProduct[];
+    try {
+      current = await loadAllPages((cursor) => this.api.products(id, cursor, 200));
+    } catch (e) {
+      this.toast.add({ severity: 'error', summary: apiErrorMessage(this.i18n, e), life: 6000 });
+      return;
+    }
+    if (id !== this.id()) return;
+    const rest = current.filter((x) => x.variant_id !== p.variant_id);
+    if (!rest.length) {
+      this.toast.add({
+        severity: 'warn',
+        summary: this.i18n.translate('purchasing.suppliers.products.removeLast'),
+        life: 6000,
+      });
+      this.products.reset();
+      return;
+    }
+    const r = await this.upsert(
       rest.map((x) => ({ variant_id: x.variant_id })),
       true,
     );
-    if (done) this.products.remove((x) => x.variant_id === p.variant_id);
+    if (r === 'ok') this.products.reset();
   }
 
-  /** Sends the items and merges the relations the server returns into the list. Resolves whether it succeeded. */
-  private async upsert(items: SupplierProductInput[], replace = false): Promise<boolean> {
-    if (this.productBusy()) return false;
+  /**
+   * Sends the items for the supplier shown and merges the relations the server returns into the list. `unknown`:
+   * the request may have been applied (network, 5xx), and the list is reloaded from the server.
+   */
+  private async upsert(
+    items: SupplierProductInput[],
+    replace = false,
+  ): Promise<'ok' | 'failed' | 'unknown'> {
+    if (this.productBusy()) return 'failed';
+    const id = this.id();
     this.productBusy.set(true);
     try {
-      const updated = await firstValueFrom(this.api.upsertProducts(this.id(), items, replace));
+      const updated = await firstValueFrom(this.api.upsertProducts(id, items, replace));
+      if (id !== this.id()) return 'failed';
       this.merge(updated);
       this.saved();
-      return true;
+      return 'ok';
     } catch (e) {
+      if (id !== this.id()) return 'failed';
       this.toast.add({ severity: 'error', summary: apiErrorMessage(this.i18n, e), life: 6000 });
-      // The outcome is unknown: show what the server holds.
-      if (!isApiError(e) || isTransientError(e)) this.products.reset();
-      return false;
+      if (isApiError(e) && !isTransientError(e)) return 'failed';
+      this.products.reset();
+      return 'unknown';
     } finally {
       this.productBusy.set(false);
     }
   }
 
   /**
-   * Replaces the returned relations in place and appends the new ones. While pages are still unloaded a new relation
-   * may already sit in one of them, so the list is reloaded instead.
+   * Replaces the returned relations in place and appends the new ones. While pages are unloaded (a new relation may
+   * sit in one of them) or a load is in flight (its response predates the change), the list is reloaded instead:
+   * a reset discards the pending load.
    */
   private merge(updated: SupplierProduct[]): void {
     const list = this.products.items();
     const added = updated.filter((p) => !list.some((x) => x.variant_id === p.variant_id));
-    if (added.length && this.products.hasMore()) {
+    if (added.length && (this.products.hasMore() || this.products.loading())) {
       this.products.reset();
       return;
     }

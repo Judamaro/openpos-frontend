@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -183,11 +183,17 @@ export class SuppliersListPage {
   protected readonly canManage = computed(() =>
     this.auth.hasPermission('purchasing.suppliers.manage'),
   );
-  protected readonly statusOptions = computed(() => [
-    { value: 'ACTIVE', label: this.i18n.translate('purchasing.suppliers.statuses.ACTIVE') },
-    { value: 'INACTIVE', label: this.i18n.translate('purchasing.suppliers.statuses.INACTIVE') },
-    { value: null, label: this.i18n.translate('purchasing.suppliers.allStatuses') },
-  ]);
+  private readonly lang = toSignal(this.i18n.langChanges$, {
+    initialValue: this.i18n.getActiveLang(),
+  });
+  protected readonly statusOptions = computed(() => {
+    this.lang();
+    return [
+      { value: 'ACTIVE', label: this.i18n.translate('purchasing.suppliers.statuses.ACTIVE') },
+      { value: 'INACTIVE', label: this.i18n.translate('purchasing.suppliers.statuses.INACTIVE') },
+      { value: null, label: this.i18n.translate('purchasing.suppliers.allStatuses') },
+    ];
+  });
 
   /** The filter in force (debounced search, trimmed): list pages and cursors always belong to it. */
   protected readonly applied = signal<{ q: string; status: SupplierStatus | null }>({

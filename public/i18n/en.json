@@ -2034,7 +2034,7 @@
         "skuHint": "The code this supplier uses for the product. Leave it empty to clear it.",
         "remove": "Remove",
         "removeConfirm": "Stop listing {{sku}} for this supplier?",
-        "removeLoadAll": "Load the whole list to remove products.",
+        "removeWait": "Wait for the list to load to remove products.",
         "removeLast": "A supplier keeps at least one product in its list.",
         "already": "{{sku}} is already in the list.",
         "empty": "No products listed for this supplier."

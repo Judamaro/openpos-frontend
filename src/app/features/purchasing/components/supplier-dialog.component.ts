@@ -179,6 +179,11 @@ export class SupplierDialogComponent {
   protected readonly error = signal<string | null>(null);
   /** The record changed on the server: this opening cannot save; it has to be reopened on the reloaded record. */
   protected readonly staleRecord = signal(false);
+  /**
+   * The record this opening's form was built from: it is the one saved (its version and its values as the PATCH
+   * baseline), even if the parent reloads `supplier` meanwhile; a newer server version then answers with a conflict.
+   */
+  private opened: Supplier | null = null;
 
   protected readonly form = new FormGroup({
     name: new FormControl('', {
@@ -210,7 +215,8 @@ export class SupplierDialogComponent {
       untracked(() => {
         this.error.set(null);
         this.staleRecord.set(false);
-        this.form.reset(supplierFormValue(this.supplier()));
+        this.opened = this.supplier();
+        this.form.reset(supplierFormValue(this.opened));
       });
     });
   }
@@ -219,7 +225,7 @@ export class SupplierDialogComponent {
     this.form.markAllAsTouched();
     if (this.form.invalid || this.busy() || this.staleRecord()) return;
     const v = this.form.getRawValue();
-    const existing = this.supplier();
+    const existing = this.opened;
     this.busy.set(true);
     this.error.set(null);
     try {

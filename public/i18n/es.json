@@ -2034,7 +2034,7 @@
         "skuHint": "El código que este proveedor usa para el producto. Déjalo vacío para quitarlo.",
         "remove": "Quitar",
         "removeConfirm": "¿Dejar de listar {{sku}} para este proveedor?",
-        "removeLoadAll": "Carga la lista completa para quitar productos.",
+        "removeWait": "Espera a que cargue la lista para quitar productos.",
         "removeLast": "Un proveedor conserva al menos un producto en su lista.",
         "already": "{{sku}} ya está en la lista.",
         "empty": "Este proveedor no tiene productos listados."
