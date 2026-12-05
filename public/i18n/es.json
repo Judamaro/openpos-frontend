@@ -1991,6 +1991,7 @@
   "purchasing": {
     "suppliers": {
       "title": "Proveedores",
+      "retry": "Reintentar",
       "subtitle": "A quién le compras y los productos que vende cada uno.",
       "new": "Nuevo proveedor",
       "edit": "Editar proveedor",

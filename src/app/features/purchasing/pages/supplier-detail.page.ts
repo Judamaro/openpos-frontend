@@ -68,7 +68,18 @@ const SUPPLIER_SKU_MAX = 40;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (loadError(); as e) {
-      <p-message severity="error" data-testid="supplier-load-error">{{ e }}</p-message>
+      <p-message severity="error" data-testid="supplier-load-error">
+        <span>{{ e }}</span>
+        @if (!supplier()) {
+          <p-button
+            [label]="'purchasing.suppliers.retry' | transloco"
+            [text]="true"
+            size="small"
+            data-testid="supplier-retry"
+            (onClick)="reload()"
+          />
+        }
+      </p-message>
     }
     @if (supplier(); as s) {
       <app-page-header [title]="s.name" [subtitle]="s.code ?? ''">
@@ -446,7 +457,11 @@ export class SupplierDetailPage {
     });
   }
 
-  protected async reload(): Promise<void> {
+  /**
+   * Reads the supplier again. `clearOnError`: the record shown may no longer be what the server holds (a mutation
+   * with an unknown outcome), so a failed read clears it with its actions until a retry succeeds.
+   */
+  protected async reload(clearOnError = false): Promise<void> {
     const id = this.id();
     try {
       const s = await firstValueFrom(this.api.get(id));
@@ -456,7 +471,7 @@ export class SupplierDetailPage {
     } catch (e) {
       if (id !== this.id()) return;
       // Gone (e.g. a delete whose answer was lost): nothing is left to act on.
-      if (isApiError(e) && e.status === 404) this.supplier.set(null);
+      if (clearOnError || (isApiError(e) && e.status === 404)) this.supplier.set(null);
       this.loadError.set(apiErrorMessage(this.i18n, e));
     }
   }
@@ -472,11 +487,12 @@ export class SupplierDetailPage {
       if (!ok) return;
     }
     await this.run(async () => {
-      this.supplier.set(
-        await firstValueFrom(
-          this.api.update(s.id, s.version, { status: activate ? 'ACTIVE' : 'INACTIVE' }),
-        ),
+      const updated = await firstValueFrom(
+        this.api.update(s.id, s.version, { status: activate ? 'ACTIVE' : 'INACTIVE' }),
       );
+      // A late answer for a supplier no longer shown is dropped.
+      if (updated.id !== this.id()) return;
+      this.supplier.set(updated);
       this.saved();
     });
   }
@@ -499,19 +515,24 @@ export class SupplierDetailPage {
     });
   }
 
-  /** Runs a supplier action; a version conflict or an unknown outcome reloads the supplier. */
+  /**
+   * Runs a supplier action. A version conflict or an unknown outcome reloads the supplier, and the actions stay
+   * disabled until that read settles; if it fails, the record is cleared (with a retry) instead of staying actionable.
+   */
   private async run(action: () => Promise<void>): Promise<void> {
     if (this.busy()) return;
+    const id = this.id();
     this.busy.set(true);
     try {
       await action();
     } catch (e) {
+      if (id !== this.id()) return;
       if (isVersionConflict(e)) {
         this.toast.add({ severity: 'warn', summary: this.i18n.translate('admin.common.stale') });
-        void this.reload();
+        await this.reload(true);
       } else {
         this.toast.add({ severity: 'error', summary: apiErrorMessage(this.i18n, e), life: 6000 });
-        if (isTransientError(e)) void this.reload();
+        if (isTransientError(e)) await this.reload(true);
       }
     } finally {
       this.busy.set(false);
@@ -565,44 +586,61 @@ export class SupplierDetailPage {
     });
     if (!ok || this.removeBlocked() || this.productBusy()) return;
     const id = this.id();
-    // The replacement is built from the server's current list (not the pages shown), so a product another operator
-    // added meanwhile is kept; every other relation is listed with nulls (kept as it is).
-    let current: SupplierProduct[];
+    // Reading the list and replacing it is one exclusive operation: no other product write starts in between.
+    this.productBusy.set(true);
     try {
-      current = await loadAllPages((cursor) => this.api.products(id, cursor, 200));
-    } catch (e) {
-      this.toast.add({ severity: 'error', summary: apiErrorMessage(this.i18n, e), life: 6000 });
-      return;
+      // The replacement is built from the server's current list (not the pages shown), so a product another
+      // operator added meanwhile is kept; every other relation is listed with nulls (kept as it is).
+      let current: SupplierProduct[];
+      try {
+        current = await loadAllPages((cursor) => this.api.products(id, cursor, 200));
+      } catch (e) {
+        if (id === this.id())
+          this.toast.add({ severity: 'error', summary: apiErrorMessage(this.i18n, e), life: 6000 });
+        return;
+      }
+      if (id !== this.id()) return;
+      const rest = current.filter((x) => x.variant_id !== p.variant_id);
+      if (!rest.length) {
+        this.toast.add({
+          severity: 'warn',
+          summary: this.i18n.translate('purchasing.suppliers.products.removeLast'),
+          life: 6000,
+        });
+        this.products.reset();
+        return;
+      }
+      const r = await this.send(
+        id,
+        rest.map((x) => ({ variant_id: x.variant_id })),
+        true,
+      );
+      if (r === 'ok') this.products.reset();
+    } finally {
+      this.productBusy.set(false);
     }
-    if (id !== this.id()) return;
-    const rest = current.filter((x) => x.variant_id !== p.variant_id);
-    if (!rest.length) {
-      this.toast.add({
-        severity: 'warn',
-        summary: this.i18n.translate('purchasing.suppliers.products.removeLast'),
-        life: 6000,
-      });
-      this.products.reset();
-      return;
-    }
-    const r = await this.upsert(
-      rest.map((x) => ({ variant_id: x.variant_id })),
-      true,
-    );
-    if (r === 'ok') this.products.reset();
   }
 
   /**
    * Sends the items for the supplier shown and merges the relations the server returns into the list. `unknown`:
    * the request may have been applied (network, 5xx), and the list is reloaded from the server.
    */
-  private async upsert(
+  private async upsert(items: SupplierProductInput[]): Promise<'ok' | 'failed' | 'unknown'> {
+    if (this.productBusy()) return 'failed';
+    this.productBusy.set(true);
+    try {
+      return await this.send(this.id(), items);
+    } finally {
+      this.productBusy.set(false);
+    }
+  }
+
+  /** The request itself, for a caller that already holds `productBusy`. */
+  private async send(
+    id: string,
     items: SupplierProductInput[],
     replace = false,
   ): Promise<'ok' | 'failed' | 'unknown'> {
-    if (this.productBusy()) return 'failed';
-    const id = this.id();
-    this.productBusy.set(true);
     try {
       const updated = await firstValueFrom(this.api.upsertProducts(id, items, replace));
       if (id !== this.id()) return 'failed';
@@ -615,8 +653,6 @@ export class SupplierDetailPage {
       if (isApiError(e) && !isTransientError(e)) return 'failed';
       this.products.reset();
       return 'unknown';
-    } finally {
-      this.productBusy.set(false);
     }
   }
 
