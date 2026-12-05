@@ -1676,8 +1676,6 @@
     "subtitle": "Search by name, document, phone or e-mail.",
     "new": "New customer",
     "searchPlaceholder": "Name, document, phone or e-mail",
-    "hintTitle": "Search for a customer",
-    "hint": "Type at least 2 characters. There is no full customer list.",
     "none": "No customers match that search.",
     "empty": "There are no customers yet.",
     "cols": {
