@@ -37,9 +37,12 @@ export class BranchScope {
     this.chosen.set(id && id !== this.auth.branchId() ? id : null);
   }
 
-  /** Branches were created, renamed or (de)activated: load the list again if it was ever loaded. */
+  /**
+   * Branches were created, renamed or (de)activated: load the list again if it was ever loaded or is loading (a
+   * first load still in flight may predate the change; the new load cancels it).
+   */
   invalidate(): void {
-    if (this.initialized) this.load();
+    if (this.initialized || this.request) this.load();
   }
 
   /** Loads the branch list once (only for users allowed to see more than their own branch). */
@@ -64,6 +67,8 @@ export class BranchScope {
           const chosen = r.data.find((b) => b.id === this.chosen());
           this.branches.set(chosen && !active.includes(chosen) ? [...active, chosen] : active);
         },
+        // The selector keeps its last list; the next invalidation (or first entry, if never loaded) retries.
+        error: () => undefined,
       });
   }
 }

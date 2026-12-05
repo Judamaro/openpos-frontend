@@ -451,6 +451,12 @@ export class BranchesPage implements OnInit {
     this.registers.update((l) =>
       l.some((x) => x.id === r.id) ? l.map((x) => (x.id === r.id ? r : x)) : [...l, r],
     );
+    this.supersedeLoad();
+  }
+
+  /** A load started before a local change would bring the old record back: a new load supersedes it. */
+  private supersedeLoad(): void {
+    if (this.loading()) void this.load();
   }
 
   protected async makeMain(b: Branch): Promise<void> {
@@ -480,6 +486,7 @@ export class BranchesPage implements OnInit {
       (updated) => {
         this.branches.update((l) => l.map((x) => (x.id === updated.id ? updated : x)));
         this.scope.invalidate();
+        this.supersedeLoad();
       },
     );
   }
@@ -494,10 +501,14 @@ export class BranchesPage implements OnInit {
       });
       if (!ok) return;
     }
-    // Deactivating revokes the register's terminals: reload them too.
+    // The new status applies at once (no pairing code for a register just deactivated); deactivating also revokes
+    // the register's terminals, so the tree is reloaded too.
     await this.act(
       () => this.api.setRegisterActive(r, activate),
-      () => void this.load(),
+      (updated) => {
+        this.registers.update((l) => l.map((x) => (x.id === updated.id ? updated : x)));
+        void this.load();
+      },
     );
   }
 
@@ -519,6 +530,7 @@ export class BranchesPage implements OnInit {
       () => this.api.renameTerminal(t, name),
       (updated) => {
         this.terminals.update((l) => l.map((x) => (x.id === updated.id ? updated : x)));
+        this.supersedeLoad();
         if (this.renaming === t) this.renameOpen.set(false);
       },
       // The terminal changed under the dialog: close it so a retry starts from the reloaded terminal.
@@ -564,6 +576,7 @@ export class BranchesPage implements OnInit {
     try {
       const updated = await firstValueFrom(this.api.revokeTerminal(t.id));
       this.terminals.update((l) => l.map((x) => (x.id === t.id ? updated : x)));
+      this.supersedeLoad();
       this.toast.add({
         severity: 'success',
         summary: this.i18n.translate('admin.branches.terminal.revoked'),

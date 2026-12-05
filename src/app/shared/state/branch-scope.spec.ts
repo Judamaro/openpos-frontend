@@ -56,6 +56,22 @@ describe('BranchScope', () => {
     expect(get).toHaveBeenCalledTimes(3);
   });
 
+  it('a branch change during the first load replaces that load', () => {
+    const calls: Subject<Page>[] = [];
+    const scope = setup(
+      vi.fn(() => {
+        const s = new Subject<Page>();
+        calls.push(s);
+        return s;
+      }),
+    );
+    scope.ensureLoaded();
+    scope.invalidate();
+    calls[1].next({ data: [b('main'), b('new')] });
+    calls[0].next({ data: [b('main')] });
+    expect(scope.branches().map((x) => x.id)).toEqual(['main', 'new']);
+  });
+
   it('keeps a chosen branch listed after it was deactivated', () => {
     const calls: Subject<Page>[] = [];
     const scope = setup(
