@@ -379,6 +379,18 @@ function barcodeValidator(c: AbstractControl): ValidationErrors | null {
               </div>
             </p-fluid>
           </form>
+          @if (variantsSync() === 'failed') {
+            <p-message severity="warn" data-testid="variants-sync-failed">
+              <span>{{ 'catalog.variants.syncFailed' | transloco }}</span>
+              <p-button
+                [label]="'catalog.variants.retry' | transloco"
+                [text]="true"
+                size="small"
+                (onClick)="reloadVariants()"
+                data-testid="variants-sync-retry"
+              />
+            </p-message>
+          }
           @if (product(); as p) {
             <app-product-variants-card
               [product]="p"
@@ -537,6 +549,8 @@ export class ProductFormPage implements OnInit {
   protected readonly selectedVariantId = signal<string | null>(null);
   /** Whether the product shown reflects the last variant change (the card acts only on reconciled rows). */
   protected readonly variantsSync = signal<'ok' | 'loading' | 'failed'>('ok');
+  /** Only the latest product read applies (reads are not cancelled): an earlier one never overwrites a later one. */
+  private productRead = 0;
   protected readonly selectedVariant = computed(() => {
     const p = this.product();
     if (!p) return null;
@@ -627,10 +641,27 @@ export class ProductFormPage implements OnInit {
     const id = this.id();
     if (!id) return;
     try {
-      this.applyProduct(await firstValueFrom(this.api.get(id)));
+      const p = await this.readProduct(id);
+      if (!p) return;
+      this.applyProduct(p);
       this.variantsSync.set('ok');
     } catch (e) {
       this.error.set(apiErrorMessage(this.i18n, e));
+    }
+  }
+
+  /**
+   * Reads the product back; resolves `null` (and swallows a failure) when a later read started meanwhile, so only
+   * the latest read updates the product and the variants' sync state.
+   */
+  private async readProduct(id: string): Promise<Product | null> {
+    const read = ++this.productRead;
+    try {
+      const p = await firstValueFrom(this.api.get(id));
+      return read === this.productRead ? p : null;
+    } catch (e) {
+      if (read === this.productRead) throw e;
+      return null;
     }
   }
 
@@ -769,10 +800,15 @@ export class ProductFormPage implements OnInit {
   protected async onPriceChanged(variant: Variant): Promise<void> {
     const p = this.product();
     if (p) this.product.set(withVariant(p, variant));
+    // This read may supersede a pending variant reconciliation: it then settles that reconciliation too.
     try {
-      this.product.set(await firstValueFrom(this.api.get(this.id() as string)));
+      const fresh = await this.readProduct(this.id() as string);
+      if (!fresh) return;
+      if (this.variantsSync() === 'ok') this.product.set(fresh);
+      else this.refreshVariants(fresh);
     } catch {
-      /* keep the optimistic copy */
+      /* keep the optimistic copy; variant rows still awaiting their read stay locked, with the retry */
+      if (this.variantsSync() !== 'ok') this.variantsSync.set('failed');
     }
   }
 
@@ -795,11 +831,15 @@ export class ProductFormPage implements OnInit {
       this.form.controls[c].markAsPristine();
   }
 
-  /** A variant changed: its row stays locked until the product is read back (a failed read keeps it locked). */
+  /**
+   * A variant changed: its row stays locked until the product is read back. A failed read keeps it locked and offers
+   * a retry, which keeps the unsaved product fields.
+   */
   protected async reloadVariants(): Promise<void> {
     this.variantsSync.set('loading');
     try {
-      this.refreshVariants(await firstValueFrom(this.api.get(this.id() as string)));
+      const p = await this.readProduct(this.id() as string);
+      if (p) this.refreshVariants(p);
     } catch (e) {
       this.variantsSync.set('failed');
       this.error.set(apiErrorMessage(this.i18n, e));

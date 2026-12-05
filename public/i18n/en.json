@@ -1122,6 +1122,8 @@
       "makeDefault": "Make default",
       "selectHint": "Select a variant to see and change its price.",
       "generateHint": "One variant is created for every combination of values that does not exist yet, with this price and cost. You can adjust each one afterwards.",
+      "syncFailed": "The product could not be read back after the variant change: variant actions stay locked until it is.",
+      "retry": "Retry",
       "generated": "Variants created",
       "managedHint": "This product has options: the SKU, barcodes and threshold of each variant are edited in the Variants card.",
       "optionsTitle": "Product options",

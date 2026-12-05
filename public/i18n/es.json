@@ -1122,6 +1122,8 @@
       "makeDefault": "Hacer predeterminada",
       "selectHint": "Selecciona una variante para ver y cambiar su precio.",
       "generateHint": "Se crea una variante por cada combinación de valores que aún no existe, con este precio y costo. Después puedes ajustar cada una.",
+      "syncFailed": "No se pudo volver a leer el producto tras el cambio de variante: las acciones de variantes siguen bloqueadas hasta lograrlo.",
+      "retry": "Reintentar",
       "generated": "Variantes creadas",
       "managedHint": "Este producto tiene opciones: el SKU, los códigos de barras y el umbral de cada variante se editan en la tarjeta Variantes.",
       "optionsTitle": "Opciones del producto",
