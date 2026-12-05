@@ -18,7 +18,7 @@ import {
 const QUIET = { skipErrorToast: true } as const;
 
 /**
- * HTTP layer of the Customers module (CLI-01/02). There is no list endpoint: customers are found with `search`.
+ * HTTP layer of the Customers module (CLI-01/02): the paginated `list` and the quick `search` (pickers).
  * Errors are quiet: callers map CUSTOMER_DUPLICATE (`existing_id`), INVALID_DOCUMENT and field errors themselves.
  */
 @Injectable({ providedIn: 'root' })
@@ -37,7 +37,7 @@ export class CustomersApi {
 
   /**
    * `GET /customers?q=&cursor=&limit=`: active customers by name, cursor paginated (`customers.read`). `q` filters
-   * like `search`. Older backends do not have it (404/405): callers fall back to `search`.
+   * like `search`.
    */
   list(q: string, cursor: string | null, limit = 50): Observable<CursorPage<CustomerListItem>> {
     return this.api.get<CursorPage<CustomerListItem>>('/customers', {
