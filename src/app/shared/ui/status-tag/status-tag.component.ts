@@ -20,6 +20,7 @@ const SEVERITY: Record<string, Severity> = {
   CLOSING: 'warn',
   PENDING_APPROVAL: 'warn',
   ARCHIVED: 'secondary',
+  INACTIVE: 'secondary',
   DISABLED: 'secondary',
   VOIDED: 'danger',
   REVERSED: 'danger',

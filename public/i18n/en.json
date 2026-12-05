@@ -73,7 +73,9 @@
     "adminApiKeys": "API keys",
     "adminAudit": "Audit",
     "adminBackups": "Backups",
-    "adminExportAll": "Export all data"
+    "adminExportAll": "Export all data",
+    "purchasing": "Purchasing",
+    "purchasingSuppliers": "Suppliers"
   },
   "features": {
     "setup": "Initial setup",
@@ -86,7 +88,8 @@
     "inventory": "Inventory",
     "customers": "Customers",
     "reports": "Reports",
-    "admin": "Administration"
+    "admin": "Administration",
+    "purchasing": "Purchasing"
   },
   "errors": {
     "generic": {
@@ -230,7 +233,10 @@
     "REGISTER_HAS_OPEN_SESSION": "The register has an open session: close it first.",
     "REGISTER_INACTIVE": "The register is inactive.",
     "TICKET_NUMBER_DECREASE": "The next ticket number cannot go down.",
-    "TICKET_PREFIX_TAKEN": "Another register already uses that ticket prefix."
+    "TICKET_PREFIX_TAKEN": "Another register already uses that ticket prefix.",
+    "SUPPLIER_DUPLICATE": "Another supplier already has that tax id or code.",
+    "SUPPLIER_IN_USE": "The supplier has purchase orders or goods receipts: deactivate it instead.",
+    "SUPPLIER_INACTIVE": "The supplier is inactive."
   },
   "auth": {
     "fields": {
@@ -1980,6 +1986,59 @@
       "outCount": "Out of tolerance",
       "outOfTolerance": "Out of tolerance",
       "withinTolerance": "Within tolerance"
+    }
+  },
+  "purchasing": {
+    "suppliers": {
+      "title": "Suppliers",
+      "subtitle": "Who you buy from, and the products each one sells.",
+      "new": "New supplier",
+      "edit": "Edit supplier",
+      "back": "Suppliers",
+      "searchPlaceholder": "Search by name, tax id or code",
+      "allStatuses": "All",
+      "name": "Name",
+      "taxId": "Tax id",
+      "code": "Code",
+      "email": "E-mail",
+      "phone": "Phone",
+      "contact": "Contact",
+      "paymentTerms": "Payment terms",
+      "days": "days",
+      "daysN": "{{n}} days",
+      "notes": "Notes",
+      "status": "Status",
+      "statuses": {
+        "ACTIVE": "Active",
+        "INACTIVE": "Inactive"
+      },
+      "empty": "No suppliers yet.",
+      "none": "No supplier matches the filter.",
+      "activate": "Activate",
+      "deactivate": "Deactivate",
+      "deactivateConfirm": "Deactivate {{name}}? It will take no new purchase orders or receipts; its history stays.",
+      "deleteConfirm": "Delete {{name}}? Only a supplier without purchase orders or receipts can be deleted.",
+      "deleted": "Supplier deleted",
+      "products": {
+        "title": "Products it sells",
+        "hint": "The preferred supplier of a product is the one suggested when buying it; the last cost comes from its last posted receipt.",
+        "add": "Add a product by SKU or name",
+        "sku": "SKU",
+        "name": "Product",
+        "supplierSku": "Supplier SKU",
+        "lastCost": "Last cost",
+        "preferred": "Preferred",
+        "prefer": "Make preferred supplier",
+        "unprefer": "Stop being the preferred supplier",
+        "editSku": "Supplier SKU",
+        "skuHint": "The code this supplier uses for the product. Leave it empty to clear it.",
+        "remove": "Remove",
+        "removeConfirm": "Stop listing {{sku}} for this supplier?",
+        "removeLoadAll": "Load the whole list to remove products.",
+        "removeLast": "A supplier keeps at least one product in its list.",
+        "already": "{{sku}} is already in the list.",
+        "empty": "No products listed for this supplier."
+      }
     }
   }
 }

@@ -73,7 +73,9 @@
     "adminApiKeys": "Llaves de API",
     "adminAudit": "Auditoría",
     "adminBackups": "Respaldos",
-    "adminExportAll": "Exportar todos los datos"
+    "adminExportAll": "Exportar todos los datos",
+    "purchasing": "Compras",
+    "purchasingSuppliers": "Proveedores"
   },
   "features": {
     "setup": "Configuración inicial",
@@ -86,7 +88,8 @@
     "inventory": "Inventario",
     "customers": "Clientes",
     "reports": "Reportes",
-    "admin": "Administración"
+    "admin": "Administración",
+    "purchasing": "Compras"
   },
   "errors": {
     "generic": {
@@ -230,7 +233,10 @@
     "REGISTER_HAS_OPEN_SESSION": "La caja tiene una sesión abierta: ciérrala primero.",
     "REGISTER_INACTIVE": "La caja está inactiva.",
     "TICKET_NUMBER_DECREASE": "El siguiente número de ticket no puede bajar.",
-    "TICKET_PREFIX_TAKEN": "Otra caja ya usa ese prefijo de ticket."
+    "TICKET_PREFIX_TAKEN": "Otra caja ya usa ese prefijo de ticket.",
+    "SUPPLIER_DUPLICATE": "Otro proveedor ya tiene ese NIT o código.",
+    "SUPPLIER_IN_USE": "El proveedor tiene órdenes de compra o recepciones: desactívalo en su lugar.",
+    "SUPPLIER_INACTIVE": "El proveedor está inactivo."
   },
   "auth": {
     "fields": {
@@ -1980,6 +1986,59 @@
       "outCount": "Fuera de tolerancia",
       "outOfTolerance": "Fuera de tolerancia",
       "withinTolerance": "En tolerancia"
+    }
+  },
+  "purchasing": {
+    "suppliers": {
+      "title": "Proveedores",
+      "subtitle": "A quién le compras y los productos que vende cada uno.",
+      "new": "Nuevo proveedor",
+      "edit": "Editar proveedor",
+      "back": "Proveedores",
+      "searchPlaceholder": "Buscar por nombre, NIT o código",
+      "allStatuses": "Todos",
+      "name": "Nombre",
+      "taxId": "NIT / identificación",
+      "code": "Código",
+      "email": "Correo",
+      "phone": "Teléfono",
+      "contact": "Contacto",
+      "paymentTerms": "Plazo de pago",
+      "days": "días",
+      "daysN": "{{n}} días",
+      "notes": "Notas",
+      "status": "Estado",
+      "statuses": {
+        "ACTIVE": "Activo",
+        "INACTIVE": "Inactivo"
+      },
+      "empty": "Aún no hay proveedores.",
+      "none": "Ningún proveedor coincide con el filtro.",
+      "activate": "Activar",
+      "deactivate": "Desactivar",
+      "deactivateConfirm": "¿Desactivar {{name}}? No recibirá nuevas órdenes de compra ni recepciones; su historial se conserva.",
+      "deleteConfirm": "¿Eliminar {{name}}? Solo se puede eliminar un proveedor sin órdenes de compra ni recepciones.",
+      "deleted": "Proveedor eliminado",
+      "products": {
+        "title": "Productos que vende",
+        "hint": "El proveedor preferido de un producto es el que se sugiere al comprarlo; el último costo viene de su última recepción contabilizada.",
+        "add": "Agregar un producto por SKU o nombre",
+        "sku": "SKU",
+        "name": "Producto",
+        "supplierSku": "SKU del proveedor",
+        "lastCost": "Último costo",
+        "preferred": "Preferido",
+        "prefer": "Hacer proveedor preferido",
+        "unprefer": "Dejar de ser el proveedor preferido",
+        "editSku": "SKU del proveedor",
+        "skuHint": "El código que este proveedor usa para el producto. Déjalo vacío para quitarlo.",
+        "remove": "Quitar",
+        "removeConfirm": "¿Dejar de listar {{sku}} para este proveedor?",
+        "removeLoadAll": "Carga la lista completa para quitar productos.",
+        "removeLast": "Un proveedor conserva al menos un producto en su lista.",
+        "already": "{{sku}} ya está en la lista.",
+        "empty": "Este proveedor no tiene productos listados."
+      }
     }
   }
 }
