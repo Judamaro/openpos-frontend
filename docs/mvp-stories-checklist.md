@@ -47,11 +47,34 @@ Summary: **37 done, 1 blocked** (38 MVP stories).
 | OSS-05 | Export all data                        | `/admin/export-all` (job, poller, optional AES password)                                                                                                      | Done                                                                                                                                                                                                                                                                                           |
 | OSS-06 | CI, tests and versioned releases       | `.github/workflows/ci.yml` (format, lint, Vitest, build, Playwright job)                                                                                      | Done (versioned releases/tags are a repository process, not UI)                                                                                                                                                                                                                                |
 
-## Beyond the MVP (already present)
+## Beyond the MVP
 
-CFG-04 branches, registers and terminals (read-only listing, pairing codes, revoke, cash settings) is Fase 2 in the spec but
-exists in `/admin/branches`. Variants (CAT-02), offline (OFF-_), purchasing (COM-_), loyalty (CLI-03) and the plugin
-stories (API-02..05, PAG-04, TIC-04) are out of scope.
+Stories of Fase 2/3 cross-checked against the backend's `main` (December 2026). **Backend ready** = the endpoints exist;
+the frontend status says what the web app does with them.
+
+| ID         | Story                                     | Backend                                                                          | Frontend                                                                        |
+| ---------- | ----------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| CFG-04     | Branches, registers and terminals         | Ready: create, edit, activate/deactivate, make main; registers and terminals     | **Partial**: listing, pairing codes, revoke, cash settings in `/admin/branches` |
+| CAT-02     | Variants (size, colour, presentation)     | Ready: `/products/{id}/options`, `/products/{id}/variants`, `/variants/generate` | **Partial**: only the price and price history of a variant                      |
+| CAT-05     | Modifiers or extras                       | Ready: `/modifier-groups`, `/products/{id}/modifier-groups`, sale sub-lines      | Missing                                                                         |
+| INV-04     | Physical counts                           | Ready: `/stock-counts`                                                           | Missing                                                                         |
+| INV-05     | Transfers between branches                | Ready: `/stock-transfers`                                                        | Missing                                                                         |
+| POS-02     | Park and resume sales                     | Ready: park / resume on `/sales`                                                 | Missing                                                                         |
+| POS-05     | Split a bill                              | Ready: split on `/sales`                                                         | Missing                                                                         |
+| PAG-03     | Layaway and partial payments              | Ready: partial payments with stock reservation                                   | Missing                                                                         |
+| CLI-03     | Loyalty points and coupons                | Ready: `/customers/{id}/loyalty`, `/coupons`, `/settings/loyalty`                | Missing                                                                         |
+| CLI-04     | Customer credit accounts                  | Ready: `/customers/{id}/credit`, adjustments, payments, receipt                  | Missing                                                                         |
+| COM-01..03 | Suppliers, purchase orders, goods receipt | Ready: `/suppliers`, `/purchase-orders`, `/goods-receipts`                       | Missing                                                                         |
+| REP-04     | Margin and cost report                    | Ready: `/reports/margin`                                                         | Missing                                                                         |
+| REP-05     | Valued inventory                          | Ready: `/reports/inventory-valuation`                                            | Missing                                                                         |
+| OFF-01..04 | Offline mode and consolidation            | Missing                                                                          | Missing                                                                         |
+| API-02..05 | Webhooks, plugins, SDK, integrations      | Missing                                                                          | Missing                                                                         |
+| PAG-04     | Payment gateways through plugins          | Missing                                                                          | Missing                                                                         |
+| TIC-02     | Send the ticket by e-mail or WhatsApp     | Missing                                                                          | Missing                                                                         |
+| TIC-04     | Electronic invoice through plugin         | Missing                                                                          | Missing                                                                         |
+| SEG-04     | Encryption in transit and at rest         | Missing                                                                          | Missing                                                                         |
+
+Next in the frontend: CAT-02 and CFG-04 (screens already partly built), then purchasing (COM) and POS-02/05.
 
 ## Gaps and notes
 
