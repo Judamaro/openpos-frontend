@@ -2,6 +2,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   input,
@@ -30,7 +31,10 @@ import { PriceHistoryEntry, Product, Variant } from '../data/models';
 import { ProductsApi } from '../data/products.api';
 import { mapSaveError } from '../data/save-error';
 
-/** "Precio" card of the product detail: current price/cost, the change-price dialog and the price history. */
+/**
+ * "Precio" card of the product detail: price/cost of one variant (the default one unless `variant` is given), the
+ * change-price dialog and the price history.
+ */
 @Component({
   selector: 'app-product-price-card',
   imports: [
@@ -51,7 +55,12 @@ import { mapSaveError } from '../data/save-error';
   template: `
     <section class="panel" data-testid="price-card">
       <div class="head">
-        <h2>{{ 'catalog.price.title' | transloco }}</h2>
+        <h2>
+          {{ 'catalog.price.title' | transloco }}
+          @if (label()) {
+            <small class="variant-label" data-testid="price-variant">· {{ label() }}</small>
+          }
+        </h2>
         @if (canChange()) {
           <p-button
             icon="pi pi-dollar"
@@ -65,11 +74,11 @@ import { mapSaveError } from '../data/save-error';
       <dl class="kv">
         <div>
           <dt>{{ 'catalog.price.price' | transloco }}</dt>
-          <dd class="big" data-testid="price-current">{{ product().variant.price | money }}</dd>
+          <dd class="big" data-testid="price-current">{{ current().price | money }}</dd>
         </div>
         <div>
           <dt>{{ 'catalog.price.cost' | transloco }}</dt>
-          <dd>{{ product().variant.cost | money }}</dd>
+          <dd>{{ current().cost | money }}</dd>
         </div>
       </dl>
       <small class="field-hint">
@@ -198,6 +207,10 @@ import { mapSaveError } from '../data/save-error';
       margin-top: 1.25rem;
       font-size: 1rem;
     }
+    .variant-label {
+      color: var(--p-text-muted-color);
+      font-weight: 400;
+    }
     .kv {
       display: flex;
       flex-wrap: wrap;
@@ -240,6 +253,10 @@ export class ProductPriceCardComponent {
   protected readonly settings = inject(BusinessSettingsStore);
 
   readonly product = input.required<Product>();
+  /** The variant shown; defaults to the product's default variant. */
+  readonly variant = input<Variant | null>(null);
+  /** Shown next to the title when the product has several variants. */
+  readonly label = input<string | null>(null);
   readonly canChange = input(false);
   /** The price changed (new variant with its fresh version). */
   readonly changed = output<Variant>();
@@ -250,8 +267,9 @@ export class ProductPriceCardComponent {
   protected readonly dialogOpen = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly current = computed(() => this.variant() ?? this.product().variant);
   protected readonly history = new CursorList<PriceHistoryEntry>((cursor) =>
-    this.api.priceHistory(this.product().variant.id, cursor),
+    this.api.priceHistory(this.current().id, cursor),
   );
 
   protected readonly form = new FormGroup({
@@ -261,15 +279,16 @@ export class ProductPriceCardComponent {
   });
 
   constructor() {
-    // Reload the history whenever the price/cost changed (new variant version).
+    // Reload the history when another variant is shown or its price/cost changed (new variant version).
     effect(() => {
-      void this.product().variant.version;
+      void this.current().id;
+      void this.current().version;
       this.history.reset();
     });
   }
 
   protected openDialog(): void {
-    const v = this.product().variant;
+    const v = this.current();
     this.error.set(null);
     this.form.reset({ price: v.price, cost: v.cost, reason: '' });
     this.dialogOpen.set(true);
@@ -279,7 +298,7 @@ export class ProductPriceCardComponent {
     this.form.markAllAsTouched();
     if (this.form.invalid || this.busy()) return;
     const v = this.form.getRawValue();
-    const variant = this.product().variant;
+    const variant = this.current();
     const body = {
       price: v.price as string,
       cost: v.cost && v.cost !== variant.cost ? v.cost : null,

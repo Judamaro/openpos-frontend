@@ -36,6 +36,7 @@ const product: Product = {
     low_stock_threshold: '12.000',
     status: 'ACTIVE',
     barcodes: [{ code: '7702004003508', symbology: 'EAN13' }],
+    option_values: [],
     version: 7,
   },
 };

@@ -214,7 +214,14 @@
     "PRINTER_NOT_FOUND": "The printer does not exist.",
     "API_KEY_INVALID": "The API key is not valid.",
     "API_KEY_REVOKED": "The API key was revoked.",
-    "MAINTENANCE_MODE": "The system is in maintenance mode (restoring a backup). Try again shortly."
+    "MAINTENANCE_MODE": "The system is in maintenance mode (restoring a backup). Try again shortly.",
+    "OPTIONS_LOCKED": "Options already defined cannot be added, removed or reordered.",
+    "OPTION_VALUE_IN_USE": "That value is used by a variant and cannot be removed.",
+    "PRODUCT_HAS_NO_OPTIONS": "The product has no options defined.",
+    "VARIANT_COMBINATION_TAKEN": "A variant with that combination of values already exists.",
+    "VARIANT_IS_DEFAULT": "The default variant cannot be archived; make another one the default first.",
+    "VARIANT_LIMIT_EXCEEDED": "The product reached the maximum of 100 variants.",
+    "LAST_ACTIVE_VARIANT": "The product must keep at least one active variant."
   },
   "auth": {
     "fields": {
@@ -1100,6 +1107,39 @@
           "INVALID": "Will not be applied"
         },
         "retry": "Retry"
+      }
+    },
+    "variants": {
+      "title": "Variants",
+      "editOptions": "Options",
+      "generate": "Generate {{n}} combinations",
+      "add": "Add variant",
+      "edit": "Edit variant",
+      "noOptions": "No options: the product has a single variant. Define options (size, colour, presentation…) to sell it in several.",
+      "limit": "The product reached the maximum of {{n}} variants.",
+      "variant": "Variant",
+      "default": "Default",
+      "makeDefault": "Make default",
+      "selectHint": "Select a variant to see and change its price.",
+      "generateHint": "One variant is created for every combination of values that does not exist yet, with this price and cost. You can adjust each one afterwards.",
+      "generated": "Variants created",
+      "managedHint": "This product has options: the SKU, barcodes and threshold of each variant are edited in the Variants card.",
+      "optionsTitle": "Product options",
+      "optionsHint": "Up to 3 options (for example Size and Colour), each with its values. Once saved they cannot be added, removed or reordered.",
+      "optionsLockedHint": "You can rename the options and add or remove values; a value used by a variant cannot be removed.",
+      "optionName": "Option name",
+      "optionNamePlaceholder": "Size, Colour, Presentation…",
+      "removeOption": "Remove option",
+      "optionValue": "Value",
+      "addValue": "Value",
+      "addOption": "Add option",
+      "optionProblems": {
+        "tooMany": "At most 3 options.",
+        "nameRequired": "Every option needs a name.",
+        "nameDuplicate": "Two options have the same name.",
+        "valuesRequired": "Every option needs at least one value.",
+        "valuesTooMany": "At most 50 values per option.",
+        "valueDuplicate": "An option has repeated values."
       }
     }
   },

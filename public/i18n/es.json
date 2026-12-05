@@ -214,7 +214,14 @@
     "PRINTER_NOT_FOUND": "La impresora no existe.",
     "API_KEY_INVALID": "La llave de API no es válida.",
     "API_KEY_REVOKED": "La llave de API fue revocada.",
-    "MAINTENANCE_MODE": "El sistema está en mantenimiento (restaurando un respaldo). Inténtalo en un momento."
+    "MAINTENANCE_MODE": "El sistema está en mantenimiento (restaurando un respaldo). Inténtalo en un momento.",
+    "OPTIONS_LOCKED": "Las opciones ya definidas no se pueden agregar, quitar ni reordenar.",
+    "OPTION_VALUE_IN_USE": "Ese valor lo usa una variante: no se puede quitar.",
+    "PRODUCT_HAS_NO_OPTIONS": "El producto no tiene opciones definidas.",
+    "VARIANT_COMBINATION_TAKEN": "Ya existe una variante con esa combinación de valores.",
+    "VARIANT_IS_DEFAULT": "La variante predeterminada no se puede archivar; elige otra como predeterminada primero.",
+    "VARIANT_LIMIT_EXCEEDED": "El producto llegó al máximo de 100 variantes.",
+    "LAST_ACTIVE_VARIANT": "El producto debe conservar al menos una variante activa."
   },
   "auth": {
     "fields": {
@@ -1100,6 +1107,39 @@
           "INVALID": "No se aplicará"
         },
         "retry": "Reintentar"
+      }
+    },
+    "variants": {
+      "title": "Variantes",
+      "editOptions": "Opciones",
+      "generate": "Generar {{n}} combinaciones",
+      "add": "Agregar variante",
+      "edit": "Editar variante",
+      "noOptions": "Sin opciones: el producto tiene una sola variante. Define opciones (talla, color, presentación…) para venderlo en varias.",
+      "limit": "El producto llegó al máximo de {{n}} variantes.",
+      "variant": "Variante",
+      "default": "Predeterminada",
+      "makeDefault": "Hacer predeterminada",
+      "selectHint": "Selecciona una variante para ver y cambiar su precio.",
+      "generateHint": "Se crea una variante por cada combinación de valores que aún no existe, con este precio y costo. Después puedes ajustar cada una.",
+      "generated": "Variantes creadas",
+      "managedHint": "Este producto tiene opciones: el SKU, los códigos de barras y el umbral de cada variante se editan en la tarjeta Variantes.",
+      "optionsTitle": "Opciones del producto",
+      "optionsHint": "Hasta 3 opciones (por ejemplo Talla y Color), cada una con sus valores. Una vez guardadas no se pueden agregar, quitar ni reordenar.",
+      "optionsLockedHint": "Puedes renombrar las opciones y agregar o quitar valores; un valor que usa alguna variante no se puede quitar.",
+      "optionName": "Nombre de la opción",
+      "optionNamePlaceholder": "Talla, Color, Presentación…",
+      "removeOption": "Quitar opción",
+      "optionValue": "Valor",
+      "addValue": "Valor",
+      "addOption": "Agregar opción",
+      "optionProblems": {
+        "tooMany": "Máximo 3 opciones.",
+        "nameRequired": "Cada opción necesita un nombre.",
+        "nameDuplicate": "Hay dos opciones con el mismo nombre.",
+        "valuesRequired": "Cada opción necesita al menos un valor.",
+        "valuesTooMany": "Máximo 50 valores por opción.",
+        "valueDuplicate": "Una opción tiene valores repetidos."
       }
     }
   },
