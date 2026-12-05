@@ -32,19 +32,12 @@ import { firstValueFrom } from 'rxjs';
 import { FieldErrorComponent } from '@shared/forms/field-error.component';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
 import { MoneyInputComponent } from '@shared/ui/money-input/money-input.component';
-import { detectSymbology, validateBarcode } from '@shared/util/barcode';
+import { BarcodeSymbology, detectSymbology, validateBarcode } from '@shared/util/barcode';
 import { PatchVariantRequest, Product, Variant } from '../data/models';
 import { normalizeBarcodes } from '../data/product-form';
 import { ProductsApi } from '../data/products.api';
 import { mapSaveError } from '../data/save-error';
-import { optionValuesOf } from '../data/variant-options';
-
-function barcodeValidator(c: AbstractControl): ValidationErrors | null {
-  const code = String(c.value ?? '').trim();
-  if (!code) return null;
-  const problem = validateBarcode(code, detectSymbology(code));
-  return problem ? { barcode: problem } : null;
-}
+import { optionValuesOf, sameOptionValues } from '../data/variant-options';
 
 const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
@@ -75,6 +68,8 @@ const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON
       [header]="(variant() ? 'catalog.variants.edit' : 'catalog.variants.add') | transloco"
       [style]="{ width: '36rem' }"
       [breakpoints]="breakpoints"
+      [closable]="!busy()"
+      [closeOnEscape]="!busy()"
     >
       <p-fluid>
         <form
@@ -94,14 +89,14 @@ const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON
                   <label [for]="'var-opt-' + o.id">{{ o.name }}</label>
                   <p-select
                     [inputId]="'var-opt-' + o.id"
-                    [formControlName]="o.name"
+                    [formControlName]="o.id"
                     [options]="o.values"
                     optionLabel="value"
                     optionValue="value"
                     appendTo="body"
                     [attr.data-testid]="'variant-option-' + o.name"
                   />
-                  <app-field-error [control]="form.controls.option_values.controls[o.name]" />
+                  <app-field-error [control]="form.controls.option_values.controls[o.id]" />
                 </div>
               }
             </div>
@@ -197,12 +192,14 @@ const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON
               severity="secondary"
               [outlined]="true"
               [label]="'common.cancel' | transloco"
+              [disabled]="busy()"
               (onClick)="visible.set(false)"
             />
             <p-button
               type="submit"
               [label]="'common.save' | transloco"
               [loading]="busy()"
+              [disabled]="staleRecord()"
               data-testid="variant-save"
             />
           </div>
@@ -255,11 +252,16 @@ export class VariantDialogComponent {
   protected readonly breakpoints = DIALOG_BREAKPOINTS;
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** The variant changed on the server: this opening cannot save; it has to be reopened on the reloaded variant. */
+  protected readonly staleRecord = signal(false);
+  /** Symbology of each code the variant already has: a stored code is checked with it, not with a guess. */
+  private known = new Map<string, BarcodeSymbology>();
   protected readonly axes = computed(() =>
     [...(this.product().options ?? [])].sort((a, b) => a.position - b.position),
   );
 
   protected readonly form = new FormGroup({
+    /** One control per axis, keyed by the axis id (never by its name, which is free text). */
     option_values: new FormGroup<Record<string, FormControl<string | null>>>({}),
     sku: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(64)] }),
     price: new FormControl<string | null>(null),
@@ -277,13 +279,14 @@ export class VariantDialogComponent {
 
   private reset(): void {
     const v = this.variant();
-    const values = v ? optionValuesOf(v) : {};
+    this.known = new Map((v?.barcodes ?? []).map((b) => [b.code, b.symbology]));
+    const values = new Map((v?.option_values ?? []).map((ov) => [ov.option_id, ov.value]));
     const group = this.form.controls.option_values;
     Object.keys(group.controls).forEach((k) => group.removeControl(k as never));
     for (const o of this.axes())
       group.addControl(
-        o.name,
-        new FormControl<string | null>(values[o.name] ?? null, Validators.required),
+        o.id,
+        new FormControl<string | null>(values.get(o.id) ?? null, Validators.required),
       );
     this.form.controls.price.setValidators(v ? [] : [Validators.required]);
     this.form.controls.barcodes.clear();
@@ -298,11 +301,19 @@ export class VariantDialogComponent {
     this.form.markAsUntouched();
     this.form.controls.price.updateValueAndValidity();
     this.error.set(null);
+    this.staleRecord.set(false);
   }
+
+  private readonly barcodeValidator = (c: AbstractControl): ValidationErrors | null => {
+    const code = String(c.value ?? '').trim();
+    if (!code) return null;
+    const problem = validateBarcode(code, this.known.get(code) ?? detectSymbology(code));
+    return problem ? { barcode: problem } : null;
+  };
 
   protected addBarcode(code = ''): void {
     this.form.controls.barcodes.push(
-      new FormControl(code, { nonNullable: true, validators: [barcodeValidator] }),
+      new FormControl(code, { nonNullable: true, validators: [this.barcodeValidator] }),
     );
   }
 
@@ -313,24 +324,23 @@ export class VariantDialogComponent {
 
   /** A code the variant already had keeps its symbology (it may have been picked by hand); new ones are detected. */
   private barcodes() {
-    const known = new Map((this.variant()?.barcodes ?? []).map((b) => [b.code, b.symbology]));
     return normalizeBarcodes(
       this.form.controls.barcodes.value.map((code) => ({
         code,
-        symbology: known.get(code.trim()) ?? detectSymbology(code.trim()),
+        symbology: this.known.get(code.trim()) ?? detectSymbology(code.trim()),
       })),
     );
   }
 
+  /** `{ axis name: value }`, the shape the API takes. */
   private optionValues(): Record<string, string> {
-    return Object.fromEntries(
-      Object.entries(this.form.controls.option_values.getRawValue()).map(([k, v]) => [k, v ?? '']),
-    );
+    const raw = this.form.controls.option_values.getRawValue();
+    return Object.fromEntries(this.axes().map((o) => [o.name, raw[o.id] ?? '']));
   }
 
   protected async submit(): Promise<void> {
     this.form.markAllAsTouched();
-    if (this.form.invalid || this.busy()) return;
+    if (this.form.invalid || this.busy() || this.staleRecord()) return;
     const raw = this.form.getRawValue();
     const threshold = raw.low_stock_threshold === null ? null : String(raw.low_stock_threshold);
     const existing = this.variant();
@@ -348,7 +358,7 @@ export class VariantDialogComponent {
         const barcodes = this.barcodes();
         if (!sameJson(barcodes, existing.barcodes)) body.barcodes = barcodes;
         const values = this.optionValues();
-        if (this.axes().length && !sameJson(values, optionValuesOf(existing)))
+        if (this.axes().length && !sameOptionValues(values, optionValuesOf(existing)))
           body.option_values = values;
         if (!Object.keys(body).length) {
           this.visible.set(false);
@@ -374,8 +384,11 @@ export class VariantDialogComponent {
         SKU_TAKEN: 'sku',
         ZERO_PRICE_NOT_ALLOWED: 'price',
       });
-      this.error.set(r.banner);
-      if (r.stale) this.stale.emit();
+      if (r.stale) {
+        this.error.set(this.i18n.translate('catalog.variants.staleReopen'));
+        this.staleRecord.set(true);
+        this.stale.emit();
+      } else this.error.set(r.banner);
     } finally {
       this.busy.set(false);
     }

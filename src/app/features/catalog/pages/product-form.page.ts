@@ -385,6 +385,7 @@ function barcodeValidator(c: AbstractControl): ValidationErrors | null {
               [canUpdate]="canUpdate()"
               [canCreate]="canCreateVariant()"
               [(selected)]="selectedVariantId"
+              [locked]="variantsSync() !== 'ok'"
               (productChanged)="refreshVariants($event)"
               (variantChanged)="reloadVariants()"
               (stale)="reload()"
@@ -534,6 +535,8 @@ export class ProductFormPage implements OnInit {
   protected readonly hasOptions = computed(() => (this.product()?.options ?? []).length > 0);
   /** The variant whose price the price card shows; null means the default one. */
   protected readonly selectedVariantId = signal<string | null>(null);
+  /** Whether the product shown reflects the last variant change (the card acts only on reconciled rows). */
+  protected readonly variantsSync = signal<'ok' | 'loading' | 'failed'>('ok');
   protected readonly selectedVariant = computed(() => {
     const p = this.product();
     if (!p) return null;
@@ -625,6 +628,7 @@ export class ProductFormPage implements OnInit {
     if (!id) return;
     try {
       this.applyProduct(await firstValueFrom(this.api.get(id)));
+      this.variantsSync.set('ok');
     } catch (e) {
       this.error.set(apiErrorMessage(this.i18n, e));
     }
@@ -778,6 +782,7 @@ export class ProductFormPage implements OnInit {
    */
   protected refreshVariants(p: Product): void {
     this.product.set(p);
+    this.variantsSync.set('ok');
     const v = toFormValue(p);
     this.barcodes.clear();
     v.barcodes.forEach((b) => this.addBarcode(b.code, b.symbology, true));
@@ -790,10 +795,13 @@ export class ProductFormPage implements OnInit {
       this.form.controls[c].markAsPristine();
   }
 
+  /** A variant changed: its row stays locked until the product is read back (a failed read keeps it locked). */
   protected async reloadVariants(): Promise<void> {
+    this.variantsSync.set('loading');
     try {
       this.refreshVariants(await firstValueFrom(this.api.get(this.id() as string)));
     } catch (e) {
+      this.variantsSync.set('failed');
       this.error.set(apiErrorMessage(this.i18n, e));
     }
   }

@@ -135,7 +135,7 @@ export interface Variant {
   status: ItemStatus;
   barcodes: Barcode[];
   /** The value the variant takes on each option axis (empty for a product without options). */
-  option_values: VariantOptionValue[];
+  option_values?: VariantOptionValue[];
   version: number;
 }
 

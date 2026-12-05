@@ -151,6 +151,8 @@ import { mapSaveError } from '../data/save-error';
       [header]="'catalog.price.change' | transloco"
       [style]="{ width: '30rem' }"
       [breakpoints]="breakpoints"
+      [closable]="!busy()"
+      [closeOnEscape]="!busy()"
     >
       <p-fluid>
         <form [formGroup]="form" (ngSubmit)="submit()" class="form-stack" novalidate>
@@ -178,12 +180,14 @@ import { mapSaveError } from '../data/save-error';
               severity="secondary"
               [outlined]="true"
               [label]="'common.cancel' | transloco"
+              [disabled]="busy()"
               (onClick)="dialogOpen.set(false)"
             />
             <p-button
               type="submit"
               [label]="'common.save' | transloco"
               [loading]="busy()"
+              [disabled]="staleRecord()"
               data-testid="price-save"
             />
           </div>
@@ -267,7 +271,11 @@ export class ProductPriceCardComponent {
   protected readonly dialogOpen = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** The variant changed on the server: this opening cannot save; it has to be reopened on the reloaded variant. */
+  protected readonly staleRecord = signal(false);
   protected readonly current = computed(() => this.variant() ?? this.product().variant);
+  /** The variant the open dialog edits: the save goes to it even if another one is selected meanwhile. */
+  private editing: Variant | null = null;
   protected readonly history = new CursorList<PriceHistoryEntry>((cursor) =>
     this.api.priceHistory(this.current().id, cursor),
   );
@@ -289,16 +297,19 @@ export class ProductPriceCardComponent {
 
   protected openDialog(): void {
     const v = this.current();
+    this.editing = v;
     this.error.set(null);
+    this.staleRecord.set(false);
     this.form.reset({ price: v.price, cost: v.cost, reason: '' });
     this.dialogOpen.set(true);
   }
 
   protected async submit(): Promise<void> {
     this.form.markAllAsTouched();
-    if (this.form.invalid || this.busy()) return;
+    if (this.form.invalid || this.busy() || this.staleRecord()) return;
     const v = this.form.getRawValue();
-    const variant = this.current();
+    const variant = this.editing;
+    if (!variant) return;
     const body = {
       price: v.price as string,
       cost: v.cost && v.cost !== variant.cost ? v.cost : null,
@@ -325,8 +336,11 @@ export class ProductPriceCardComponent {
       this.changed.emit(updated);
     } catch (e) {
       const r = mapSaveError(this.form, e, this.i18n, { ZERO_PRICE_NOT_ALLOWED: 'price' });
-      this.error.set(r.banner);
-      if (r.stale) this.stale.emit();
+      if (r.stale) {
+        this.error.set(this.i18n.translate('catalog.variants.staleReopen'));
+        this.staleRecord.set(true);
+        this.stale.emit();
+      } else this.error.set(r.banner);
     } finally {
       this.busy.set(false);
     }

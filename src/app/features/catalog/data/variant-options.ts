@@ -72,24 +72,33 @@ export function missingCombinations(
   const total = options.reduce((n, o) => n * o.values.length, 1);
   const taken = new Set(
     variants
-      .filter((v) => v.option_values.length === options.length)
-      .map((v) => comboKey(v.option_values.map((ov) => ov.value_id))),
+      .filter((v) => (v.option_values ?? []).length === options.length)
+      .map((v) => comboKey((v.option_values ?? []).map((ov) => ov.value_id))),
   );
   return Math.max(0, total - taken.size);
 }
 
 const comboKey = (valueIds: readonly string[]): string => [...valueIds].sort().join('|');
 
+/** True when two `{ axis: value }` maps hold the same pairs, whatever their key order. */
+export function sameOptionValues(a: Record<string, string>, b: Record<string, string>): boolean {
+  const ka = Object.keys(a);
+  return (
+    ka.length === Object.keys(b).length && ka.every((k) => Object.hasOwn(b, k) && a[k] === b[k])
+  );
+}
+
 /** `{ axis name: value text }` of a variant, the shape `option_values` travels in. */
 export function optionValuesOf(v: Variant): Record<string, string> {
-  return Object.fromEntries(v.option_values.map((ov) => [ov.option, ov.value]));
+  return Object.fromEntries((v.option_values ?? []).map((ov) => [ov.option, ov.value]));
 }
 
 /** Label of a variant: its option values ("M / Rojo"), else its suffix, else its SKU. */
 export function variantLabel(v: Variant, options: readonly ProductOption[] = []): string {
-  if (v.option_values.length) {
+  const values = v.option_values ?? [];
+  if (values.length) {
     const position = new Map(options.map((o) => [o.id, o.position]));
-    return [...v.option_values]
+    return [...values]
       .sort((a, b) => (position.get(a.option_id) ?? 0) - (position.get(b.option_id) ?? 0))
       .map((ov) => ov.value)
       .join(' / ');

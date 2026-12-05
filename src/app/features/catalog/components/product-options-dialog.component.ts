@@ -46,6 +46,8 @@ import {
       [header]="'catalog.variants.optionsTitle' | transloco"
       [style]="{ width: '40rem' }"
       [breakpoints]="breakpoints"
+      [closable]="!busy()"
+      [closeOnEscape]="!busy()"
     >
       <div class="form-stack" data-testid="options-dialog">
         <p class="field-hint">
@@ -135,11 +137,13 @@ import {
             severity="secondary"
             [outlined]="true"
             [label]="'common.cancel' | transloco"
+            [disabled]="busy()"
             (onClick)="visible.set(false)"
           />
           <p-button
             [label]="'common.save' | transloco"
             [loading]="busy()"
+            [disabled]="staleDraft()"
             data-testid="options-save"
             (onClick)="save()"
           />
@@ -205,6 +209,10 @@ export class ProductOptionsDialogComponent {
   protected readonly drafts = signal<OptionDraft[]>([]);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** The product changed on the server since this opening: the draft has to be reopened on the reloaded product. */
+  protected readonly staleDraft = signal(false);
+  /** The product version the draft was taken from: the save sends it, never a newer one. */
+  private baseVersion = 0;
   protected readonly locked = computed(() => (this.product().options ?? []).length > 0);
 
   constructor() {
@@ -212,7 +220,10 @@ export class ProductOptionsDialogComponent {
     effect(() => {
       if (!this.visible()) return;
       untracked(() => {
-        const drafts = toOptionDrafts(this.product().options ?? []);
+        const p = this.product();
+        this.baseVersion = p.version;
+        this.staleDraft.set(false);
+        const drafts = toOptionDrafts(p.options ?? []);
         this.drafts.set(drafts.length ? drafts : [{ name: '', values: [{ value: '' }] }]);
         this.error.set(null);
       });
@@ -245,7 +256,7 @@ export class ProductOptionsDialogComponent {
   }
 
   protected async save(): Promise<void> {
-    if (this.busy()) return;
+    if (this.busy() || this.staleDraft()) return;
     const problem = validateOptionDrafts(this.drafts());
     if (problem) {
       this.error.set(this.i18n.translate(`catalog.variants.optionProblems.${problem}`));
@@ -256,13 +267,14 @@ export class ProductOptionsDialogComponent {
     this.error.set(null);
     try {
       const updated = await firstValueFrom(
-        this.api.setOptions(p.id, toSetOptionsRequest(this.drafts()), p.version),
+        this.api.setOptions(p.id, toSetOptionsRequest(this.drafts()), this.baseVersion),
       );
       this.visible.set(false);
       this.saved.emit(updated);
     } catch (e) {
       if (isVersionConflict(e)) {
-        this.error.set(this.i18n.translate('admin.common.stale'));
+        this.error.set(this.i18n.translate('catalog.variants.staleReopen'));
+        this.staleDraft.set(true);
         this.stale.emit();
       } else {
         this.error.set(apiErrorMessage(this.i18n, e));

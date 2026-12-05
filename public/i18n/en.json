@@ -1140,7 +1140,8 @@
         "valuesRequired": "Every option needs at least one value.",
         "valuesTooMany": "At most 50 values per option.",
         "valueDuplicate": "An option has repeated values."
-      }
+      },
+      "staleReopen": "The product changed on the server and was reloaded. Close and reopen to edit the current version."
     }
   },
   "shared": {

@@ -74,6 +74,7 @@ import { VariantDialogComponent } from './variant-dialog.component';
               severity="secondary"
               [outlined]="true"
               [label]="'catalog.variants.editOptions' | transloco"
+              [disabled]="locked()"
               data-testid="variants-options"
               (onClick)="optionsOpen.set(true)"
             />
@@ -85,7 +86,7 @@ import { VariantDialogComponent } from './variant-dialog.component';
                   severity="secondary"
                   [outlined]="true"
                   [label]="'catalog.variants.generate' | transloco: { n: missing() }"
-                  [disabled]="atLimit()"
+                  [disabled]="atLimit() || locked()"
                   data-testid="variants-generate"
                   (onClick)="openGenerate()"
                 />
@@ -94,7 +95,7 @@ import { VariantDialogComponent } from './variant-dialog.component';
                 icon="pi pi-plus"
                 size="small"
                 [label]="'catalog.variants.add' | transloco"
-                [disabled]="atLimit()"
+                [disabled]="atLimit() || locked()"
                 data-testid="variants-add"
                 (onClick)="openVariant(null)"
               />
@@ -175,6 +176,7 @@ import { VariantDialogComponent } from './variant-dialog.component';
                   size="small"
                   [ariaLabel]="'common.edit' | transloco"
                   [pTooltip]="'common.edit' | transloco"
+                  [disabled]="locked()"
                   (onClick)="$event.stopPropagation(); openVariant(v)"
                 />
                 @if (!v.is_default && v.status === 'ACTIVE') {
@@ -185,6 +187,7 @@ import { VariantDialogComponent } from './variant-dialog.component';
                     [ariaLabel]="'catalog.variants.makeDefault' | transloco"
                     [pTooltip]="'catalog.variants.makeDefault' | transloco"
                     [attr.data-testid]="'variant-default-' + v.sku"
+                    [disabled]="locked()"
                     (onClick)="$event.stopPropagation(); run(v, 'default')"
                   />
                 }
@@ -206,6 +209,7 @@ import { VariantDialogComponent } from './variant-dialog.component';
                       ) | transloco
                     "
                     [attr.data-testid]="'variant-archive-' + v.sku"
+                    [disabled]="locked()"
                     (onClick)="
                       $event.stopPropagation();
                       run(v, v.status === 'ACTIVE' ? 'archive' : 'restore')
@@ -242,6 +246,8 @@ import { VariantDialogComponent } from './variant-dialog.component';
       [header]="'catalog.variants.generate' | transloco: { n: missing() }"
       [style]="{ width: '28rem' }"
       [breakpoints]="breakpoints"
+      [closable]="!busy()"
+      [closeOnEscape]="!busy()"
     >
       <p-fluid>
         <form [formGroup]="generateForm" (ngSubmit)="generate()" class="form-stack" novalidate>
@@ -265,6 +271,7 @@ import { VariantDialogComponent } from './variant-dialog.component';
               severity="secondary"
               [outlined]="true"
               [label]="'common.cancel' | transloco"
+              [disabled]="busy()"
               (onClick)="generateOpen.set(false)"
             />
             <p-button
@@ -326,6 +333,11 @@ export class ProductVariantsCardComponent {
   readonly product = input.required<Product>();
   readonly canUpdate = input(false);
   readonly canCreate = input(false);
+  /**
+   * The page has not reconciled the product after the last change (reload pending or failed): actions stay off so
+   * no decision is taken on rows that may be out of date.
+   */
+  readonly locked = input(false);
   /** The variant whose price the page shows (two-way). */
   readonly selected = model<string | null>(null);
   /** The product changed (options set, variants generated): the parent replaces it. */
@@ -419,7 +431,7 @@ export class ProductVariantsCardComponent {
   }
 
   protected async run(v: Variant, action: 'archive' | 'restore' | 'default'): Promise<void> {
-    if (this.busy()) return;
+    if (this.busy() || this.locked()) return;
     this.busy.set(true);
     try {
       const call =
