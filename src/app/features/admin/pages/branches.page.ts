@@ -11,6 +11,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
 import { Observable, firstValueFrom } from 'rxjs';
+import { isTransientError } from '@core/api/problem';
 import { DateTzPipe } from '@shared/pipes/date-tz.pipe';
 import { BranchScope } from '@shared/state/branch-scope';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
@@ -501,12 +502,20 @@ export class BranchesPage implements OnInit {
       });
       if (!ok) return;
     }
-    // The new status applies at once (no pairing code for a register just deactivated); deactivating also revokes
-    // the register's terminals, so the tree is reloaded too.
+    // The new status applies at once (no pairing code for a register just deactivated). Deactivating also revokes
+    // the register's terminals: they show as revoked at once too, even if the tree reload that confirms it fails.
     await this.act(
       () => this.api.setRegisterActive(r, activate),
       (updated) => {
         this.registers.update((l) => l.map((x) => (x.id === updated.id ? updated : x)));
+        if (updated.status !== 'ACTIVE')
+          this.terminals.update((l) =>
+            l.map((t) =>
+              t.register_id === updated.id && t.status === 'ACTIVE'
+                ? { ...t, status: 'REVOKED' }
+                : t,
+            ),
+          );
         void this.load();
       },
     );
@@ -538,7 +547,10 @@ export class BranchesPage implements OnInit {
     );
   }
 
-  /** Runs one action; a version conflict reloads the page data (and calls `onStale`), other errors become a toast. */
+  /**
+   * Runs one action; a version conflict reloads the page data (and calls `onStale`), other errors become a toast.
+   * An error with an unknown outcome (network, 5xx) also reloads, since the change may have been applied.
+   */
   private async act<T>(
     call: () => Observable<T>,
     done: (result: T) => void,
@@ -560,6 +572,7 @@ export class BranchesPage implements OnInit {
         void this.load();
       } else {
         this.toast.add({ severity: 'error', summary: apiErrorMessage(this.i18n, e), life: 6000 });
+        if (isTransientError(e)) void this.load();
       }
     } finally {
       this.busy.set(false);
@@ -584,6 +597,7 @@ export class BranchesPage implements OnInit {
       });
     } catch (e) {
       this.toast.add({ severity: 'error', summary: apiErrorMessage(this.i18n, e) });
+      if (isTransientError(e)) void this.load();
     }
   }
 }

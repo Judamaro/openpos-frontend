@@ -56,6 +56,20 @@ describe('BranchScope', () => {
     expect(get).toHaveBeenCalledTimes(3);
   });
 
+  it('a branch change retries after a failed first load', () => {
+    const second = new Subject<Page>();
+    const get = vi
+      .fn()
+      .mockReturnValueOnce(throwError(() => new Error('offline')))
+      .mockReturnValueOnce(second);
+    const scope = setup(get);
+    scope.ensureLoaded();
+    scope.invalidate();
+    second.next({ data: [b('main'), b('new')] });
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(scope.branches().map((x) => x.id)).toEqual(['main', 'new']);
+  });
+
   it('a branch change during the first load replaces that load', () => {
     const calls: Subject<Page>[] = [];
     const scope = setup(
