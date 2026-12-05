@@ -34,6 +34,13 @@ export class BranchScope {
     this.chosen.set(id && id !== this.auth.branchId() ? id : null);
   }
 
+  /** Branches were created, renamed or (de)activated: load the list again. */
+  invalidate(): void {
+    if (!this.loaded) return;
+    this.loaded = false;
+    this.ensureLoaded();
+  }
+
   /** Loads the branch list once (only for users allowed to see more than their own branch). */
   ensureLoaded(): void {
     if (this.loaded || !this.auth.hasPermission('settings.branches.manage')) return;

@@ -214,7 +214,16 @@
     "PRINTER_NOT_FOUND": "The printer does not exist.",
     "API_KEY_INVALID": "The API key is not valid.",
     "API_KEY_REVOKED": "The API key was revoked.",
-    "MAINTENANCE_MODE": "The system is in maintenance mode (restoring a backup). Try again shortly."
+    "MAINTENANCE_MODE": "The system is in maintenance mode (restoring a backup). Try again shortly.",
+    "BRANCH_CODE_TAKEN": "A branch with that code already exists.",
+    "BRANCH_HAS_ACTIVE_REGISTERS": "The branch has active registers: deactivate them first.",
+    "BRANCH_INACTIVE": "The branch is inactive.",
+    "BRANCH_IS_MAIN": "The main branch cannot be deactivated; make another one the main branch first.",
+    "REGISTER_CODE_TAKEN": "A register with that code already exists.",
+    "REGISTER_HAS_OPEN_SESSION": "The register has an open session: close it first.",
+    "REGISTER_INACTIVE": "The register is inactive.",
+    "TICKET_NUMBER_DECREASE": "The next ticket number cannot go down.",
+    "TICKET_PREFIX_TAKEN": "Another register already uses that ticket prefix."
   },
   "auth": {
     "fields": {
@@ -576,8 +585,30 @@
         "revoke": "Revoke",
         "revokeConfirm": "Revoke the terminal {{name}}? Its sessions will be closed and it must be paired again.",
         "revoked": "Terminal revoked",
-        "empty": "No paired terminals."
-      }
+        "empty": "No paired terminals.",
+        "rename": "Rename"
+      },
+      "newBranch": "New branch",
+      "editBranch": "Edit branch",
+      "code": "Code",
+      "name": "Name",
+      "address": "Address",
+      "phone": "Phone",
+      "fiscalCode": "Fiscal establishment code",
+      "timezone": "Time zone",
+      "timezoneInherit": "The business one",
+      "branchCodeHint": "2 to 10 characters: letters, digits and hyphen. It cannot be changed later.",
+      "makeMain": "Make main",
+      "makeMainConfirm": "Make {{name}} the main branch? The current main branch stops being it.",
+      "activate": "Activate",
+      "deactivate": "Deactivate",
+      "deactivateBranchConfirm": "Deactivate the branch {{name}}? Its registers must be deactivated first.",
+      "deactivateRegisterConfirm": "Deactivate the register {{name}}? Its terminals are revoked and will have to be paired again.",
+      "addRegister": "Add register",
+      "newRegister": "New register · {{branch}}",
+      "editRegister": "Edit register · {{branch}}",
+      "nextTicketHint": "It can only go up.",
+      "registerCodeHint": "Code: 1 to 10 characters (letters, digits and hyphen), it cannot be changed later. Prefix: up to 10, unique among all registers."
     },
     "payments": {
       "title": "Payment methods",

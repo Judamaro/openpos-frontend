@@ -1,45 +1,69 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { DialogModule } from 'primeng/dialog';
+import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { firstValueFrom } from 'rxjs';
+import { TooltipModule } from 'primeng/tooltip';
+import { Observable, firstValueFrom } from 'rxjs';
 import { DateTzPipe } from '@shared/pipes/date-tz.pipe';
-import { apiErrorMessage } from '@shared/forms/api-error-message';
+import { BranchScope } from '@shared/state/branch-scope';
+import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
+import { apiErrorMessage, isVersionConflict } from '@shared/forms/api-error-message';
 import { ConfirmService } from '@shared/ui/confirm.service';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
 import { StatusTagComponent } from '@shared/ui/status-tag/status-tag.component';
+import { BranchDialogComponent } from '../components/branch-dialog.component';
 import { CashSettingsDialogComponent } from '../components/cash-settings-dialog.component';
 import { PairingDialogComponent } from '../components/pairing-dialog.component';
+import { RegisterDialogComponent } from '../components/register-dialog.component';
 import { BranchesApi } from '../data/branches.api';
 import { Branch, Register, Terminal } from '../data/models';
 
-/** CFG-04: branches -> registers -> terminals (read-only tree) + cash settings, pairing codes and revoke. */
+/**
+ * CFG-04: branches -> registers -> terminals. Create and edit branches and registers, activate / deactivate them,
+ * change the main branch, rename and revoke terminals, plus cash settings and pairing codes per register.
+ */
 @Component({
   selector: 'app-branches-page',
   imports: [
+    FormsModule,
     TranslocoPipe,
     ButtonModule,
+    DialogModule,
+    InputTextModule,
     MessageModule,
     TableModule,
     TagModule,
+    TooltipModule,
     DateTzPipe,
     EmptyStateComponent,
     PageHeaderComponent,
     StatusTagComponent,
+    BranchDialogComponent,
     CashSettingsDialogComponent,
     PairingDialogComponent,
+    RegisterDialogComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header
       [title]="'admin.branches.title' | transloco"
       [subtitle]="'admin.branches.subtitle' | transloco"
-    />
+    >
+      <p-button
+        icon="pi pi-plus"
+        [label]="'admin.branches.newBranch' | transloco"
+        data-testid="branch-new"
+        (onClick)="openBranch(null)"
+      />
+    </app-page-header>
     @if (error()) {
       <p-message severity="error">{{ error() }}</p-message>
     }
@@ -59,15 +83,56 @@ import { Branch, Register, Terminal } from '../data/models';
             [status]="b.status"
             [label]="'admin.common.status.' + b.status | transloco"
           />
+          <div class="row-actions header-actions">
+            <p-button
+              icon="pi pi-pencil"
+              severity="secondary"
+              [text]="true"
+              [label]="'common.edit' | transloco"
+              [attr.data-testid]="'branch-edit-' + b.code"
+              (onClick)="openBranch(b)"
+            />
+            @if (b.status === 'ACTIVE' && !b.is_main) {
+              <p-button
+                icon="pi pi-star"
+                severity="secondary"
+                [text]="true"
+                [label]="'admin.branches.makeMain' | transloco"
+                [attr.data-testid]="'branch-main-' + b.code"
+                (onClick)="makeMain(b)"
+              />
+            }
+            @if (!b.is_main) {
+              <p-button
+                [icon]="b.status === 'ACTIVE' ? 'pi pi-ban' : 'pi pi-replay'"
+                [severity]="b.status === 'ACTIVE' ? 'danger' : 'secondary'"
+                [text]="true"
+                [label]="
+                  (b.status === 'ACTIVE' ? 'admin.branches.deactivate' : 'admin.branches.activate')
+                    | transloco
+                "
+                [attr.data-testid]="'branch-toggle-' + b.code"
+                (onClick)="toggleBranch(b)"
+              />
+            }
+          </div>
         </header>
-        @if (b.address) {
-          <small class="field-hint">{{ b.address }}</small>
+        @if (b.address || b.timezone) {
+          <small class="field-hint">
+            {{ b.address }}{{ b.address && b.timezone ? ' · ' : '' }}{{ b.timezone }}
+          </small>
         }
         @for (r of registersOf(b.id); track r.id) {
           <article class="register">
             <div class="register__head">
               <div>
                 <strong>{{ r.name }}</strong> <code>{{ r.code }}</code>
+                @if (r.status !== 'ACTIVE') {
+                  <app-status-tag
+                    [status]="r.status"
+                    [label]="'admin.common.status.' + r.status | transloco"
+                  />
+                }
                 <div class="field-hint">
                   {{ 'admin.branches.ticketPrefix' | transloco }}:
                   <code>{{ r.ticket_prefix }}</code> ·
@@ -76,6 +141,35 @@ import { Branch, Register, Terminal } from '../data/models';
               </div>
               <div class="row-actions">
                 <p-button
+                  icon="pi pi-pencil"
+                  severity="secondary"
+                  [text]="true"
+                  [ariaLabel]="'common.edit' | transloco"
+                  [pTooltip]="'common.edit' | transloco"
+                  [attr.data-testid]="'register-edit-' + r.code"
+                  (onClick)="openRegister(b, r)"
+                />
+                <p-button
+                  [icon]="r.status === 'ACTIVE' ? 'pi pi-ban' : 'pi pi-replay'"
+                  [severity]="r.status === 'ACTIVE' ? 'danger' : 'secondary'"
+                  [text]="true"
+                  [ariaLabel]="
+                    (r.status === 'ACTIVE'
+                      ? 'admin.branches.deactivate'
+                      : 'admin.branches.activate'
+                    ) | transloco
+                  "
+                  [pTooltip]="
+                    (r.status === 'ACTIVE'
+                      ? 'admin.branches.deactivate'
+                      : 'admin.branches.activate'
+                    ) | transloco
+                  "
+                  [disabled]="r.status !== 'ACTIVE' && b.status !== 'ACTIVE'"
+                  [attr.data-testid]="'register-toggle-' + r.code"
+                  (onClick)="toggleRegister(r)"
+                />
+                <p-button
                   icon="pi pi-sliders-h"
                   severity="secondary"
                   [outlined]="true"
@@ -83,12 +177,14 @@ import { Branch, Register, Terminal } from '../data/models';
                   [attr.data-testid]="'cash-settings-' + r.code"
                   (onClick)="cashRegister.set(r); cashOpen.set(true)"
                 />
-                <p-button
-                  icon="pi pi-link"
-                  [label]="'admin.branches.pairing.generate' | transloco"
-                  [attr.data-testid]="'pairing-' + r.code"
-                  (onClick)="pairRegister.set(r); pairOpen.set(true)"
-                />
+                @if (r.status === 'ACTIVE') {
+                  <p-button
+                    icon="pi pi-link"
+                    [label]="'admin.branches.pairing.generate' | transloco"
+                    [attr.data-testid]="'pairing-' + r.code"
+                    (onClick)="pairRegister.set(r); pairOpen.set(true)"
+                  />
+                }
               </div>
             </div>
             <p-table [value]="terminalsOf(r.id)" dataKey="id" styleClass="stack-table">
@@ -126,6 +222,14 @@ import { Branch, Register, Terminal } from '../data/models';
                     @if (t.status === 'ACTIVE') {
                       <div class="row-actions">
                         <p-button
+                          icon="pi pi-pencil"
+                          severity="secondary"
+                          [text]="true"
+                          [ariaLabel]="'admin.branches.terminal.rename' | transloco"
+                          [pTooltip]="'admin.branches.terminal.rename' | transloco"
+                          (onClick)="openRename(t)"
+                        />
+                        <p-button
                           icon="pi pi-ban"
                           severity="danger"
                           [text]="true"
@@ -151,11 +255,75 @@ import { Branch, Register, Terminal } from '../data/models';
         } @empty {
           <small class="field-hint">{{ 'admin.branches.noRegisters' | transloco }}</small>
         }
+        @if (b.status === 'ACTIVE') {
+          <div class="add-register">
+            <p-button
+              icon="pi pi-plus"
+              severity="secondary"
+              [outlined]="true"
+              size="small"
+              [label]="'admin.branches.addRegister' | transloco"
+              [attr.data-testid]="'register-new-' + b.code"
+              (onClick)="openRegister(b, null)"
+            />
+          </div>
+        }
       </section>
     }
 
     <app-cash-settings-dialog [(visible)]="cashOpen" [register]="cashRegister()" />
     <app-pairing-dialog [(visible)]="pairOpen" [register]="pairRegister()" />
+    <app-branch-dialog
+      [(visible)]="branchOpen"
+      [branch]="editingBranch()"
+      (saved)="onBranchSaved()"
+      (stale)="load()"
+    />
+    <app-register-dialog
+      [(visible)]="registerOpen"
+      [branch]="registerBranch()"
+      [register]="editingRegister()"
+      (saved)="onRegisterSaved($event)"
+      (stale)="load()"
+    />
+    <p-dialog
+      [(visible)]="renameOpen"
+      [modal]="true"
+      [header]="'admin.branches.terminal.rename' | transloco"
+      [style]="{ width: '26rem' }"
+      [breakpoints]="breakpoints"
+    >
+      <form class="form-stack" (ngSubmit)="rename()" novalidate>
+        <div class="form-field">
+          <label for="term-name">{{ 'admin.branches.terminal.name' | transloco }}</label>
+          <input
+            pInputText
+            id="term-name"
+            name="name"
+            [(ngModel)]="renameText"
+            maxlength="100"
+            required
+            data-testid="terminal-name"
+          />
+        </div>
+        <div class="dialog-actions">
+          <p-button
+            type="button"
+            severity="secondary"
+            [outlined]="true"
+            [label]="'common.cancel' | transloco"
+            (onClick)="renameOpen.set(false)"
+          />
+          <p-button
+            type="submit"
+            [label]="'common.save' | transloco"
+            [disabled]="!renameText().trim()"
+            [loading]="busy()"
+            data-testid="terminal-rename-save"
+          />
+        </div>
+      </form>
+    </p-dialog>
   `,
   styles: `
     .branch {
@@ -170,6 +338,17 @@ import { Branch, Register, Terminal } from '../data/models';
     h2 {
       margin: 0;
       font-size: 1.15rem;
+    }
+    .header-actions {
+      margin-left: auto;
+    }
+    .add-register {
+      margin-top: 1rem;
+    }
+    .dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
     }
     .register {
       margin-top: 1rem;
@@ -190,6 +369,10 @@ export class BranchesPage implements OnInit {
   private readonly toast = inject(MessageService);
   private readonly i18n = inject(TranslocoService);
   private readonly confirm = inject(ConfirmService);
+  private readonly scope = inject(BranchScope);
+
+  protected readonly breakpoints = DIALOG_BREAKPOINTS;
+  protected readonly busy = signal(false);
 
   protected readonly branches = signal<Branch[]>([]);
   protected readonly registers = signal<Register[]>([]);
@@ -201,12 +384,20 @@ export class BranchesPage implements OnInit {
   protected readonly cashRegister = signal<Register | null>(null);
   protected readonly pairOpen = signal(false);
   protected readonly pairRegister = signal<Register | null>(null);
+  protected readonly branchOpen = signal(false);
+  protected readonly editingBranch = signal<Branch | null>(null);
+  protected readonly registerOpen = signal(false);
+  protected readonly registerBranch = signal<Branch | null>(null);
+  protected readonly editingRegister = signal<Register | null>(null);
+  protected readonly renameOpen = signal(false);
+  protected readonly renameText = signal('');
+  private renaming: Terminal | null = null;
 
   ngOnInit(): void {
     void this.load();
   }
 
-  private async load(): Promise<void> {
+  protected async load(): Promise<void> {
     this.loading.set(true);
     try {
       const [b, r, t] = await Promise.all([
@@ -231,6 +422,122 @@ export class BranchesPage implements OnInit {
 
   protected terminalsOf(registerId: string): Terminal[] {
     return this.terminals().filter((t) => t.register_id === registerId);
+  }
+
+  protected openBranch(b: Branch | null): void {
+    this.editingBranch.set(b);
+    this.branchOpen.set(true);
+  }
+
+  protected openRegister(b: Branch, r: Register | null): void {
+    this.registerBranch.set(b);
+    this.editingRegister.set(r);
+    this.registerOpen.set(true);
+  }
+
+  protected onBranchSaved(): void {
+    this.scope.invalidate();
+    void this.load();
+  }
+
+  protected onRegisterSaved(r: Register): void {
+    this.registers.update((l) =>
+      l.some((x) => x.id === r.id) ? l.map((x) => (x.id === r.id ? r : x)) : [...l, r],
+    );
+  }
+
+  protected async makeMain(b: Branch): Promise<void> {
+    const ok = await this.confirm.ask({
+      message: this.i18n.translate('admin.branches.makeMainConfirm', { name: b.name }),
+    });
+    if (!ok) return;
+    // The previous main branch changes too: reload the whole list.
+    await this.act(
+      () => this.api.makeMainBranch(b),
+      () => this.onBranchSaved(),
+    );
+  }
+
+  protected async toggleBranch(b: Branch): Promise<void> {
+    const activate = b.status !== 'ACTIVE';
+    if (!activate) {
+      const ok = await this.confirm.ask({
+        message: this.i18n.translate('admin.branches.deactivateBranchConfirm', { name: b.name }),
+        danger: true,
+        acceptLabel: this.i18n.translate('admin.branches.deactivate'),
+      });
+      if (!ok) return;
+    }
+    await this.act(
+      () => this.api.setBranchActive(b, activate),
+      (updated) => {
+        this.branches.update((l) => l.map((x) => (x.id === updated.id ? updated : x)));
+        this.scope.invalidate();
+      },
+    );
+  }
+
+  protected async toggleRegister(r: Register): Promise<void> {
+    const activate = r.status !== 'ACTIVE';
+    if (!activate) {
+      const ok = await this.confirm.ask({
+        message: this.i18n.translate('admin.branches.deactivateRegisterConfirm', { name: r.name }),
+        danger: true,
+        acceptLabel: this.i18n.translate('admin.branches.deactivate'),
+      });
+      if (!ok) return;
+    }
+    // Deactivating revokes the register's terminals: reload them too.
+    await this.act(
+      () => this.api.setRegisterActive(r, activate),
+      () => void this.load(),
+    );
+  }
+
+  protected openRename(t: Terminal): void {
+    this.renaming = t;
+    this.renameText.set(t.name);
+    this.renameOpen.set(true);
+  }
+
+  protected async rename(): Promise<void> {
+    const t = this.renaming;
+    const name = this.renameText().trim();
+    if (!t || !name) return;
+    if (name === t.name) {
+      this.renameOpen.set(false);
+      return;
+    }
+    await this.act(
+      () => this.api.renameTerminal(t, name),
+      (updated) => {
+        this.terminals.update((l) => l.map((x) => (x.id === updated.id ? updated : x)));
+        this.renameOpen.set(false);
+      },
+    );
+  }
+
+  /** Runs one action; a version conflict reloads the page data, other errors become a toast. */
+  private async act<T>(call: () => Observable<T>, done: (result: T) => void): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    try {
+      done(await firstValueFrom(call()));
+      this.toast.add({
+        severity: 'success',
+        summary: this.i18n.translate('admin.common.saved'),
+        life: 3000,
+      });
+    } catch (e) {
+      if (isVersionConflict(e)) {
+        this.toast.add({ severity: 'warn', summary: this.i18n.translate('admin.common.stale') });
+        void this.load();
+      } else {
+        this.toast.add({ severity: 'error', summary: apiErrorMessage(this.i18n, e), life: 6000 });
+      }
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   protected async revoke(t: Terminal): Promise<void> {
