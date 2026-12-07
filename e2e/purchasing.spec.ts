@@ -64,9 +64,9 @@ test.describe('purchasing: orders and goods receipts', () => {
     // Everything pending (5) is proposed; only 3 arrived.
     await expect(page.getByTestId(`purchase-qty-${PRODUCT.sku}`)).toHaveValue('5');
     await page.getByTestId(`purchase-qty-${PRODUCT.sku}`).fill('3');
-    await expect(page.getByTestId('gr-post')).toBeDisabled();
+    await expect(page.getByTestId('gr-post').locator('button')).toBeDisabled();
     await page.getByTestId('gr-save-lines').click();
-    await expect(page.getByTestId('gr-post')).toBeEnabled({ timeout: 15_000 });
+    await expect(page.getByTestId('gr-post').locator('button')).toBeEnabled({ timeout: 15_000 });
     await page.getByTestId('gr-post').click();
     await accept(page, 'Contabilizar');
     await expect(page.getByTestId('gr-status')).toContainText('Contabilizada', { timeout: 15_000 });
