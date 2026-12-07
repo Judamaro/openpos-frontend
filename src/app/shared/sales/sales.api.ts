@@ -15,6 +15,7 @@ import {
   ReceiptDocument,
   Sale,
   SaleSummary,
+  SplitSaleRequest,
   UpdateLineRequest,
   VoidReason,
   VoidSaleRequest,
@@ -128,6 +129,28 @@ export class SalesApi {
 
   discard(id: string, version: number): Observable<Sale> {
     return this.api.post<Sale>(`/sales/${id}/discard`, null, { version, ...QUIET });
+  }
+
+  /** POS-02: DRAFT -> PARKED with an optional label (at most 40 characters); the sale can no longer be edited. */
+  park(id: string, version: number, label: string | null): Observable<Sale> {
+    return this.api.post<Sale>(`/sales/${id}/park`, { label }, { version, ...QUIET });
+  }
+
+  /** POS-02: PARKED -> DRAFT, from a terminal of the same register with its cash session open. */
+  resume(id: string, version: number): Observable<Sale> {
+    return this.api.post<Sale>(`/sales/${id}/resume`, null, { version, ...QUIET });
+  }
+
+  /** POS-05: splits a DRAFT into 2 to 10 child DRAFTs charged separately (If-Match + Idempotency-Key). */
+  split(
+    id: string,
+    version: number,
+    body: SplitSaleRequest,
+    idempotencyKey: string,
+  ): Observable<Sale[]> {
+    return this.api
+      .post<{ data: Sale[] }>(`/sales/${id}/split`, body, { version, idempotencyKey, ...QUIET })
+      .pipe(map((r) => r.data));
   }
 
   /** `POST /sales/{id}/complete`: If-Match + Idempotency-Key (the same key on every retry of one attempt). */
