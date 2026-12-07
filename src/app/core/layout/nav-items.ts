@@ -30,6 +30,7 @@ import {
   lucideTag,
   lucideTags,
   lucideTriangleAlert,
+  lucideTruck,
   lucideUsers,
   lucideWallet,
 } from '@ng-icons/lucide';
@@ -80,6 +81,7 @@ export const NAV_ICONS = {
   lucideTag,
   lucideTags,
   lucideTriangleAlert,
+  lucideTruck,
   lucideUsers,
   lucideWallet,
 };
@@ -186,6 +188,20 @@ export const NAV_ITEMS: readonly NavItem[] = [
     ],
   },
   { key: 'nav.customers', icon: 'lucideUsers', route: '/customers', permission: 'customers.read' },
+  {
+    key: 'nav.purchasing',
+    icon: 'lucideTruck',
+    route: '/purchasing',
+    permission: null,
+    children: [
+      {
+        key: 'nav.purchasingSuppliers',
+        icon: 'lucideTruck',
+        route: '/purchasing/suppliers',
+        permission: 'purchasing.suppliers.read',
+      },
+    ],
+  },
   {
     key: 'nav.reports',
     icon: 'lucideChartColumn',
