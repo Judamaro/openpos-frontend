@@ -309,11 +309,13 @@ export class PurchaseOrderFormPage {
       this.error.set(stale ? this.i18n.translate('purchasing.orders.staleForm') : this.describe(e));
       // A draft whose save conflicted (412, 409) or whose outcome is unknown is read again before another save: the
       // form stays hidden (and saving off) until the reload settles, and for good if it fails or is no longer a draft.
-      // The lines typed are kept on top of the reloaded order, to be reviewed and saved again.
+      // Lines the user edited are kept on top of the reloaded order, to be reviewed and saved again; untouched lines
+      // show the server's, so a header-only retry never rewrites lines someone else changed.
       if (id && (stale || isTransientError(e) || (isApiError(e) && e.status === 409))) {
         this.order.set(null);
         await this.load(id);
-        if (id === this.id() && this.order()) this.lines.set(lines);
+        if (id === this.id() && this.order() && linesChanged(lines, baseline))
+          this.lines.set(lines);
       }
     } finally {
       this.busy.set(false);

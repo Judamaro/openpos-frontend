@@ -120,4 +120,17 @@ describe('PurchaseOrderFormPage', () => {
     // No longer a draft: the form stays unavailable.
     expect((page as unknown as { ready: () => boolean }).ready()).toBe(false);
   });
+
+  it('shows the server lines after a conflict when only the header was edited', async () => {
+    const get = vi.fn().mockReturnValue(of(order(1)));
+    const update = vi.fn().mockReturnValue(throwError(() => new ApiError({ status: 412 })));
+    const page = setup({ get, update });
+    await Promise.resolve();
+    page.patchHeader({ note: 'Rush' });
+    const changed = order(2);
+    changed.lines = [{ ...changed.lines[0], quantity_ordered: '9.000' }];
+    get.mockReturnValue(of(changed));
+    await page.save();
+    expect(page.lines()[0].quantity).toBe('9');
+  });
 });
