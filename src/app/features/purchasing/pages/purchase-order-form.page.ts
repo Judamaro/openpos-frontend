@@ -19,7 +19,7 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
 import { firstValueFrom } from 'rxjs';
-import { isApiError } from '@core/api/problem';
+import { isApiError, isTransientError } from '@core/api/problem';
 import { apiErrorMessage, isVersionConflict } from '@shared/forms/api-error-message';
 import { BranchScope } from '@shared/state/branch-scope';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
@@ -77,6 +77,9 @@ import { SuppliersApi } from '../data/suppliers.api';
 
     @if (loadError(); as e) {
       <p-message severity="error" data-testid="po-form-load-error">{{ e }}</p-message>
+    }
+    @if (error(); as e) {
+      <p-message severity="error" data-testid="po-form-error">{{ e }}</p-message>
     }
     @if (suppliers.error()) {
       <p-message severity="error">{{ 'purchasing.orders.suppliersError' | transloco }}</p-message>
@@ -157,12 +160,13 @@ import { SuppliersApi } from '../data/suppliers.api';
 
         <section>
           <h2>{{ 'purchasing.lines.title' | transloco }}</h2>
-          <app-purchase-lines-editor [(lines)]="lines" [showErrors]="submitted()" />
+          <app-purchase-lines-editor
+            [(lines)]="lines"
+            [showErrors]="submitted()"
+            [disabled]="busy()"
+          />
         </section>
 
-        @if (error(); as e) {
-          <p-message severity="error" data-testid="po-form-error">{{ e }}</p-message>
-        }
         <div class="actions">
           <p-button
             type="submit"
@@ -278,6 +282,7 @@ export class PurchaseOrderFormPage {
     const h = this.header();
     const lines = this.lines();
     if (!h.supplierId || !lines.length || Object.keys(lineIssues(lines)).length) return;
+    const id = this.id();
     this.busy.set(true);
     try {
       const o = this.order();
@@ -289,14 +294,17 @@ export class PurchaseOrderFormPage {
         summary: this.i18n.translate('admin.common.saved'),
         life: 3000,
       });
+      if (id !== this.id()) return;
       await this.router.navigate(['/purchasing/orders', saved.id]);
     } catch (e) {
-      if (isVersionConflict(e)) {
-        this.error.set(this.i18n.translate('purchasing.orders.staleForm'));
-        const id = this.id();
-        if (id) void this.load(id);
-      } else {
-        this.error.set(this.describe(e));
+      if (id !== this.id()) return;
+      const stale = isVersionConflict(e);
+      this.error.set(stale ? this.i18n.translate('purchasing.orders.staleForm') : this.describe(e));
+      // A draft whose save conflicted (412, 409) or whose outcome is unknown is read again before another save: the
+      // form stays hidden (and saving off) until the reload settles, and for good if it fails or is no longer a draft.
+      if (id && (stale || isTransientError(e) || (isApiError(e) && e.status === 409))) {
+        this.order.set(null);
+        await this.load(id);
       }
     } finally {
       this.busy.set(false);
@@ -322,7 +330,8 @@ export class PurchaseOrderFormPage {
           this.api.replaceLines(current.id, current.version, toPurchaseLines(lines)),
         );
       } catch (e) {
-        if (current !== o) {
+        // Only while the page still shows this order: a late failure never retargets the form.
+        if (current !== o && o.id === this.id()) {
           this.order.set(current);
           this.header.set({ ...orderHeaderValue(current), expectedAt: h.expectedAt });
         }

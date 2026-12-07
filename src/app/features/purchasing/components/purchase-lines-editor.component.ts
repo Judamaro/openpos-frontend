@@ -7,7 +7,6 @@ import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { QtyPipe } from '@shared/pipes/qty.pipe';
-import { MoneyInputComponent } from '@shared/ui/money-input/money-input.component';
 import { VariantPickerComponent } from '@shared/ui/variant-picker/variant-picker.component';
 import { VariantOption } from '@shared/ui/variant-picker/variant-search';
 import { LineDraft, PURCHASE_LIMITS, estimateLines, lineIssues } from '../data/purchase-lines';
@@ -26,12 +25,11 @@ import { LineDraft, PURCHASE_LIMITS, estimateLines, lineIssues } from '../data/p
     InputTextModule,
     MoneyPipe,
     QtyPipe,
-    MoneyInputComponent,
     VariantPickerComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (canAdd()) {
+    @if (canAdd() && !disabled()) {
       <div class="picker">
         <app-variant-picker
           inputId="purchase-add-variant"
@@ -65,6 +63,7 @@ import { LineDraft, PURCHASE_LIMITS, estimateLines, lineIssues } from '../data/p
               inputmode="decimal"
               autocomplete="off"
               class="num"
+              [disabled]="disabled()"
               [ngModel]="l.quantity"
               (ngModelChange)="patch(i, { quantity: $event })"
               [attr.data-testid]="'purchase-qty-' + l.sku"
@@ -74,11 +73,17 @@ import { LineDraft, PURCHASE_LIMITS, estimateLines, lineIssues } from '../data/p
             <label [for]="'purchase-cost-' + i">{{
               'purchasing.lines.unitCost' | transloco
             }}</label>
-            <app-money-input
-              [inputId]="'purchase-cost-' + i"
+            <!-- Raw text: an invalid cost must stay invalid, not read as "empty" (proposed by the server). -->
+            <input
+              pInputText
+              [id]="'purchase-cost-' + i"
+              inputmode="decimal"
+              autocomplete="off"
+              class="num"
               [placeholder]="costPlaceholder() | transloco"
-              [ngModel]="l.unitCost || null"
-              (ngModelChange)="patch(i, { unitCost: $event ?? '' })"
+              [disabled]="disabled()"
+              [ngModel]="l.unitCost"
+              (ngModelChange)="patch(i, { unitCost: $event })"
               [attr.data-testid]="'purchase-cost-' + l.sku"
             />
           </div>
@@ -88,6 +93,7 @@ import { LineDraft, PURCHASE_LIMITS, estimateLines, lineIssues } from '../data/p
               icon="pi pi-trash"
               [text]="true"
               severity="danger"
+              [disabled]="disabled()"
               [ariaLabel]="'common.remove' | transloco"
               [attr.data-testid]="'purchase-remove-' + l.sku"
               (onClick)="remove(i)"
@@ -170,6 +176,8 @@ export class PurchaseLinesEditorComponent {
   readonly canRemove = input(true);
   /** Show the issues (after a first submit). */
   readonly showErrors = input(false);
+  /** Read-only while the document is being saved (a reply replaces the lines). */
+  readonly disabled = input(false);
   /** Quantity still due per order line (receipts against an order). */
   readonly pending = input<Record<string, string> | null>(null);
   /** i18n key of the placeholder of an empty cost (who proposes it). */
@@ -208,10 +216,12 @@ export class PurchaseLinesEditorComponent {
   }
 
   protected patch(i: number, change: Partial<LineDraft>): void {
+    if (this.disabled()) return;
     this.lines.update((l) => l.map((x, j) => (j === i ? { ...x, ...change } : x)));
   }
 
   protected remove(i: number): void {
+    if (this.disabled()) return;
     this.lines.update((l) => l.filter((_, j) => j !== i));
   }
 

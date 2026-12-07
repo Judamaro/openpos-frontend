@@ -46,7 +46,7 @@ test.describe('purchasing: orders and goods receipts', () => {
     await page.getByTestId('variant-picker').locator('input').fill(PRODUCT.sku);
     await page.getByRole('option', { name: new RegExp(PRODUCT.sku) }).click();
     await page.getByTestId(`purchase-qty-${PRODUCT.sku}`).fill('5');
-    await page.getByTestId(`purchase-cost-${PRODUCT.sku}`).locator('input').fill('1000');
+    await page.getByTestId(`purchase-cost-${PRODUCT.sku}`).fill('1000');
     await page.getByTestId('po-save').click();
     await expect(page).toHaveURL(/\/purchasing\/orders\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     const orderUrl = page.url();
@@ -75,8 +75,7 @@ test.describe('purchasing: orders and goods receipts', () => {
     await expect(page.getByTestId('po-status')).toContainText('Recibida parcialmente', {
       timeout: 15_000,
     });
-    const line = page.getByTestId(`po-line-${PRODUCT.sku}`);
-    await expect(line).toContainText('3');
-    await expect(line).toContainText('2');
+    await expect(page.getByTestId(`po-line-received-${PRODUCT.sku}`)).toHaveText('3');
+    await expect(page.getByTestId(`po-line-pending-${PRODUCT.sku}`)).toHaveText('2');
   });
 });

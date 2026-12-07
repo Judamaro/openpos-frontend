@@ -230,6 +230,7 @@ interface OverLine {
             [canRemove]="!r.purchase_order_id"
             [pending]="pending()"
             [showErrors]="true"
+            [disabled]="busy()"
             [costPlaceholder]="
               r.purchase_order_id ? 'purchasing.lines.costOrder' : 'purchasing.lines.costProposed'
             "

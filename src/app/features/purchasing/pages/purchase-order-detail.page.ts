@@ -229,10 +229,18 @@ type OrderAction = 'approve' | 'cancel' | 'close';
               <td class="num" [attr.data-label]="'purchasing.lines.ordered' | transloco">
                 {{ l.quantity_ordered | qty }}
               </td>
-              <td class="num" [attr.data-label]="'purchasing.lines.received' | transloco">
+              <td
+                class="num"
+                [attr.data-label]="'purchasing.lines.received' | transloco"
+                [attr.data-testid]="'po-line-received-' + l.sku"
+              >
                 {{ l.quantity_received | qty }}
               </td>
-              <td class="num" [attr.data-label]="'purchasing.lines.pending' | transloco">
+              <td
+                class="num"
+                [attr.data-label]="'purchasing.lines.pending' | transloco"
+                [attr.data-testid]="'po-line-pending-' + l.sku"
+              >
                 {{ l.quantity_pending | qty }}
               </td>
               <td class="num" [attr.data-label]="'purchasing.lines.unitCost' | transloco">

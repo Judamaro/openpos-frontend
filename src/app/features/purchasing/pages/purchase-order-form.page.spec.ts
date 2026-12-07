@@ -4,7 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTransloco } from '@jsverse/transloco';
 import { MessageService } from 'primeng/api';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { ApiError } from '@core/api/problem';
 import { BranchScope } from '@shared/state/branch-scope';
 import { LineDraft } from '../data/purchase-lines';
 import { PurchaseOrder } from '../data/models';
@@ -103,5 +104,20 @@ describe('PurchaseOrderFormPage', () => {
     await page.save();
     expect(update).toHaveBeenCalled();
     expect(replaceLines).not.toHaveBeenCalled();
+  });
+
+  it('reads the draft again when the save conflicts, hiding the form meanwhile', async () => {
+    const get = vi.fn().mockReturnValue(of(order(1)));
+    const replaceLines = vi
+      .fn()
+      .mockReturnValue(throwError(() => new ApiError({ status: 409, code: 'PO_NOT_EDITABLE' })));
+    const page = setup({ get, replaceLines });
+    await Promise.resolve();
+    page.lines.update((l) => l.map((x) => ({ ...x, quantity: '5' })));
+    get.mockReturnValue(of(order(2, { status: 'APPROVED' })));
+    await page.save();
+    expect(get).toHaveBeenCalledTimes(2);
+    // No longer a draft: the form stays unavailable.
+    expect((page as unknown as { ready: () => boolean }).ready()).toBe(false);
   });
 });
