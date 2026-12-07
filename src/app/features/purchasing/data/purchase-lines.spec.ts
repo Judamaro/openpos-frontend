@@ -6,6 +6,7 @@ import {
   estimateLines,
   lineIssues,
   linesChanged,
+  mergeLineEdits,
   orderLineDrafts,
   quantityOf,
   toCreateOrder,
@@ -144,5 +145,28 @@ describe('purchase lines', () => {
     expect(
       toUpdateOrder({ supplierId: 's2', branchId: 'b1', expectedAt: '2026-12-21', note: '' }, o),
     ).toEqual({ supplier_id: 's2', expected_at: '2026-12-21', note: '' });
+  });
+
+  it('merges the user line edits over a newer revision, keeping changes to untouched lines', () => {
+    const baseline = [
+      draft({ variantId: 'a' }),
+      draft({ variantId: 'b' }),
+      draft({ variantId: 'c' }),
+    ];
+    const typed = [
+      draft({ variantId: 'a', quantity: '7' }),
+      draft({ variantId: 'b' }),
+      draft({ variantId: 'd' }),
+    ];
+    const server = [
+      draft({ variantId: 'a' }),
+      draft({ variantId: 'b', quantity: '9' }),
+      draft({ variantId: 'c' }),
+    ];
+    expect(mergeLineEdits(server, typed, baseline).map((l) => [l.variantId, l.quantity])).toEqual([
+      ['a', '7'],
+      ['b', '9'],
+      ['d', '2'],
+    ]);
   });
 });

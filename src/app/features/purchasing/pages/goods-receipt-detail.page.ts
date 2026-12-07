@@ -501,7 +501,6 @@ export class GoodsReceiptDetailPage {
                 ? throwError(() => new Error('The receipt page was left'))
                 : this.api.post(r.id, r.version, key, token),
             {
-              permission: 'purchasing.receipts.over_receive',
               context: { goods_receipt_id: r.id },
             },
           ),

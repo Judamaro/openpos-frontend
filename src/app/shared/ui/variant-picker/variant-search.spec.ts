@@ -52,7 +52,7 @@ describe('VariantSearch', () => {
 
   it('uses /products?q= with catalog.read, listing active variants also without stock', async () => {
     permissions.add('catalog.read');
-    const res = firstValueFrom(search.search('cola'));
+    const res = firstValueFrom(search.search('cola', null, 15, true));
     const r = http.expectOne((x) => x.url === '/products');
     expect(r.request.params.get('filter[status]')).toBe('active');
     r.flush({
@@ -74,7 +74,7 @@ describe('VariantSearch', () => {
 
   it('offers the default variant of a catalog row that carries no variant list', async () => {
     permissions.add('catalog.read');
-    const res = firstValueFrom(search.search('cola'));
+    const res = firstValueFrom(search.search('cola', null, 15, true));
     http
       .expectOne((x) => x.url === '/products')
       .flush({
@@ -87,5 +87,12 @@ describe('VariantSearch', () => {
         ],
       });
     expect(await res).toEqual([{ id: 'v1', sku: 'C1', display_name: 'Cola', track_stock: true }]);
+  });
+
+  it('keeps the branch stock search with catalog.read unless the caller opts into the catalog', async () => {
+    permissions.add('catalog.read');
+    const res = firstValueFrom(search.search('cola', 'b1'));
+    http.expectOne((x) => x.url === '/stock').flush({ data: [] });
+    expect(await res).toEqual([]);
   });
 });

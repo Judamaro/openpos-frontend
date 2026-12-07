@@ -32,6 +32,7 @@ import {
   expectedCleared,
   lineIssues,
   linesChanged,
+  mergeLineEdits,
   orderHeaderValue,
   orderLineDrafts,
   toCreateOrder,
@@ -316,7 +317,8 @@ export class PurchaseOrderFormPage {
         this.order.set(null);
         await this.load(id);
         if (id === this.id() && this.order()) {
-          if (linesChanged(lines, baseline)) this.lines.set(lines);
+          if (linesChanged(lines, baseline))
+            this.lines.update((server) => mergeLineEdits(server, lines, baseline));
           // Header fields the user changed are kept as well (the write may not have committed); the rest is the
           // server's.
           if (startedFrom)

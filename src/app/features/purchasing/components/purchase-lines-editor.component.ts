@@ -33,6 +33,7 @@ import { LineDraft, PURCHASE_LIMITS, estimateLines, lineIssues } from '../data/p
       <div class="picker">
         <app-variant-picker
           inputId="purchase-add-variant"
+          [catalog]="true"
           [placeholder]="'purchasing.lines.add' | transloco"
           (picked)="add($event)"
         />

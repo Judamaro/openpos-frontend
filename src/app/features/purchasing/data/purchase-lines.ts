@@ -148,6 +148,35 @@ export function linesChanged(
   });
 }
 
+const lineKey = (l: LineDraft): string => l.poLineId ?? l.variantId;
+
+/**
+ * The user's line edits (made against `baseline`) applied on top of `server`, a newer revision: lines the user changed
+ * or added take the user's version, lines the user removed go away, and every other line keeps the server's, so a
+ * change someone else made to a line the user did not touch survives.
+ */
+export function mergeLineEdits(
+  server: readonly LineDraft[],
+  typed: readonly LineDraft[],
+  baseline: readonly LineDraft[],
+): LineDraft[] {
+  const before = new Map(baseline.map((l) => [lineKey(l), l]));
+  const mine = new Map(typed.map((l) => [lineKey(l), l]));
+  const edited = (l: LineDraft): boolean => {
+    const b = before.get(lineKey(l));
+    return !b || linesChanged([l], [b]);
+  };
+  const out = server
+    .filter((l) => !(before.has(lineKey(l)) && !mine.has(lineKey(l))))
+    .map((l) => {
+      const m = mine.get(lineKey(l));
+      return m && edited(m) ? m : l;
+    });
+  const present = new Set(out.map(lineKey));
+  for (const l of typed) if (!present.has(lineKey(l)) && edited(l)) out.push(l);
+  return out;
+}
+
 /** `"12.500"` -> `"12.5"`, `"3.0000"` -> `"3"`: a decimal as the user would type it. */
 export function trimDecimal(v: string): string {
   return v.includes('.') ? v.replace(/\.?0+$/, '') : v;
