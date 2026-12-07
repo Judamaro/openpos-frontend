@@ -9,7 +9,13 @@ import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { QtyPipe } from '@shared/pipes/qty.pipe';
 import { VariantPickerComponent } from '@shared/ui/variant-picker/variant-picker.component';
 import { VariantOption } from '@shared/ui/variant-picker/variant-search';
-import { LineDraft, PURCHASE_LIMITS, estimateLines, lineIssues } from '../data/purchase-lines';
+import {
+  LineDraft,
+  PURCHASE_LIMITS,
+  estimateLines,
+  lineIssues,
+  tooManyLines,
+} from '../data/purchase-lines';
 
 /**
  * Editable lines of a purchase order or a goods receipt: quantity and unit cost per variant, an optional picker to
@@ -42,6 +48,11 @@ import { LineDraft, PURCHASE_LIMITS, estimateLines, lineIssues } from '../data/p
     @if (showErrors() && !lines().length) {
       <small class="field-error" role="alert" data-testid="purchase-lines-required">{{
         'purchasing.lines.required' | transloco
+      }}</small>
+    }
+    @if (tooMany()) {
+      <small class="field-error" role="alert" data-testid="purchase-lines-max">{{
+        'purchasing.lines.tooMany' | transloco: { n: limit, count: lines().length }
       }}</small>
     }
     <div class="line-list">
@@ -185,6 +196,8 @@ export class PurchaseLinesEditorComponent {
   readonly costPlaceholder = input('purchasing.lines.costProposed');
 
   protected readonly issues = computed(() => lineIssues(this.lines(), this.allowZero()));
+  protected readonly limit = PURCHASE_LIMITS.lines;
+  protected readonly tooMany = computed(() => tooManyLines(this.lines()));
   protected readonly estimate = computed(() => estimateLines(this.lines()));
 
   protected add(v: VariantOption): void {

@@ -2068,7 +2068,8 @@
       "issues": {
         "quantity_invalid": "Invalid quantity (at most 3 decimals).",
         "cost_invalid": "Invalid cost (zero or more, at most 4 decimals)."
-      }
+      },
+      "tooMany": "There are {{count}} lines; the maximum is {{n}}. Remove some to save."
     },
     "orders": {
       "title": "Purchase orders",
@@ -2121,7 +2122,8 @@
       "receive": "Receive",
       "receiveTitle": "Receive {{code}}",
       "receiveHint": "A draft receipt is created with everything pending at the order cost. Adjust the quantities that arrived and post it.",
-      "receiveStart": "Create receipt"
+      "receiveStart": "Create receipt",
+      "lineConflicts": "Someone else also changed these lines; your version was kept, review them: {{skus}}."
     },
     "receipts": {
       "title": "Goods receipts",

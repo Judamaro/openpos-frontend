@@ -7,6 +7,8 @@ import {
   lineIssues,
   linesChanged,
   mergeLineEdits,
+  conflictingLines,
+  tooManyLines,
   orderLineDrafts,
   quantityOf,
   toCreateOrder,
@@ -168,5 +170,23 @@ describe('purchase lines', () => {
       ['b', '9'],
       ['d', '2'],
     ]);
+  });
+
+  it('names the lines both sides changed differently', () => {
+    const baseline = [draft({ variantId: 'a', sku: 'A' }), draft({ variantId: 'b', sku: 'B' })];
+    const typed = [
+      draft({ variantId: 'a', sku: 'A', quantity: '7' }),
+      draft({ variantId: 'b', sku: 'B', quantity: '3' }),
+    ];
+    const server = [
+      draft({ variantId: 'a', sku: 'A', unitCost: '5' }),
+      draft({ variantId: 'b', sku: 'B', quantity: '3' }),
+    ];
+    expect(conflictingLines(server, typed, baseline)).toEqual(['A']);
+  });
+
+  it('flags more than 500 lines', () => {
+    expect(tooManyLines(Array.from({ length: 500 }, () => draft()))).toBe(false);
+    expect(tooManyLines(Array.from({ length: 501 }, () => draft()))).toBe(true);
   });
 });

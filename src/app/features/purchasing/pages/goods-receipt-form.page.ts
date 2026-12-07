@@ -16,7 +16,13 @@ import { PageHeaderComponent } from '@shared/ui/page-header/page-header.componen
 import { PurchaseLinesEditorComponent } from '../components/purchase-lines-editor.component';
 import { GoodsReceiptsApi } from '../data/goods-receipts.api';
 import { CreateGoodsReceiptRequest } from '../data/models';
-import { LineDraft, PURCHASE_LIMITS, lineIssues, toReceiptLines } from '../data/purchase-lines';
+import {
+  LineDraft,
+  PURCHASE_LIMITS,
+  lineIssues,
+  toReceiptLines,
+  tooManyLines,
+} from '../data/purchase-lines';
 import { SupplierLookup } from '../data/supplier-lookup';
 import { SuppliersApi } from '../data/suppliers.api';
 
@@ -197,7 +203,8 @@ export class GoodsReceiptFormPage {
     this.error.set(null);
     const supplier = this.supplierId();
     const lines = this.lines();
-    if (!supplier || !lines.length || Object.keys(lineIssues(lines)).length) return;
+    if (!supplier || !lines.length || tooManyLines(lines) || Object.keys(lineIssues(lines)).length)
+      return;
     const body: CreateGoodsReceiptRequest = { supplier_id: supplier, lines: toReceiptLines(lines) };
     const branch = this.branchId();
     if (branch) body.branch_id = branch;

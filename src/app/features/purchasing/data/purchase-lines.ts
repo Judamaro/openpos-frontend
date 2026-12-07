@@ -177,6 +177,32 @@ export function mergeLineEdits(
   return out;
 }
 
+/**
+ * SKUs of the lines both the user and the server changed (each differently from `baseline`): `mergeLineEdits` keeps
+ * the user's version of those, so the user is told which ones to check against what someone else saved.
+ */
+export function conflictingLines(
+  server: readonly LineDraft[],
+  typed: readonly LineDraft[],
+  baseline: readonly LineDraft[],
+): string[] {
+  const before = new Map(baseline.map((l) => [lineKey(l), l]));
+  const theirs = new Map(server.map((l) => [lineKey(l), l]));
+  return typed
+    .filter((l) => {
+      const b = before.get(lineKey(l));
+      const t = theirs.get(lineKey(l));
+      return (
+        !!b && !!t && linesChanged([l], [b]) && linesChanged([t], [b]) && linesChanged([l], [t])
+      );
+    })
+    .map((l) => l.sku);
+}
+
+/** More lines than an order or a receipt takes (it can happen when edits are merged into a newer revision). */
+export const tooManyLines = (lines: readonly LineDraft[]): boolean =>
+  lines.length > PURCHASE_LIMITS.lines;
+
 /** `"12.500"` -> `"12.5"`, `"3.0000"` -> `"3"`: a decimal as the user would type it. */
 export function trimDecimal(v: string): string {
   return v.includes('.') ? v.replace(/\.?0+$/, '') : v;

@@ -38,6 +38,7 @@ import {
   linesChanged,
   receiptLineDrafts,
   toReceiptLines,
+  tooManyLines,
 } from '../data/purchase-lines';
 import { PurchaseOrdersApi } from '../data/purchase-orders.api';
 import { SuppliersApi } from '../data/suppliers.api';
@@ -381,7 +382,11 @@ export class GoodsReceiptDetailPage {
   protected readonly invalid = computed(() => {
     const r = this.receipt();
     const lines = this.lines();
-    return !lines.length || Object.keys(lineIssues(lines, !!r?.purchase_order_id)).length > 0;
+    return (
+      !lines.length ||
+      tooManyLines(lines) ||
+      Object.keys(lineIssues(lines, !!r?.purchase_order_id)).length > 0
+    );
   });
   /** Quantity still pending per order line, from the order (receipts against an order). */
   protected readonly pending = computed<Record<string, string> | null>(() => {

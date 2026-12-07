@@ -2068,7 +2068,8 @@
       "issues": {
         "quantity_invalid": "Cantidad no válida (máximo 3 decimales).",
         "cost_invalid": "Costo no válido (cero o más, máximo 4 decimales)."
-      }
+      },
+      "tooMany": "Hay {{count}} líneas; el máximo es {{n}}. Quita alguna para guardar."
     },
     "orders": {
       "title": "Órdenes de compra",
@@ -2121,7 +2122,8 @@
       "receive": "Recibir",
       "receiveTitle": "Recibir {{code}}",
       "receiveHint": "Se crea una recepción en borrador con todo lo pendiente al costo de la orden. Ajusta las cantidades que llegaron y contabilízala.",
-      "receiveStart": "Crear recepción"
+      "receiveStart": "Crear recepción",
+      "lineConflicts": "Estas líneas también las cambió otra persona; se conservó tu versión, revísalas: {{skus}}."
     },
     "receipts": {
       "title": "Recepciones",

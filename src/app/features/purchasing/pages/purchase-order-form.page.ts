@@ -33,6 +33,8 @@ import {
   lineIssues,
   linesChanged,
   mergeLineEdits,
+  conflictingLines,
+  tooManyLines,
   orderHeaderValue,
   orderLineDrafts,
   toCreateOrder,
@@ -287,7 +289,13 @@ export class PurchaseOrderFormPage {
     this.error.set(null);
     const h = this.header();
     const lines = this.lines();
-    if (!h.supplierId || !lines.length || Object.keys(lineIssues(lines)).length) return;
+    if (
+      !h.supplierId ||
+      !lines.length ||
+      tooManyLines(lines) ||
+      Object.keys(lineIssues(lines)).length
+    )
+      return;
     const id = this.id();
     // The baseline the edits were made against, bound to this save (the page may load another order meanwhile).
     const baseline = this.originalLines();
@@ -317,8 +325,15 @@ export class PurchaseOrderFormPage {
         this.order.set(null);
         await this.load(id);
         if (id === this.id() && this.order()) {
-          if (linesChanged(lines, baseline))
-            this.lines.update((server) => mergeLineEdits(server, lines, baseline));
+          if (linesChanged(lines, baseline)) {
+            const server = this.lines();
+            const both = conflictingLines(server, lines, baseline);
+            this.lines.set(mergeLineEdits(server, lines, baseline));
+            if (both.length)
+              this.error.update((msg) =>
+                `${msg ?? ''} ${this.i18n.translate('purchasing.orders.lineConflicts', { skus: both.join(', ') })}`.trim(),
+              );
+          }
           // Header fields the user changed are kept as well (the write may not have committed); the rest is the
           // server's.
           if (startedFrom)
