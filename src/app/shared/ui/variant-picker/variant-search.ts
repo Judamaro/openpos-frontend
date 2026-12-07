@@ -19,6 +19,11 @@ interface PosRow {
   display_name: string;
   track_stock: boolean;
 }
+interface CatalogProduct {
+  name: string;
+  track_stock: boolean;
+  variants?: { id: string; sku: string; name_suffix: string | null; status: string }[];
+}
 interface StockRow {
   variant_id: string;
   sku: string;
@@ -29,7 +34,8 @@ export const MIN_VARIANT_QUERY = 2;
 
 /**
  * Variant search for pickers. Uses `GET /pos/search` (`pos.catalog.read`: finds any active variant, including ones
- * that never had stock) and falls back to `GET /stock?q=` (`inventory.read`: only variants with a stock row).
+ * that never had stock), else `GET /products?q=` (`catalog.read`: the active variants of the active products found,
+ * also without stock), and falls back to `GET /stock?q=` (`inventory.read`: only variants with a stock row).
  */
 @Injectable({ providedIn: 'root' })
 export class VariantSearch {
@@ -53,6 +59,29 @@ export class VariantSearch {
               display_name: v.display_name,
               track_stock: v.track_stock,
             })),
+          ),
+        );
+    }
+    if (this.auth.hasPermission('catalog.read')) {
+      return this.api
+        .get<{ data: CatalogProduct[] }>('/products', {
+          params: { q: term, 'filter[status]': 'active', limit },
+          skipErrorToast: true,
+        })
+        .pipe(
+          map((r) =>
+            r.data
+              .flatMap((p) =>
+                (p.variants ?? [])
+                  .filter((v) => v.status === 'ACTIVE')
+                  .map((v) => ({
+                    id: v.id,
+                    sku: v.sku,
+                    display_name: v.name_suffix ? `${p.name} ${v.name_suffix}` : p.name,
+                    track_stock: p.track_stock,
+                  })),
+              )
+              .slice(0, limit),
           ),
         );
     }

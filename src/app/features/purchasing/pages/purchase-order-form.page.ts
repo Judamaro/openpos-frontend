@@ -103,6 +103,7 @@ import { SuppliersApi } from '../data/suppliers.api';
               [placeholder]="'purchasing.orders.supplierPlaceholder' | transloco"
               appendTo="body"
               [fluid]="true"
+              [disabled]="busy()"
               data-testid="po-supplier"
             />
             @if (submitted() && !header().supplierId) {
@@ -124,6 +125,7 @@ import { SuppliersApi } from '../data/suppliers.api';
                 (ngModelChange)="patchHeader({ branchId: $event })"
                 appendTo="body"
                 [fluid]="true"
+                [disabled]="busy()"
                 data-testid="po-branch"
               />
             </div>
@@ -137,6 +139,7 @@ import { SuppliersApi } from '../data/suppliers.api';
               type="date"
               [ngModel]="header().expectedAt"
               (ngModelChange)="patchHeader({ expectedAt: $event ?? '' })"
+              [disabled]="busy()"
               data-testid="po-expected"
             />
             @if (order() && expectedKept()) {
@@ -153,6 +156,7 @@ import { SuppliersApi } from '../data/suppliers.api';
               [maxlength]="limits.note"
               [ngModel]="header().note"
               (ngModelChange)="patchHeader({ note: $event })"
+              [disabled]="busy()"
               data-testid="po-note"
             ></textarea>
           </div>
@@ -272,6 +276,7 @@ export class PurchaseOrderFormPage {
   }
 
   protected patchHeader(change: Partial<OrderHeaderValue>): void {
+    if (this.busy()) return;
     this.header.update((h) => ({ ...h, ...change }));
   }
 
@@ -283,18 +288,20 @@ export class PurchaseOrderFormPage {
     const lines = this.lines();
     if (!h.supplierId || !lines.length || Object.keys(lineIssues(lines)).length) return;
     const id = this.id();
+    // The baseline the edits were made against, bound to this save (the page may load another order meanwhile).
+    const baseline = this.originalLines();
     this.busy.set(true);
     try {
       const o = this.order();
       const saved = o
-        ? await this.update(o, h, lines)
+        ? await this.update(o, h, lines, baseline)
         : await firstValueFrom(this.api.create(toCreateOrder(h, lines)));
+      if (id !== this.id()) return;
       this.toast.add({
         severity: 'success',
         summary: this.i18n.translate('admin.common.saved'),
         life: 3000,
       });
-      if (id !== this.id()) return;
       await this.router.navigate(['/purchasing/orders', saved.id]);
     } catch (e) {
       if (id !== this.id()) return;
@@ -302,9 +309,11 @@ export class PurchaseOrderFormPage {
       this.error.set(stale ? this.i18n.translate('purchasing.orders.staleForm') : this.describe(e));
       // A draft whose save conflicted (412, 409) or whose outcome is unknown is read again before another save: the
       // form stays hidden (and saving off) until the reload settles, and for good if it fails or is no longer a draft.
+      // The lines typed are kept on top of the reloaded order, to be reviewed and saved again.
       if (id && (stale || isTransientError(e) || (isApiError(e) && e.status === 409))) {
         this.order.set(null);
         await this.load(id);
+        if (id === this.id() && this.order()) this.lines.set(lines);
       }
     } finally {
       this.busy.set(false);
@@ -320,11 +329,12 @@ export class PurchaseOrderFormPage {
     o: PurchaseOrder,
     h: OrderHeaderValue,
     lines: LineDraft[],
+    baseline: LineDraft[],
   ): Promise<PurchaseOrder> {
     let current = o;
     const patch = toUpdateOrder(h, current);
     if (patch) current = await firstValueFrom(this.api.update(current.id, current.version, patch));
-    if (linesChanged(lines, this.originalLines())) {
+    if (linesChanged(lines, baseline)) {
       try {
         current = await firstValueFrom(
           this.api.replaceLines(current.id, current.version, toPurchaseLines(lines)),

@@ -74,6 +74,7 @@ import { SuppliersApi } from '../data/suppliers.api';
             [placeholder]="'purchasing.orders.supplierPlaceholder' | transloco"
             appendTo="body"
             [fluid]="true"
+            [disabled]="busy()"
             data-testid="gr-supplier"
           />
           @if (submitted() && !supplierId()) {
@@ -92,6 +93,7 @@ import { SuppliersApi } from '../data/suppliers.api';
               optionLabel="name"
               optionValue="id"
               [ngModel]="branchId()"
+              [disabled]="busy()"
               (ngModelChange)="branchId.set($event)"
               appendTo="body"
               [fluid]="true"
@@ -108,6 +110,7 @@ import { SuppliersApi } from '../data/suppliers.api';
             [maxlength]="limits.invoiceNumber"
             [ngModel]="invoice()"
             (ngModelChange)="invoice.set($event)"
+            [disabled]="busy()"
             data-testid="gr-invoice"
           />
         </div>
@@ -120,6 +123,7 @@ import { SuppliersApi } from '../data/suppliers.api';
             rows="2"
             [maxlength]="limits.note"
             [ngModel]="note()"
+            [disabled]="busy()"
             (ngModelChange)="note.set($event)"
           ></textarea>
         </div>
@@ -127,7 +131,11 @@ import { SuppliersApi } from '../data/suppliers.api';
 
       <section>
         <h2>{{ 'purchasing.lines.title' | transloco }}</h2>
-        <app-purchase-lines-editor [(lines)]="lines" [showErrors]="submitted()" />
+        <app-purchase-lines-editor
+          [(lines)]="lines"
+          [showErrors]="submitted()"
+          [disabled]="busy()"
+        />
       </section>
 
       @if (error(); as e) {

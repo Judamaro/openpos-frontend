@@ -2,6 +2,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
@@ -15,7 +16,7 @@ import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, throwError } from 'rxjs';
 import { isApiError, isTransientError } from '@core/api/problem';
 import { AuthStore } from '@core/auth/auth.store';
 import { OverrideService } from '@core/override/override.service';
@@ -364,6 +365,10 @@ export class GoodsReceiptDetailPage {
   protected readonly busy = signal(false);
   /** One logical post (its Idempotency-Key), kept while the outcome is unknown and across the override retry. */
   private readonly postAttempt = new SubmitAttempt();
+  /** The receipt version the kept post key was issued for: another revision is another operation (a new key). */
+  private postVersion: number | null = null;
+  /** The page was left: a supervisor authorization that arrives later sends nothing. */
+  private destroyed = false;
 
   protected readonly canEdit = computed(() =>
     this.auth.hasPermission('purchasing.receipts.create'),
@@ -385,6 +390,7 @@ export class GoodsReceiptDetailPage {
   });
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     this.scope.ensureLoaded();
     effect(() => {
       this.id();
@@ -476,14 +482,22 @@ export class GoodsReceiptDetailPage {
       acceptLabel: this.i18n.translate('purchasing.receipts.post'),
     });
     if (!ok) return;
+    if (this.postVersion !== r.version) this.postAttempt.reset();
+    this.postVersion = r.version;
     const { key } = this.postAttempt.get();
     await this.run(async () => {
       try {
         const posted = await firstValueFrom(
-          this.overrides.run((token) => this.api.post(r.id, r.version, key, token), {
-            permission: 'purchasing.receipts.over_receive',
-            context: { goods_receipt_id: r.id },
-          }),
+          this.overrides.run(
+            (token) =>
+              token && this.destroyed
+                ? throwError(() => new Error('The receipt page was left'))
+                : this.api.post(r.id, r.version, key, token),
+            {
+              permission: 'purchasing.receipts.over_receive',
+              context: { goods_receipt_id: r.id },
+            },
+          ),
         );
         this.postAttempt.reset();
         if (posted.id !== this.id()) return;
