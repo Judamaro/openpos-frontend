@@ -75,7 +75,9 @@
     "adminBackups": "Respaldos",
     "adminExportAll": "Exportar todos los datos",
     "purchasing": "Compras",
-    "purchasingSuppliers": "Proveedores"
+    "purchasingSuppliers": "Proveedores",
+    "purchasingOrders": "Órdenes de compra",
+    "purchasingReceipts": "Recepciones"
   },
   "features": {
     "setup": "Configuración inicial",
@@ -236,7 +238,11 @@
     "TICKET_PREFIX_TAKEN": "Otra caja ya usa ese prefijo de ticket.",
     "SUPPLIER_DUPLICATE": "Otro proveedor ya tiene ese NIT o código.",
     "SUPPLIER_IN_USE": "El proveedor tiene órdenes de compra o recepciones: desactívalo en su lugar.",
-    "SUPPLIER_INACTIVE": "El proveedor está inactivo."
+    "SUPPLIER_INACTIVE": "El proveedor está inactivo.",
+    "PO_NOT_EDITABLE": "El estado de la orden de compra no permite esta acción.",
+    "PO_NOT_RECEIVABLE": "La orden debe estar aprobada o parcialmente recibida para recibir mercancía.",
+    "OVER_RECEIPT_NOT_ALLOWED": "La recepción supera lo pendiente de la orden: se necesita la autorización de un supervisor.",
+    "RECEIPT_NOT_EDITABLE": "El estado de la recepción no permite esta acción."
   },
   "auth": {
     "fields": {
@@ -2040,6 +2046,122 @@
         "already": "{{sku}} ya está en la lista.",
         "empty": "Este proveedor no tiene productos listados."
       }
+    },
+    "lines": {
+      "title": "Productos",
+      "add": "Agregar un producto por SKU o nombre",
+      "already": "{{sku}} ya está en la lista.",
+      "max": "Máximo {{n}} líneas.",
+      "required": "Agrega al menos un producto.",
+      "sku": "SKU",
+      "name": "Producto",
+      "quantity": "Cantidad",
+      "unitCost": "Costo unitario",
+      "ordered": "Pedido",
+      "received": "Recibido",
+      "pending": "Pendiente",
+      "pendingN": "Pendiente: {{n}}",
+      "costProposed": "Último costo del proveedor",
+      "costOrder": "Costo de la orden",
+      "estimate": "Total estimado",
+      "estimateNote": "{{n}} línea(s) sin costo: lo propone el servidor al guardar.",
+      "issues": {
+        "quantity_invalid": "Cantidad no válida (máximo 3 decimales).",
+        "cost_invalid": "Costo no válido (cero o más, máximo 4 decimales)."
+      }
+    },
+    "orders": {
+      "title": "Órdenes de compra",
+      "subtitle": "Lo que le pides a cada proveedor, desde el borrador hasta la recepción.",
+      "new": "Nueva orden",
+      "newSubtitle": "Se guarda como borrador; apruébala para poder recibirla.",
+      "editTitle": "Editar orden",
+      "back": "Órdenes",
+      "code": "Orden",
+      "supplier": "Proveedor",
+      "supplierPlaceholder": "Elige un proveedor activo",
+      "supplierRequired": "Elige el proveedor.",
+      "suppliersError": "No se pudo cargar la lista de proveedores.",
+      "allSuppliers": "Todos los proveedores",
+      "branch": "Sucursal",
+      "createdAt": "Creada",
+      "expectedAt": "Entrega esperada",
+      "expectedKept": "La fecha no se puede quitar de una orden; se conserva la anterior.",
+      "approvedAt": "Aprobada",
+      "closedAt": "Cerrada",
+      "cancelledAt": "Cancelada",
+      "note": "Nota",
+      "status": "Estado",
+      "allStatuses": "Todos los estados",
+      "statuses": {
+        "DRAFT": "Borrador",
+        "APPROVED": "Aprobada",
+        "PARTIALLY_RECEIVED": "Recibida parcialmente",
+        "RECEIVED": "Recibida",
+        "CANCELLED": "Cancelada",
+        "CLOSED": "Cerrada"
+      },
+      "subtotal": "Subtotal",
+      "empty": "Aún no hay órdenes de compra.",
+      "none": "Ninguna orden coincide con el filtro.",
+      "notDraft": "Solo se puede editar una orden en borrador.",
+      "staleForm": "Otra persona cambió la orden; se recargó. Revisa y guarda de nuevo.",
+      "noReceipts": "Esta orden aún no tiene recepciones.",
+      "approve": "Aprobar",
+      "approveConfirm": "¿Aprobar {{code}}? Ya no se podrá editar y quedará lista para recibir.",
+      "cancel": "Cancelar orden",
+      "cancelConfirm": "¿Cancelar {{code}}? No se podrá recibir.",
+      "close": "Cerrar",
+      "closeConfirm": "¿Cerrar {{code}}? Se renuncia a lo que sigue pendiente; lo recibido se conserva.",
+      "done": {
+        "approve": "Orden aprobada",
+        "cancel": "Orden cancelada",
+        "close": "Orden cerrada"
+      },
+      "receive": "Recibir",
+      "receiveTitle": "Recibir {{code}}",
+      "receiveHint": "Se crea una recepción en borrador con todo lo pendiente al costo de la orden. Ajusta las cantidades que llegaron y contabilízala.",
+      "receiveStart": "Crear recepción"
+    },
+    "receipts": {
+      "title": "Recepciones",
+      "subtitle": "La mercancía que llega de los proveedores y entra al inventario.",
+      "newDirect": "Recepción directa",
+      "newDirectSubtitle": "Mercancía que llega sin orden de compra. Se guarda como borrador.",
+      "back": "Recepciones",
+      "code": "Recepción",
+      "origin": "Origen",
+      "fromOrder": "Orden de compra",
+      "direct": "Directa",
+      "receivedAt": "Recibida",
+      "postedAt": "Contabilizada",
+      "cancelledAt": "Cancelada",
+      "invoice": "Factura del proveedor",
+      "note": "Nota",
+      "status": "Estado",
+      "statuses": {
+        "DRAFT": "Borrador",
+        "POSTED": "Contabilizada",
+        "CANCELLED": "Cancelada"
+      },
+      "total": "Total",
+      "empty": "Aún no hay recepciones.",
+      "none": "Ninguna recepción coincide con el filtro.",
+      "saveDraft": "Guardar borrador",
+      "editOrderHint": "Ajusta lo que llegó: una línea en 0 no recibe nada. Lo que supere lo pendiente necesita autorización.",
+      "editDirectHint": "Ajusta los productos, cantidades y costos que llegaron.",
+      "saveLines": "Guardar líneas",
+      "discard": "Descartar cambios",
+      "unsaved": "Guarda las líneas antes de contabilizar.",
+      "post": "Contabilizar",
+      "postConfirm": "¿Contabilizar {{code}}? La mercancía entra al inventario a su costo; no se puede deshacer (se corrige con un ajuste).",
+      "posted": "Recepción contabilizada",
+      "cancel": "Cancelar recepción",
+      "cancelConfirm": "¿Cancelar {{code}}? El borrador se descarta sin mover inventario.",
+      "cancelled": "Recepción cancelada",
+      "overReceived": "Sobre-recepción",
+      "overAuthorized": "Autorizada",
+      "overLine": "{{sku}}: recibe {{received}}, pendiente {{pending}}"
     }
   }
 }

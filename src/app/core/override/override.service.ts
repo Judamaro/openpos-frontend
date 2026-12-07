@@ -13,6 +13,7 @@ export const OVERRIDE_ERROR_CODES: ReadonlySet<string> = new Set([
   'VOID_AMOUNT_ABOVE_LIMIT',
   'CASH_MOVEMENT_APPROVAL_REQUIRED',
   'DIFFERENCE_APPROVAL_REQUIRED',
+  'OVER_RECEIPT_NOT_ALLOWED',
 ]);
 
 /** Permission to authorize for codes that do not carry it in `detail`. */
@@ -22,6 +23,7 @@ const CODE_PERMISSION: Record<string, string> = {
   VOID_AMOUNT_ABOVE_LIMIT: 'sales.void',
   CASH_MOVEMENT_APPROVAL_REQUIRED: 'cash.movement.approve',
   DIFFERENCE_APPROVAL_REQUIRED: 'cash.difference.approve',
+  OVER_RECEIPT_NOT_ALLOWED: 'purchasing.receipts.over_receive',
 };
 
 export interface WithOverrideOptions {

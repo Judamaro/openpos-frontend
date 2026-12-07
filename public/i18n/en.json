@@ -75,7 +75,9 @@
     "adminBackups": "Backups",
     "adminExportAll": "Export all data",
     "purchasing": "Purchasing",
-    "purchasingSuppliers": "Suppliers"
+    "purchasingSuppliers": "Suppliers",
+    "purchasingOrders": "Purchase orders",
+    "purchasingReceipts": "Goods receipts"
   },
   "features": {
     "setup": "Initial setup",
@@ -236,7 +238,11 @@
     "TICKET_PREFIX_TAKEN": "Another register already uses that ticket prefix.",
     "SUPPLIER_DUPLICATE": "Another supplier already has that tax id or code.",
     "SUPPLIER_IN_USE": "The supplier has purchase orders or goods receipts: deactivate it instead.",
-    "SUPPLIER_INACTIVE": "The supplier is inactive."
+    "SUPPLIER_INACTIVE": "The supplier is inactive.",
+    "PO_NOT_EDITABLE": "The purchase order status does not allow this action.",
+    "PO_NOT_RECEIVABLE": "The order must be approved or partially received to receive goods.",
+    "OVER_RECEIPT_NOT_ALLOWED": "The receipt exceeds what is pending on the order: a supervisor must authorize it.",
+    "RECEIPT_NOT_EDITABLE": "The goods receipt status does not allow this action."
   },
   "auth": {
     "fields": {
@@ -2040,6 +2046,122 @@
         "already": "{{sku}} is already in the list.",
         "empty": "No products listed for this supplier."
       }
+    },
+    "lines": {
+      "title": "Items",
+      "add": "Add an item by SKU or name",
+      "already": "{{sku}} is already listed.",
+      "max": "At most {{n}} lines.",
+      "required": "Add at least one item.",
+      "sku": "SKU",
+      "name": "Item",
+      "quantity": "Quantity",
+      "unitCost": "Unit cost",
+      "ordered": "Ordered",
+      "received": "Received",
+      "pending": "Pending",
+      "pendingN": "Pending: {{n}}",
+      "costProposed": "Supplier's last cost",
+      "costOrder": "Order cost",
+      "estimate": "Estimated total",
+      "estimateNote": "{{n}} line(s) without a cost: the server proposes it on save.",
+      "issues": {
+        "quantity_invalid": "Invalid quantity (at most 3 decimals).",
+        "cost_invalid": "Invalid cost (zero or more, at most 4 decimals)."
+      }
+    },
+    "orders": {
+      "title": "Purchase orders",
+      "subtitle": "What you order from each supplier, from draft to receipt.",
+      "new": "New order",
+      "newSubtitle": "It is saved as a draft; approve it to receive it.",
+      "editTitle": "Edit order",
+      "back": "Orders",
+      "code": "Order",
+      "supplier": "Supplier",
+      "supplierPlaceholder": "Choose an active supplier",
+      "supplierRequired": "Choose the supplier.",
+      "suppliersError": "The supplier list could not be loaded.",
+      "allSuppliers": "All suppliers",
+      "branch": "Branch",
+      "createdAt": "Created",
+      "expectedAt": "Expected delivery",
+      "expectedKept": "The date cannot be removed from an order; the previous one stays.",
+      "approvedAt": "Approved",
+      "closedAt": "Closed",
+      "cancelledAt": "Cancelled",
+      "note": "Note",
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "statuses": {
+        "DRAFT": "Draft",
+        "APPROVED": "Approved",
+        "PARTIALLY_RECEIVED": "Partially received",
+        "RECEIVED": "Received",
+        "CANCELLED": "Cancelled",
+        "CLOSED": "Closed"
+      },
+      "subtotal": "Subtotal",
+      "empty": "There are no purchase orders yet.",
+      "none": "No order matches the filter.",
+      "notDraft": "Only a draft order can be edited.",
+      "staleForm": "Someone else changed the order; it was reloaded. Review it and save again.",
+      "noReceipts": "This order has no receipts yet.",
+      "approve": "Approve",
+      "approveConfirm": "Approve {{code}}? It can no longer be edited and is ready to receive.",
+      "cancel": "Cancel order",
+      "cancelConfirm": "Cancel {{code}}? It can no longer receive goods.",
+      "close": "Close",
+      "closeConfirm": "Close {{code}}? What is still pending is given up; what was received stays.",
+      "done": {
+        "approve": "Order approved",
+        "cancel": "Order cancelled",
+        "close": "Order closed"
+      },
+      "receive": "Receive",
+      "receiveTitle": "Receive {{code}}",
+      "receiveHint": "A draft receipt is created with everything pending at the order cost. Adjust the quantities that arrived and post it.",
+      "receiveStart": "Create receipt"
+    },
+    "receipts": {
+      "title": "Goods receipts",
+      "subtitle": "Goods that arrive from suppliers and enter the stock.",
+      "newDirect": "Direct receipt",
+      "newDirectSubtitle": "Goods that arrive without a purchase order. It is saved as a draft.",
+      "back": "Receipts",
+      "code": "Receipt",
+      "origin": "Origin",
+      "fromOrder": "Purchase order",
+      "direct": "Direct",
+      "receivedAt": "Received",
+      "postedAt": "Posted",
+      "cancelledAt": "Cancelled",
+      "invoice": "Supplier invoice",
+      "note": "Note",
+      "status": "Status",
+      "statuses": {
+        "DRAFT": "Draft",
+        "POSTED": "Posted",
+        "CANCELLED": "Cancelled"
+      },
+      "total": "Total",
+      "empty": "There are no goods receipts yet.",
+      "none": "No receipt matches the filter.",
+      "saveDraft": "Save draft",
+      "editOrderHint": "Adjust what arrived: a line at 0 receives nothing. More than pending needs authorization.",
+      "editDirectHint": "Adjust the items, quantities and costs that arrived.",
+      "saveLines": "Save lines",
+      "discard": "Discard changes",
+      "unsaved": "Save the lines before posting.",
+      "post": "Post",
+      "postConfirm": "Post {{code}}? The goods enter the stock at their cost; it cannot be undone (correct it with an adjustment).",
+      "posted": "Receipt posted",
+      "cancel": "Cancel receipt",
+      "cancelConfirm": "Cancel {{code}}? The draft is discarded without moving stock.",
+      "cancelled": "Receipt cancelled",
+      "overReceived": "Over-receipt",
+      "overAuthorized": "Authorized",
+      "overLine": "{{sku}}: receives {{received}}, pending {{pending}}"
     }
   }
 }
