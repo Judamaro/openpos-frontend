@@ -2,6 +2,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
@@ -473,7 +474,11 @@ export class PurchaseOrderDetailPage {
     this.receiptsApi.list({ purchase_order_id: this.id(), cursor }),
   );
 
+  /** The page was left: a confirmation accepted later sends nothing. */
+  private destroyed = false;
+
   constructor() {
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     this.scope.ensureLoaded();
     effect(() => {
       this.id();
@@ -525,7 +530,9 @@ export class PurchaseOrderDetailPage {
       danger: action !== 'approve',
       acceptLabel: this.i18n.translate(`purchasing.orders.${action}`),
     });
-    if (!ok) return;
+    // Accepted after leaving the order, or after it changed: nothing is sent.
+    if (!ok || this.destroyed || this.order()?.id !== o.id || this.order()?.version !== o.version)
+      return;
     await this.run(async () => {
       const updated = await firstValueFrom(this.api[action](o.id, o.version));
       if (updated.id !== this.id()) return;

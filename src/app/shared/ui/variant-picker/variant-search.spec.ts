@@ -71,4 +71,21 @@ describe('VariantSearch', () => {
       { id: 'v1', sku: 'C1', display_name: 'Cola 350 ml', track_stock: true },
     ]);
   });
+
+  it('offers the default variant of a catalog row that carries no variant list', async () => {
+    permissions.add('catalog.read');
+    const res = firstValueFrom(search.search('cola'));
+    http
+      .expectOne((x) => x.url === '/products')
+      .flush({
+        data: [
+          {
+            name: 'Cola',
+            track_stock: true,
+            variant: { id: 'v1', sku: 'C1', name_suffix: null, status: 'ACTIVE' },
+          },
+        ],
+      });
+    expect(await res).toEqual([{ id: 'v1', sku: 'C1', display_name: 'Cola', track_stock: true }]);
+  });
 });

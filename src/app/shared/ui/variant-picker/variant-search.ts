@@ -19,10 +19,19 @@ interface PosRow {
   display_name: string;
   track_stock: boolean;
 }
+interface CatalogVariant {
+  id: string;
+  sku: string;
+  name_suffix: string | null;
+  status: string;
+}
 interface CatalogProduct {
   name: string;
   track_stock: boolean;
-  variants?: { id: string; sku: string; name_suffix: string | null; status: string }[];
+  /** The default variant (always present). */
+  variant?: CatalogVariant;
+  /** Every variant; when a row does not carry them, the default one alone is offered. */
+  variants?: CatalogVariant[];
 }
 interface StockRow {
   variant_id: string;
@@ -72,7 +81,7 @@ export class VariantSearch {
           map((r) =>
             r.data
               .flatMap((p) =>
-                (p.variants ?? [])
+                (p.variants ?? (p.variant ? [p.variant] : []))
                   .filter((v) => v.status === 'ACTIVE')
                   .map((v) => ({
                     id: v.id,

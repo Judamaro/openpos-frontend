@@ -210,7 +210,7 @@ export interface Product {
   variant: Variant;
   /** Option axes, by position. Absent on list rows. */
   options?: ProductOption[];
-  /** Every variant, archived ones included. Absent on list rows. */
+  /** Every variant, archived ones included (list rows carry them too). */
   variants?: Variant[];
   updated_at: string;
   version: number;

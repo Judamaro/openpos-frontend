@@ -133,4 +133,17 @@ describe('PurchaseOrderFormPage', () => {
     await page.save();
     expect(page.lines()[0].quantity).toBe('9');
   });
+
+  it('keeps the header fields the user edited after a conflict', async () => {
+    const get = vi.fn().mockReturnValue(of(order(1)));
+    const update = vi.fn().mockReturnValue(throwError(() => new ApiError({ status: 412 })));
+    const page = setup({ get, update });
+    await Promise.resolve();
+    page.patchHeader({ note: 'Rush' });
+    get.mockReturnValue(of(order(2, { expected_at: '2026-12-24' })));
+    await page.save();
+    const h = page.header() as unknown as { note: string; expectedAt: string };
+    expect(h.note).toBe('Rush');
+    expect(h.expectedAt).toBe('2026-12-24');
+  });
 });

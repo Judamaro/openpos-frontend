@@ -481,7 +481,14 @@ export class GoodsReceiptDetailPage {
       message: this.i18n.translate('purchasing.receipts.postConfirm', { code: r.code }),
       acceptLabel: this.i18n.translate('purchasing.receipts.post'),
     });
-    if (!ok) return;
+    // Accepted after leaving the receipt, or after it changed: nothing is sent.
+    if (
+      !ok ||
+      this.destroyed ||
+      this.receipt()?.id !== r.id ||
+      this.receipt()?.version !== r.version
+    )
+      return;
     if (this.postVersion !== r.version) this.postAttempt.reset();
     this.postVersion = r.version;
     const { key } = this.postAttempt.get();
@@ -520,7 +527,14 @@ export class GoodsReceiptDetailPage {
       danger: true,
       acceptLabel: this.i18n.translate('purchasing.receipts.cancel'),
     });
-    if (!ok) return;
+    // Accepted after leaving the receipt, or after it changed: nothing is sent.
+    if (
+      !ok ||
+      this.destroyed ||
+      this.receipt()?.id !== r.id ||
+      this.receipt()?.version !== r.version
+    )
+      return;
     await this.run(async () => {
       const updated = await firstValueFrom(this.api.cancel(r.id, r.version));
       if (updated.id !== this.id()) return;

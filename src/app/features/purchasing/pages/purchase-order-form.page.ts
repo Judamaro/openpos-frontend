@@ -290,6 +290,7 @@ export class PurchaseOrderFormPage {
     const id = this.id();
     // The baseline the edits were made against, bound to this save (the page may load another order meanwhile).
     const baseline = this.originalLines();
+    const startedFrom = this.order();
     this.busy.set(true);
     try {
       const o = this.order();
@@ -314,8 +315,13 @@ export class PurchaseOrderFormPage {
       if (id && (stale || isTransientError(e) || (isApiError(e) && e.status === 409))) {
         this.order.set(null);
         await this.load(id);
-        if (id === this.id() && this.order() && linesChanged(lines, baseline))
-          this.lines.set(lines);
+        if (id === this.id() && this.order()) {
+          if (linesChanged(lines, baseline)) this.lines.set(lines);
+          // Header fields the user changed are kept as well (the write may not have committed); the rest is the
+          // server's.
+          if (startedFrom)
+            this.header.update((x) => keepEdits(x, h, orderHeaderValue(startedFrom)));
+        }
       }
     } finally {
       this.busy.set(false);
@@ -362,4 +368,17 @@ export class PurchaseOrderFormPage {
     }
     return msg;
   }
+}
+
+/** `server` with the fields where `typed` differs from `before` (what the user edited) taken from `typed`. */
+function keepEdits(
+  server: OrderHeaderValue,
+  typed: OrderHeaderValue,
+  before: OrderHeaderValue,
+): OrderHeaderValue {
+  const out = { ...server };
+  for (const k of Object.keys(typed) as (keyof OrderHeaderValue)[]) {
+    if (typed[k] !== before[k]) (out as Record<string, unknown>)[k] = typed[k];
+  }
+  return out;
 }
