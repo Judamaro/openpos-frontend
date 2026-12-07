@@ -55,6 +55,8 @@ export class VariantPickerComponent {
   readonly branchId = input<string | null>(null);
   readonly placeholder = input('');
   readonly inputId = input<string | null>(null);
+  /** Without `pos.catalog.read`, search the catalog (variants without stock too) instead of the branch's stock. */
+  readonly catalog = input(false);
   readonly picked = output<VariantOption>();
 
   protected readonly suggestions = signal<VariantOption[]>([]);
@@ -66,7 +68,9 @@ export class VariantPickerComponent {
 
   protected async complete(e: AutoCompleteCompleteEvent): Promise<void> {
     try {
-      this.suggestions.set(await firstValueFrom(this.search.search(e.query, this.branchId())));
+      this.suggestions.set(
+        await firstValueFrom(this.search.search(e.query, this.branchId(), 15, this.catalog())),
+      );
     } catch {
       this.suggestions.set([]);
     }

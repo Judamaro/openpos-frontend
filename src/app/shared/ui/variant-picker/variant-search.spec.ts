@@ -49,4 +49,50 @@ describe('VariantSearch', () => {
     r.flush({ data: [{ variant_id: 'v9', sku: 'C9', display_name: 'Cola 9' }] });
     expect(await res).toEqual([{ id: 'v9', sku: 'C9', display_name: 'Cola 9', track_stock: null }]);
   });
+
+  it('uses /products?q= with catalog.read, listing active variants also without stock', async () => {
+    permissions.add('catalog.read');
+    const res = firstValueFrom(search.search('cola', null, 15, true));
+    const r = http.expectOne((x) => x.url === '/products');
+    expect(r.request.params.get('filter[status]')).toBe('active');
+    r.flush({
+      data: [
+        {
+          name: 'Cola',
+          track_stock: true,
+          variants: [
+            { id: 'v1', sku: 'C1', name_suffix: '350 ml', status: 'ACTIVE' },
+            { id: 'v2', sku: 'C2', name_suffix: null, status: 'ARCHIVED' },
+          ],
+        },
+      ],
+    });
+    expect(await res).toEqual([
+      { id: 'v1', sku: 'C1', display_name: 'Cola 350 ml', track_stock: true },
+    ]);
+  });
+
+  it('offers the default variant of a catalog row that carries no variant list', async () => {
+    permissions.add('catalog.read');
+    const res = firstValueFrom(search.search('cola', null, 15, true));
+    http
+      .expectOne((x) => x.url === '/products')
+      .flush({
+        data: [
+          {
+            name: 'Cola',
+            track_stock: true,
+            variant: { id: 'v1', sku: 'C1', name_suffix: null, status: 'ACTIVE' },
+          },
+        ],
+      });
+    expect(await res).toEqual([{ id: 'v1', sku: 'C1', display_name: 'Cola', track_stock: true }]);
+  });
+
+  it('keeps the branch stock search with catalog.read unless the caller opts into the catalog', async () => {
+    permissions.add('catalog.read');
+    const res = firstValueFrom(search.search('cola', 'b1'));
+    http.expectOne((x) => x.url === '/stock').flush({ data: [] });
+    expect(await res).toEqual([]);
+  });
 });
