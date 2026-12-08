@@ -13,6 +13,7 @@ import {
   DiscountRequest,
   Sale,
   SaleLine,
+  SplitSaleRequest,
   UpdateLineRequest,
 } from '@shared/sales/sale.models';
 import { SalesApi } from '@shared/sales/sales.api';
@@ -23,6 +24,8 @@ import { PosVariant } from '../data/models';
 import { PosApi } from '../data/pos.api';
 
 const SALE_KEY = 'openpos.pos.sale';
+/** The children of the bill being split (POS-05), charged one after the other. */
+const SPLIT_KEY = 'openpos.pos.split';
 
 /** What `addCode` found. */
 export type ScanResult =
@@ -49,6 +52,22 @@ function readStoredSaleId(): string | null {
     return sessionStorage.getItem(SALE_KEY);
   } catch {
     return null;
+  }
+}
+function readStoredSplit(): string[] {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(SPLIT_KEY) ?? '[]') as unknown;
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+function writeStoredSplit(ids: string[]): void {
+  try {
+    if (ids.length) sessionStorage.setItem(SPLIT_KEY, JSON.stringify(ids));
+    else sessionStorage.removeItem(SPLIT_KEY);
+  } catch {
+    /* storage unavailable: the parts stay as drafts of the register */
   }
 }
 function writeStoredSaleId(id: string | null): void {
@@ -86,6 +105,14 @@ export class PosStore {
   readonly pending = signal(0);
   /** Last error of a mutation (dialogs that show errors inline read it). */
   readonly lastError = signal<unknown>(null);
+  /** The parts of a split bill (POS-05), in order; empty when no split is in progress. */
+  readonly splitParts = signal<string[]>(readStoredSplit());
+  /** Which part of the split is on screen (1-based) and how many there are, or null. */
+  readonly splitInfo = computed(() => {
+    const ids = this.splitParts();
+    const i = ids.indexOf(this.sale()?.id ?? '');
+    return i < 0 ? null : { part: i + 1, total: ids.length };
+  });
 
   readonly busy = computed(() => this.pending() > 0);
   readonly lines = computed(() => this.sale()?.lines ?? []);
@@ -107,6 +134,8 @@ export class PosStore {
   private readonly createAttempt = new SubmitAttempt();
   private readonly completeAttempt = new SubmitAttempt();
   private completeFingerprint = '';
+  private readonly splitAttempt = new SubmitAttempt();
+  private splitFingerprint = '';
 
   // ---- plumbing ---------------------------------------------------------------------------------------------------
 
@@ -386,6 +415,7 @@ export class PosStore {
         const s = this.sale();
         if (s) await firstValueFrom(this.sales.discard(s.id, s.version));
         this.reset();
+        await this.nextSplitPart();
         return true;
       } catch (e) {
         if (isVersionConflict(e)) await this.reload();
@@ -393,6 +423,115 @@ export class PosStore {
         return false;
       }
     });
+  }
+
+  // ---- park, resume, split (POS-02/05) ------------------------------------------------------------------------------
+
+  /**
+   * `POST /sales/{id}/park` with an optional label: the sale leaves the screen and waits in the register's parked list.
+   * The caller checks there are lines (EMPTY_SALE otherwise). A part of a split hands over to the next part.
+   */
+  async park(label: string | null): Promise<boolean> {
+    const parked = await this.enqueue(async () => {
+      const s = this.sale();
+      if (!s) return false;
+      try {
+        await firstValueFrom(this.sales.park(s.id, s.version, label?.trim() || null));
+        this.dropSale();
+        this.pendingCustomer.set(null);
+        this.toast.add({
+          severity: 'success',
+          summary: this.i18n.translate('pos.park.done'),
+          life: 3000,
+        });
+        return true;
+      } catch (e) {
+        if (isVersionConflict(e)) await this.reload();
+        this.notify(e);
+        return false;
+      }
+    });
+    if (parked) await this.enqueue(() => this.nextSplitPart());
+    return parked;
+  }
+
+  /**
+   * Brings a parked sale back as the draft on screen (`POST /sales/{id}/resume`, with the version read just before).
+   * Only with no sale in progress: the current one is parked or discarded first.
+   */
+  async resume(id: string): Promise<boolean> {
+    return this.enqueue(async () => {
+      if (this.sale()) return false;
+      try {
+        const parked = await firstValueFrom(this.sales.get(id));
+        const resumed = await firstValueFrom(this.sales.resume(id, parked.version));
+        this.pendingCustomer.set(null);
+        this.setSale(resumed);
+        return true;
+      } catch (e) {
+        this.notify(e);
+        return false;
+      }
+    });
+  }
+
+  /**
+   * `POST /sales/{id}/split` (If-Match + Idempotency-Key, kept while the outcome is unknown and renewed when the sale
+   * or the parts change). The first part goes on screen; the others follow as each is charged, parked or discarded.
+   * Errors propagate to the split dialog, which shows them inline.
+   */
+  split(request: SplitSaleRequest): Promise<Sale[]> {
+    return this.enqueue(async () => {
+      const sale = this.sale();
+      if (!sale) throw new Error('No sale in progress');
+      const fingerprint = `${sale.id}:${sale.version}:${JSON.stringify(request)}`;
+      if (fingerprint !== this.splitFingerprint) {
+        this.splitAttempt.reset();
+        this.splitFingerprint = fingerprint;
+      }
+      const { key } = this.splitAttempt.get();
+      try {
+        const parts = await firstValueFrom(this.sales.split(sale.id, sale.version, request, key));
+        this.splitAttempt.reset();
+        this.splitFingerprint = '';
+        const ids = parts.map((p) => p.id);
+        this.splitParts.set(ids);
+        writeStoredSplit(ids);
+        this.selectedLineId.set(null);
+        this.setSale(parts[0]);
+        return parts;
+      } catch (e) {
+        this.splitAttempt.failed(e);
+        if (isVersionConflict(e)) await this.reload();
+        throw e;
+      }
+    });
+  }
+
+  /**
+   * After a part of a split was charged, parked or discarded: the next part that is still a draft goes on screen.
+   * Parts that can no longer be read, or are no longer drafts, are skipped; when none is left the split ends.
+   */
+  private async nextSplitPart(): Promise<void> {
+    const ids = this.splitParts();
+    if (!ids.length || this.sale()) return;
+    for (const id of ids) {
+      try {
+        const s = await firstValueFrom(this.sales.get(id));
+        if (s.status === 'DRAFT') {
+          this.setSale(s);
+          return;
+        }
+      } catch {
+        // Skipped: it stays a draft of the register if it is one.
+      }
+    }
+    this.endSplit();
+  }
+
+  private endSplit(): void {
+    this.splitParts.set([]);
+    writeStoredSplit([]);
   }
 
   // ---- checkout -----------------------------------------------------------------------------------------------------
@@ -438,6 +577,7 @@ export class PosStore {
   async newSale(): Promise<void> {
     this.reset();
     await this.cash.refresh();
+    await this.enqueue(() => this.nextSplitPart());
   }
 
   reset(): void {
@@ -447,5 +587,7 @@ export class PosStore {
     this.createAttempt.reset();
     this.completeAttempt.reset();
     this.completeFingerprint = '';
+    this.splitAttempt.reset();
+    this.splitFingerprint = '';
   }
 }

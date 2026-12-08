@@ -62,6 +62,9 @@ export interface SaleLine {
   total: string;
   note: string | null;
   taxes: SaleLineTax[];
+  /** A modifier sub-line (CAT-05) follows its parent line and is never split or changed on its own. */
+  is_modifier?: boolean;
+  parent_line_id?: string | null;
 }
 
 export interface TaxBreakdownEntry {
@@ -136,6 +139,12 @@ export interface Sale {
   voided_at: string | null;
   void_reason: string | null;
   void_note: string | null;
+  /** POS-02: when it was parked (kept after it is resumed) and its label. */
+  parked_at?: string | null;
+  parked_label?: string | null;
+  /** POS-05: the sale this one was split from, and the children of a SPLIT sale. */
+  split_from_id?: string | null;
+  split_into?: string[];
   version: number;
 }
 
@@ -323,6 +332,10 @@ export interface SaleSummary {
   completed_at: string | null;
   voided_at: string | null;
   reprint_count: number;
+  /** POS-02: rows of `status=PARKED`. */
+  parked_label?: string | null;
+  parked_at?: string | null;
+  parked_by?: string | null;
 }
 
 /** Statuses `GET /sales` can return (it only lists sales that already have a ticket number). */
@@ -341,4 +354,15 @@ export interface SaleSearchFilters {
   customerId?: string | null;
   referenceLast4?: string | null;
   status?: SearchableSaleStatus | null;
+}
+
+/** One portion of a line in a part of a split (`quantity` is a [QuantityString]). */
+export interface SplitLineRequest {
+  line_id: string;
+  quantity: string;
+}
+
+/** `POST /sales/{id}/split`: 2 to 10 parts that assign every quantity of every (non-modifier) line exactly. */
+export interface SplitSaleRequest {
+  parts: { lines: SplitLineRequest[] }[];
 }

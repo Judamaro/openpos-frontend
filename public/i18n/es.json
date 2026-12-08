@@ -242,7 +242,10 @@
     "PO_NOT_EDITABLE": "El estado de la orden de compra no permite esta acción.",
     "PO_NOT_RECEIVABLE": "La orden debe estar aprobada o parcialmente recibida para recibir mercancía.",
     "OVER_RECEIPT_NOT_ALLOWED": "La recepción supera lo pendiente de la orden: se necesita la autorización de un supervisor.",
-    "RECEIPT_NOT_EDITABLE": "El estado de la recepción no permite esta acción."
+    "RECEIPT_NOT_EDITABLE": "El estado de la recepción no permite esta acción.",
+    "PARKED_LIMIT_EXCEEDED": "Esta caja ya tiene el máximo de ventas aparcadas (20). Retoma o descarta alguna.",
+    "SALE_REGISTER_MISMATCH": "Una venta aparcada solo se puede retomar desde su propia caja.",
+    "SPLIT_INCOMPLETE": "Las partes no asignan exactamente la cantidad de cada línea."
   },
   "auth": {
     "fields": {
@@ -1644,6 +1647,40 @@
       "newSale": "Nueva venta",
       "printFailed": "No se pudo imprimir el ticket",
       "printInBrowser": "Imprimir con el navegador"
+    },
+    "park": {
+      "open": "Aparcar",
+      "title": "Aparcar venta",
+      "hint": "La venta queda en espera en esta caja y se puede retomar después desde «Aparcadas».",
+      "label": "Etiqueta (opcional)",
+      "placeholder": "Ej.: Mesa 4",
+      "submit": "Aparcar",
+      "done": "Venta aparcada"
+    },
+    "parked": {
+      "open": "Aparcadas",
+      "title": "Ventas aparcadas",
+      "empty": "No hay ventas aparcadas en esta caja.",
+      "noLabel": "Sin etiqueta",
+      "resume": "Retomar",
+      "busy": "Aparca o descarta la venta en curso para retomar otra."
+    },
+    "split": {
+      "open": "Dividir",
+      "title": "Dividir cuenta",
+      "parts": "Partes",
+      "fewer": "Menos partes",
+      "more": "Más partes",
+      "even": "Repartir a partes iguales",
+      "line": "Producto",
+      "part": "Cuenta {{n}}",
+      "assigned": "asignado {{assigned}}",
+      "emptyParts": "Cuentas sin productos: {{parts}}.",
+      "mismatch": "Las cantidades de las líneas marcadas no suman lo que hay en la venta.",
+      "hint": "Los descuentos se reparten de forma proporcional. Cada cuenta se cobra por separado.",
+      "submit": "Dividir en {{n}} cuentas",
+      "changed": "La venta cambió mientras la dividías: se ha vuelto a repartir con sus líneas actuales.",
+      "progress": "Cuenta {{part}} de {{total}}"
     }
   },
   "receipt": {

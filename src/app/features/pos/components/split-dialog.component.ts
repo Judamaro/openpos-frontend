@@ -1,0 +1,305 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  model,
+  signal,
+  untracked,
+} from '@angular/core';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { ButtonModule } from 'primeng/button';
+import { DialogModule } from 'primeng/dialog';
+import { MessageModule } from 'primeng/message';
+import { isApiError } from '@core/api/problem';
+import { apiErrorMessage, isVersionConflict } from '@shared/forms/api-error-message';
+import { MoneyPipe } from '@shared/pipes/money.pipe';
+import { QtyPipe } from '@shared/pipes/qty.pipe';
+import { SaleLine } from '@shared/sales/sale.models';
+import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
+import {
+  SPLIT_PARTS,
+  SplitGrid,
+  equalSplit,
+  splitIssues,
+  splittableLines,
+  toSplitRequest,
+} from '../data/split-math';
+import { PosStore } from '../state/pos.store';
+
+/**
+ * POS-05: divides the bill on screen into 2 to 10 parts. Each line's quantity is assigned to the parts (evenly by
+ * default); every quantity must be assigned exactly. The backend prorates the discounts and returns one draft per part,
+ * which the POS then charges one after the other.
+ */
+@Component({
+  selector: 'app-split-dialog',
+  imports: [TranslocoPipe, ButtonModule, DialogModule, MessageModule, MoneyPipe, QtyPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <p-dialog
+      [(visible)]="visible"
+      [modal]="true"
+      [header]="'pos.split.title' | transloco"
+      [style]="{ width: '52rem' }"
+      [breakpoints]="breakpoints"
+      data-testid="split-dialog"
+    >
+      <div class="form-stack">
+        <div class="toolbar">
+          <span>{{ 'pos.split.parts' | transloco }}</span>
+          <p-button
+            icon="pi pi-minus"
+            size="small"
+            severity="secondary"
+            [ariaLabel]="'pos.split.fewer' | transloco"
+            [disabled]="parts() <= min || saving()"
+            data-testid="split-fewer"
+            (onClick)="setParts(parts() - 1)"
+          />
+          <strong data-testid="split-count">{{ parts() }}</strong>
+          <p-button
+            icon="pi pi-plus"
+            size="small"
+            severity="secondary"
+            [ariaLabel]="'pos.split.more' | transloco"
+            [disabled]="parts() >= max || saving()"
+            data-testid="split-more"
+            (onClick)="setParts(parts() + 1)"
+          />
+          <span class="spacer"></span>
+          <p-button
+            icon="pi pi-equals"
+            size="small"
+            [text]="true"
+            [label]="'pos.split.even' | transloco"
+            [disabled]="saving()"
+            data-testid="split-even"
+            (onClick)="even()"
+          />
+        </div>
+
+        @if (error(); as e) {
+          <p-message severity="error" data-testid="split-error">{{ e }}</p-message>
+        }
+
+        <div class="scroll">
+          <table class="grid">
+            <thead>
+              <tr>
+                <th scope="col">{{ 'pos.split.line' | transloco }}</th>
+                @for (p of partIndexes(); track p) {
+                  <th scope="col" class="num">
+                    {{ 'pos.split.part' | transloco: { n: p + 1 } }}
+                  </th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of lines(); track l.id) {
+                <tr [class.bad]="badLines().has(l.id)" data-testid="split-line">
+                  <th scope="row">
+                    <span class="name">{{ l.name }}</span>
+                    <span class="muted">
+                      {{ l.quantity | qty }} · {{ l.total | money }}
+                      @if (badLines().get(l.id); as assigned) {
+                        · {{ 'pos.split.assigned' | transloco: { assigned: (assigned | qty) } }}
+                      }
+                    </span>
+                  </th>
+                  @for (p of partIndexes(); track p) {
+                    <td class="num">
+                      <input
+                        class="qty"
+                        inputmode="decimal"
+                        [value]="grid()[p]?.[l.id] ?? ''"
+                        [attr.aria-label]="
+                          ('pos.split.part' | transloco: { n: p + 1 }) + ' · ' + l.name
+                        "
+                        [disabled]="saving()"
+                        [attr.data-testid]="'split-qty-' + p"
+                        (input)="setQty(p, l.id, $any($event.target).value)"
+                      />
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (emptyParts().length) {
+          <p class="error-text" data-testid="split-empty-parts">
+            {{ 'pos.split.emptyParts' | transloco: { parts: emptyParts().join(', ') } }}
+          </p>
+        }
+        @if (badLines().size) {
+          <p class="error-text" data-testid="split-mismatch">
+            {{ 'pos.split.mismatch' | transloco }}
+          </p>
+        }
+        <p class="muted">{{ 'pos.split.hint' | transloco }}</p>
+
+        <div class="actions">
+          <p-button
+            type="button"
+            severity="secondary"
+            [text]="true"
+            [label]="'common.cancel' | transloco"
+            (onClick)="visible.set(false)"
+          />
+          <p-button
+            icon="pi pi-clone"
+            [label]="'pos.split.submit' | transloco: { n: parts() }"
+            [loading]="saving()"
+            [disabled]="!valid() || saving()"
+            data-testid="split-submit"
+            (onClick)="submit()"
+          />
+        </div>
+      </div>
+    </p-dialog>
+  `,
+  styles: `
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .toolbar strong {
+      min-width: 1.5rem;
+      text-align: center;
+    }
+    .spacer {
+      flex: 1;
+    }
+    .scroll {
+      overflow-x: auto;
+      max-height: 50vh;
+    }
+    .grid {
+      border-collapse: collapse;
+      width: 100%;
+    }
+    .grid th,
+    .grid td {
+      padding: 0.35rem 0.4rem;
+      border-bottom: 1px solid var(--p-content-border-color);
+      text-align: left;
+      vertical-align: middle;
+    }
+    .grid th[scope='row'] {
+      font-weight: normal;
+      min-width: 10rem;
+    }
+    .grid .name {
+      display: block;
+      font-weight: 600;
+    }
+    .grid .num {
+      text-align: right;
+    }
+    .grid tr.bad th[scope='row'] {
+      box-shadow: inset 3px 0 0 var(--p-red-500, #ef4444);
+    }
+    .qty {
+      width: 4.5rem;
+      text-align: right;
+      padding: 0.3rem 0.4rem;
+      border: 1px solid var(--p-inputtext-border-color, var(--p-content-border-color));
+      border-radius: var(--p-border-radius-sm, 6px);
+      background: var(--p-inputtext-background, transparent);
+      color: var(--p-text-color);
+      font: inherit;
+    }
+    .error-text {
+      color: var(--p-red-500, #ef4444);
+      margin: 0;
+    }
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+    }
+  `,
+})
+export class SplitDialogComponent {
+  protected readonly store = inject(PosStore);
+  private readonly i18n = inject(TranslocoService);
+
+  readonly visible = model(false);
+
+  protected readonly breakpoints = DIALOG_BREAKPOINTS;
+  protected readonly min = SPLIT_PARTS.min;
+  protected readonly max = SPLIT_PARTS.max;
+  protected readonly parts = signal<number>(SPLIT_PARTS.min);
+  protected readonly grid = signal<SplitGrid>([]);
+  protected readonly saving = signal(false);
+  protected readonly error = signal<string | null>(null);
+
+  protected readonly lines = computed<SaleLine[]>(() => splittableLines(this.store.lines()));
+  protected readonly partIndexes = computed(() =>
+    Array.from({ length: this.parts() }, (_, i) => i),
+  );
+  private readonly issues = computed(() => splitIssues(this.store.lines(), this.grid()));
+  /** Lines that do not add up, with what is assigned. */
+  protected readonly badLines = computed(
+    () =>
+      new Map(
+        this.issues().flatMap((i) => (i.kind === 'line' ? [[i.lineId, i.assigned] as const] : [])),
+      ),
+  );
+  protected readonly emptyParts = computed(() =>
+    this.issues().flatMap((i) => (i.kind === 'part' ? [i.part + 1] : [])),
+  );
+  protected readonly valid = computed(() => this.lines().length > 0 && this.issues().length === 0);
+
+  constructor() {
+    effect(() => {
+      if (!this.visible()) return;
+      untracked(() => {
+        this.parts.set(SPLIT_PARTS.min);
+        this.error.set(null);
+        this.even();
+      });
+    });
+  }
+
+  protected setParts(n: number): void {
+    this.parts.set(Math.min(Math.max(n, SPLIT_PARTS.min), SPLIT_PARTS.max));
+    this.even();
+  }
+
+  protected even(): void {
+    this.grid.set(equalSplit(this.store.lines(), this.parts()));
+  }
+
+  protected setQty(part: number, lineId: string, value: string): void {
+    this.grid.update((g) => g.map((p, i) => (i === part ? { ...p, [lineId]: value } : p)));
+  }
+
+  protected async submit(): Promise<void> {
+    if (!this.valid() || this.saving()) return;
+    this.saving.set(true);
+    this.error.set(null);
+    try {
+      await this.store.split(toSplitRequest(this.store.lines(), this.grid()));
+      this.visible.set(false);
+    } catch (e) {
+      if (isVersionConflict(e)) {
+        // The sale changed (reloaded by the store): start again from its current lines.
+        this.even();
+        this.error.set(this.i18n.translate('pos.split.changed'));
+      } else if (isApiError(e) && e.code === 'SALE_NOT_EDITABLE') {
+        this.store.notify(e); // drops the sale: it is no longer a draft
+        this.visible.set(false);
+      } else {
+        this.error.set(apiErrorMessage(this.i18n, e));
+      }
+    } finally {
+      this.saving.set(false);
+    }
+  }
+}

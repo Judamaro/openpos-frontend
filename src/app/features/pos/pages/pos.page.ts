@@ -33,8 +33,11 @@ import { CheckoutDialogComponent } from '../components/checkout-dialog.component
 import { CustomerDialogComponent } from '../components/customer-dialog.component';
 import { DiscountDialogComponent } from '../components/discount-dialog.component';
 import { LineEditDialogComponent } from '../components/line-edit-dialog.component';
+import { ParkDialogComponent } from '../components/park-dialog.component';
+import { ParkedSalesDialogComponent } from '../components/parked-sales-dialog.component';
 import { ProductSearchComponent } from '../components/product-search.component';
 import { ReceiptDialogComponent } from '../components/receipt-dialog.component';
+import { SplitDialogComponent } from '../components/split-dialog.component';
 import { WeightDialogComponent } from '../components/weight-dialog.component';
 import { PosVariant } from '../data/models';
 import { readPrintFlag } from '../data/print-flag';
@@ -42,8 +45,10 @@ import { PosStore } from '../state/pos.store';
 import { ScannerService } from '../state/scanner.service';
 
 /**
- * POS-01/03/04/06, PAG-01/02/05, TIC-01, CLI-01: the till. Search grid + scanner on the left, cart and totals on the
+ * POS-01..06, PAG-01/02/05, TIC-01, CLI-01: the till. Search grid + scanner on the left, cart and totals on the
  * right (a bottom-bar tab on phones). Selling needs an OPEN cash session; otherwise the screen offers a way to /cash.
+ *
+ * A sale can be parked and resumed later (POS-02), or split into bills charged one after the other (POS-05).
  *
  * Shortcuts: F2 search, F4 customer, F8 document discount, F9 / F12 pay, +/- quantity of the selected line, Esc closes dialogs.
  */
@@ -63,8 +68,11 @@ import { ScannerService } from '../state/scanner.service';
     CustomerDialogComponent,
     DiscountDialogComponent,
     LineEditDialogComponent,
+    ParkDialogComponent,
+    ParkedSalesDialogComponent,
     ProductSearchComponent,
     ReceiptDialogComponent,
+    SplitDialogComponent,
     WeightDialogComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -78,7 +86,49 @@ import { ScannerService } from '../state/scanner.service';
           data-testid="pos-session-status"
         />
       }
+      @if (store.splitInfo(); as sp) {
+        <span class="split-tag" data-testid="pos-split-info">
+          {{ 'pos.split.progress' | transloco: { part: sp.part, total: sp.total } }}
+        </span>
+      }
       <span class="spacer"></span>
+      @if (cash.hasOpenSession() && !unboundSession() && !cash.takenByOther()) {
+        <p-button
+          icon="pi pi-clone"
+          [label]="'pos.split.open' | transloco"
+          [ariaLabel]="'pos.split.open' | transloco"
+          styleClass="top__btn"
+          severity="secondary"
+          [text]="true"
+          size="small"
+          [disabled]="!canSplit()"
+          data-testid="pos-split"
+          (onClick)="splitOpen.set(true)"
+        />
+        <p-button
+          icon="pi pi-pause"
+          [label]="'pos.park.open' | transloco"
+          [ariaLabel]="'pos.park.open' | transloco"
+          styleClass="top__btn"
+          severity="secondary"
+          [text]="true"
+          size="small"
+          [disabled]="!canPark()"
+          data-testid="pos-park"
+          (onClick)="parkOpen.set(true)"
+        />
+        <p-button
+          icon="pi pi-list"
+          [label]="'pos.parked.open' | transloco"
+          [ariaLabel]="'pos.parked.open' | transloco"
+          styleClass="top__btn"
+          severity="secondary"
+          [text]="true"
+          size="small"
+          data-testid="pos-parked"
+          (onClick)="parkedOpen.set(true)"
+        />
+      }
       @if (cash.hasOpenSession()) {
         <p-button
           icon="pi pi-times"
@@ -221,6 +271,9 @@ import { ScannerService } from '../state/scanner.service';
       [variant]="weightVariant()"
       (confirmed)="onWeight($event)"
     />
+    <app-park-dialog [(visible)]="parkOpen" />
+    <app-parked-sales-dialog [(visible)]="parkedOpen" />
+    <app-split-dialog [(visible)]="splitOpen" />
     <app-checkout-dialog [(visible)]="checkoutOpen" (completed)="onCompleted($event)" />
     <app-receipt-dialog
       [(visible)]="receiptOpen"
@@ -261,6 +314,14 @@ import { ScannerService } from '../state/scanner.service';
     }
     .spacer {
       flex: 1;
+    }
+    .split-tag {
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      background: var(--p-primary-100, var(--p-content-hover-background));
+      color: var(--p-primary-700, var(--p-primary-color));
     }
     .center {
       text-align: center;
@@ -345,6 +406,9 @@ import { ScannerService } from '../state/scanner.service';
       .top__link-text {
         display: none;
       }
+      :host ::ng-deep .top__btn .p-button-label {
+        display: none;
+      }
     }
   `,
 })
@@ -367,6 +431,9 @@ export class PosPage implements OnInit, OnDestroy {
   protected readonly weightOpen = signal(false);
   protected readonly checkoutOpen = signal(false);
   protected readonly receiptOpen = signal(false);
+  protected readonly parkOpen = signal(false);
+  protected readonly parkedOpen = signal(false);
+  protected readonly splitOpen = signal(false);
   protected readonly activeLine = signal<SaleLine | null>(null);
   protected readonly discountLine = signal<SaleLine | null>(null);
   protected readonly weightVariant = signal<PosVariant | null>(null);
@@ -383,6 +450,11 @@ export class PosPage implements OnInit, OnDestroy {
     return !!paired && this.auth.terminalId() !== paired;
   });
   protected readonly canPay = computed(() => this.store.lines().length > 0 && !this.store.busy());
+  protected readonly canPark = computed(() => this.store.lines().length > 0 && !this.store.busy());
+  /** A part of a split is not split again (the backend allows it, but the bills would get hard to follow). */
+  protected readonly canSplit = computed(
+    () => this.store.lines().length > 0 && !this.store.busy() && !this.store.splitInfo(),
+  );
   protected readonly canDiscard = computed(
     () => !!this.store.sale() || !!this.store.pendingCustomer(),
   );
@@ -393,7 +465,10 @@ export class PosPage implements OnInit, OnDestroy {
       this.discountOpen() ||
       this.weightOpen() ||
       this.checkoutOpen() ||
-      this.receiptOpen(),
+      this.receiptOpen() ||
+      this.parkOpen() ||
+      this.parkedOpen() ||
+      this.splitOpen(),
   );
 
   constructor() {

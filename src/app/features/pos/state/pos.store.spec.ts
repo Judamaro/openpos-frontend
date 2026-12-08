@@ -204,4 +204,80 @@ describe('PosStore', () => {
     expect(other.sale()).toBeNull();
     expect(sessionStorage.getItem('openpos.pos.sale')).toBeNull();
   });
+
+  describe('park, resume and split (POS-02/05)', () => {
+    const line = { id: 'l1', quantity: '2.000', sell_by: 'UNIT' } as never;
+
+    it('parks with If-Match and the trimmed label, then clears the screen', async () => {
+      sales['park'] = vi.fn(() => of(sale({ status: 'PARKED' })));
+      await store.addVariant(variant);
+      expect(await store.park('  Mesa 4 ')).toBe(true);
+      expect(sales['park']).toHaveBeenCalledWith('s1', 2, 'Mesa 4');
+      expect(store.sale()).toBeNull();
+      expect(sessionStorage.getItem('openpos.pos.sale')).toBeNull();
+    });
+
+    it('keeps the sale when parking fails', async () => {
+      sales['park'] = vi.fn(() =>
+        throwError(() => new ApiError({ status: 422, code: 'PARKED_LIMIT_EXCEEDED' })),
+      );
+      await store.addVariant(variant);
+      expect(await store.park(null)).toBe(false);
+      expect(store.sale()?.id).toBe('s1');
+    });
+
+    it('resumes with the version read just before, only with no sale on screen', async () => {
+      sales['get'] = vi.fn(() => of(sale({ id: 'p1', status: 'PARKED', version: 4 })));
+      sales['resume'] = vi.fn(() => of(sale({ id: 'p1', version: 5 })));
+      expect(await store.resume('p1')).toBe(true);
+      expect(sales['resume']).toHaveBeenCalledWith('p1', 4);
+      expect(store.sale()?.id).toBe('p1');
+      expect(await store.resume('p2')).toBe(false);
+      expect(sales['resume']).toHaveBeenCalledTimes(1);
+    });
+
+    it('splits, shows the first part and moves to the next draft after each one', async () => {
+      const parts = [sale({ id: 'c1', lines: [line] }), sale({ id: 'c2', lines: [line] })];
+      sales['split'] = vi.fn(() => of(parts));
+      await store.addVariant(variant);
+      const req = { parts: [{ lines: [{ line_id: 'l1', quantity: '1.000' }] }] };
+      await store.split(req);
+      const key = (sales['split'].mock.calls[0] as unknown[])[3];
+      expect(sales['split']).toHaveBeenCalledWith('s1', 2, req, key);
+      expect(store.sale()?.id).toBe('c1');
+      expect(store.splitInfo()).toEqual({ part: 1, total: 2 });
+
+      // c1 charged: newSale shows c2 (c1 is no longer a draft).
+      sales['get'] = vi.fn((id: string) =>
+        of(sale({ id, status: id === 'c1' ? 'COMPLETED' : 'DRAFT' })),
+      );
+      await store.newSale();
+      expect(store.sale()?.id).toBe('c2');
+      expect(store.splitInfo()).toEqual({ part: 2, total: 2 });
+
+      // c2 charged too: the split ends.
+      sales['get'] = vi.fn((id: string) => of(sale({ id, status: 'COMPLETED' })));
+      await store.newSale();
+      expect(store.sale()).toBeNull();
+      expect(store.splitParts()).toEqual([]);
+      expect(sessionStorage.getItem('openpos.pos.split')).toBeNull();
+    });
+
+    it('keeps the split key while the outcome is unknown and renews it for other parts', async () => {
+      sales['split'] = vi
+        .fn()
+        .mockReturnValueOnce(throwError(() => new ApiError({ status: 0, code: 'NETWORK' })))
+        .mockReturnValueOnce(throwError(() => new ApiError({ status: 0, code: 'NETWORK' })))
+        .mockReturnValue(of([sale({ id: 'c1' }), sale({ id: 'c2' })]));
+      await store.addVariant(variant);
+      const a = { parts: [{ lines: [{ line_id: 'l1', quantity: '1.000' }] }] };
+      const b = { parts: [{ lines: [{ line_id: 'l1', quantity: '2.000' }] }] };
+      await expect(store.split(a)).rejects.toBeTruthy();
+      await expect(store.split(a)).rejects.toBeTruthy();
+      await store.split(b);
+      const keys = sales['split'].mock.calls.map((c: unknown[]) => c[3]);
+      expect(keys[0]).toBe(keys[1]);
+      expect(keys[2]).not.toBe(keys[1]);
+    });
+  });
 });

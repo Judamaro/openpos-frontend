@@ -265,4 +265,62 @@ test.describe('pos', () => {
     await expect(page.getByTestId('total-discount')).toContainText('1.000');
     await expect(page.getByTestId('total-total')).toContainText('4.000');
   });
+
+  test('parks the sale with a label and resumes it from the parked list (POS-02)', async () => {
+    const label = `Mesa ${run}`;
+    await expect(page.getByTestId(`cart-line-${SKU}`)).toBeVisible();
+    await page.getByTestId('pos-park').click();
+    await page.getByTestId('park-label').fill(label);
+    await page.getByTestId('park-submit').click();
+    await expect(page.getByTestId('park-dialog')).toBeHidden({ timeout: 15_000 });
+    await expect(page.getByTestId('cart-empty')).toBeVisible();
+
+    await page.getByTestId('pos-parked').click();
+    const row = page.getByTestId('parked-row').filter({ hasText: label });
+    await expect(row).toBeVisible({ timeout: 15_000 });
+    await expect(row).toContainText('4.000');
+    await row.getByTestId('parked-resume').click();
+    await expect(page.getByTestId('parked-dialog')).toBeHidden({ timeout: 15_000 });
+    await expect(page.getByTestId(`cart-line-${SKU}`)).toBeVisible();
+    await expect(page.getByTestId('total-total')).toContainText('4.000');
+
+    await page.getByTestId('pos-discard').click();
+    await page
+      .locator('.p-confirmdialog')
+      .getByRole('button', { name: /Aceptar|Accept/ })
+      .click();
+    await expect(page.getByTestId('cart-empty')).toBeVisible({ timeout: 15_000 });
+  });
+
+  test('splits a bill of 2 units into two bills charged one after the other (POS-05)', async () => {
+    await scan(page, BARCODE);
+    const line = page.getByTestId(`cart-line-${SKU}`);
+    await expect(line).toBeVisible({ timeout: 15_000 });
+    await scan(page, BARCODE);
+    await expect(line.getByTestId('line-qty')).toHaveText('2', { timeout: 15_000 });
+
+    await page.getByTestId('pos-split').click();
+    await expect(page.getByTestId('split-count')).toHaveText('2');
+    // Split evenly by default: one unit on each bill.
+    await expect(page.getByTestId('split-qty-0')).toHaveValue('1');
+    await expect(page.getByTestId('split-qty-1')).toHaveValue('1');
+    await expect(page.getByTestId('split-submit').locator('button')).toBeEnabled();
+    await page.getByTestId('split-submit').click();
+    await expect(page.getByTestId('split-dialog')).toBeHidden({ timeout: 15_000 });
+
+    for (const part of [1, 2]) {
+      await expect(page.getByTestId('pos-split-info')).toContainText(new RegExp(`${part}\\D+2`));
+      await expect(line.getByTestId('line-qty')).toHaveText('1', { timeout: 15_000 });
+      await expect(page.getByTestId('total-total')).toContainText('5.000');
+
+      await page.getByTestId('pos-pay').click();
+      await expect(page.getByTestId('checkout-confirm').locator('button')).toBeEnabled();
+      await page.getByTestId('checkout-confirm').click();
+      await expect(page.getByTestId('receipt-new-sale')).toBeVisible({ timeout: 20_000 });
+      await page.getByTestId('receipt-new-sale').click();
+      await expect(page.getByTestId('receipt-new-sale')).toBeHidden();
+    }
+    await expect(page.getByTestId('cart-empty')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('pos-split-info')).toBeHidden();
+  });
 });
