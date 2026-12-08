@@ -47,7 +47,11 @@ export class SalesApi {
     return this.api.post<Sale>('/sales', body, { idempotencyKey, ...QUIET });
   }
 
-  /** `GET /sales` (needs `sales.create`; a caller without `sales.receipt.reprint`/`reports.sales.read` only sees his own sales). */
+  /**
+   * `GET /sales` (needs `sales.create`). A caller without `sales.receipt.reprint`/`reports.sales.read` only sees his own
+   * sales, except the PARKED ones (any cashier of the register resumes them, POS-02) and the PARTIALLY_PAID ones (a layaway
+   * is paid at any register of the branch, PAG-03): those are listed whoever created them.
+   */
   search(params: Record<string, QueryValue>): Observable<CursorPage<SaleSummary>> {
     return this.api.get<CursorPage<SaleSummary>>('/sales', { params, ...QUIET });
   }
