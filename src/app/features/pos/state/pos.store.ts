@@ -146,7 +146,7 @@ export class PosStore {
   private completeFingerprint = '';
   private readonly splitAttempt = new SubmitAttempt();
   private splitFingerprint = '';
-  /** Bumped each time `showSale` replaces what is on screen. */
+  /** Bumped each time `showSale` replaces what is on screen or `dropSale` clears it (not when a draft is created or edited). */
   private screen = 0;
 
   // ---- plumbing ---------------------------------------------------------------------------------------------------
@@ -197,7 +197,9 @@ export class PosStore {
     };
   }
 
+  /** Clears the screen; input queued while the cleared sale was shown is not applied to whatever comes next. */
   private dropSale(): void {
+    if (this.sale()) this.screen++;
     this.sale.set(null);
     this.selectedLineId.set(null);
     writeStoredSaleId(null);

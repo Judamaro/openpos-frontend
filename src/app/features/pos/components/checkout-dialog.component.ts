@@ -411,25 +411,46 @@ export class CheckoutDialogComponent {
     return validatePayments(this.drafts(), this.summary());
   });
 
+  /** The sale the payments were entered for; null while closed. */
+  private openedFor: string | null = null;
+  /** Identifies one opening: bumped on every open and close, so a slow load of an earlier opening is discarded. */
+  private opening = 0;
+
   constructor() {
+    // The payments belong to the sale the dialog was opened for: if another one takes its place (e.g. a conflict
+    // reload finds the bill was split and the next bill comes up), the dialog closes and is opened again for it.
     effect(() => {
-      if (!this.visible()) return;
-      untracked(() => void this.open());
+      const visible = this.visible();
+      const id = this.store.sale()?.id ?? null;
+      untracked(() => {
+        if (!visible) {
+          this.openedFor = null;
+          this.opening++;
+        } else if (this.openedFor === null) void this.open();
+        else if (id !== this.openedFor) {
+          this.opening++;
+          this.visible.set(false);
+        }
+      });
     });
   }
 
   private async open(): Promise<void> {
     const sale = this.store.sale();
     if (!sale) return;
+    this.openedFor = sale.id;
+    const opening = ++this.opening;
     this.error.set(null);
     this.serverRowErrors.set({});
     this.drafts.set([]);
+    this.methods.set([]); // nothing from an earlier opening can be used while this one loads
     this.adjustment.set('0.0000');
     const [methods, denominations, preview] = await Promise.all([
       firstValueFrom(this.api.paymentMethods(this.auth.branchId())).catch(() => []),
       firstValueFrom(this.api.denominations(sale.currency)).catch(() => []),
       firstValueFrom(this.sales.previewPricing(previewRequest(sale))).catch(() => null),
     ]);
+    if (opening !== this.opening) return; // closed or opened again meanwhile: this data is for another sale
     this.methods.set(methods.filter((m) => !m.plugin_provider));
     this.denominations.set(denominations);
     if (preview) this.adjustment.set(preview.cash_rounding_adjustment);
@@ -534,7 +555,7 @@ export class CheckoutDialogComponent {
   protected async confirm(): Promise<void> {
     if (this.issue() || this.submitting()) return;
     const sale = this.store.sale();
-    if (!sale) return;
+    if (!sale || sale.id !== this.openedFor) return;
     this.submitting.set(true);
     this.error.set(null);
     this.serverRowErrors.set({});
