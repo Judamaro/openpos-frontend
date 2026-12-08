@@ -1527,6 +1527,7 @@
     "discardConfirm": "Discard the sale in progress? Its lines will be lost.",
     "pay": "Pay",
     "versionConflict": "The sale changed on another device",
+    "screenChanged": "The sale on screen changed before the action was applied. Check it and try again.",
     "error": "The action could not be completed",
     "noTerminal": {
       "title": "This terminal is not paired",
@@ -1680,7 +1681,9 @@
       "hint": "Discounts are prorated. Each bill is charged separately.",
       "submit": "Split into {{n}} bills",
       "changed": "The sale changed while you were splitting it: it was divided again with its current lines.",
-      "progress": "Bill {{part}} of {{total}}"
+      "progress": "Bill {{part}} of {{total}}",
+      "stalled": "The next bill of the split could not be loaded. The bills are still pending.",
+      "retry": "Retry pending bills"
     }
   },
   "receipt": {

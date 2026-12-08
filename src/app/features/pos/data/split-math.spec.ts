@@ -11,6 +11,14 @@ describe('split math', () => {
     expect(g).toEqual([{ a: '3' }, { a: '2' }]);
   });
 
+  it('rotates the leftover units over the parts from one line to the next', () => {
+    const g = equalSplit([line('a', '1.000'), line('b', '1.000'), line('c', '3.000')], 2);
+    expect(g).toEqual([
+      { a: '1', c: '2' },
+      { b: '1', c: '1' },
+    ]);
+  });
+
   it('splits weights to 3 decimals with the residue on the last part', () => {
     const g = equalSplit([line('w', '1.000', 'WEIGHT')], 3);
     expect(g).toEqual([{ w: '0.333' }, { w: '0.333' }, { w: '0.334' }]);

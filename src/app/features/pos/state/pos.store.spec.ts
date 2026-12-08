@@ -4,6 +4,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import { MessageService } from 'primeng/api';
 import { Observable, defer, of, throwError } from 'rxjs';
 import { ApiError } from '@core/api/problem';
+import { AuthStore } from '@core/auth/auth.store';
 import { OverrideService } from '@core/override/override.service';
 import { BusinessSettingsLoader } from '@core/settings/business-settings.loader';
 import { CurrentCashSessionStore } from '@shared/cash/current-cash-session.store';
@@ -67,6 +68,7 @@ describe('PosStore', () => {
         { provide: TranslocoService, useValue: { translate: (k: string) => k } },
         { provide: CurrentCashSessionStore, useValue: { refresh: vi.fn() } },
         { provide: BusinessSettingsLoader, useValue: { applyCurrency: vi.fn() } },
+        { provide: AuthStore, useValue: { user: () => ({ id: 'u1' }) } },
       ],
     });
     store = TestBed.inject(PosStore);
@@ -261,6 +263,134 @@ describe('PosStore', () => {
       expect(store.sale()).toBeNull();
       expect(store.splitParts()).toEqual([]);
       expect(sessionStorage.getItem('openpos.pos.split')).toBeNull();
+    });
+
+    it('adopts a resumed sale whose answer was lost only if this attempt resumed it', async () => {
+      const offline = () => throwError(() => new ApiError({ status: 0, code: 'NETWORK' }));
+      sales['resume'] = vi.fn(offline);
+      sales['get'] = vi
+        .fn()
+        .mockReturnValueOnce(of(sale({ id: 'p1', status: 'PARKED', version: 4 })))
+        .mockReturnValueOnce(of(sale({ id: 'p1', version: 5, cashier_id: 'u1' })));
+      expect(await store.resume('p1')).toBe(true);
+      expect(store.sale()?.id).toBe('p1');
+
+      store.reset();
+      sales['get'] = vi
+        .fn()
+        .mockReturnValueOnce(of(sale({ id: 'p2', status: 'PARKED', version: 4 })))
+        .mockReturnValueOnce(of(sale({ id: 'p2', version: 5, cashier_id: 'other' })));
+      expect(await store.resume('p2')).toBe(false);
+      expect(store.sale()).toBeNull();
+    });
+
+    it('keeps a split whose next bill cannot be read for now, and retries', async () => {
+      sessionStorage.setItem('openpos.pos.split', JSON.stringify(['c1', 'c2']));
+      const s = TestBed.inject(PosStore);
+      s.splitParts.set(['c1', 'c2']);
+      sales['get'] = vi.fn((id: string) =>
+        id === 'c1'
+          ? of(sale({ id, status: 'COMPLETED' }))
+          : throwError(() => new ApiError({ status: 503, code: 'UNAVAILABLE' })),
+      );
+      await s.restore(); // no draft stored: goes to the next bill
+      expect(s.sale()).toBeNull();
+      expect(s.splitStalled()).toBe(true);
+      expect(s.splitParts()).toEqual(['c1', 'c2']);
+      expect(sessionStorage.getItem('openpos.pos.split')).not.toBeNull();
+
+      sales['get'] = vi.fn((id: string) =>
+        of(sale({ id, status: id === 'c1' ? 'COMPLETED' : 'DRAFT' })),
+      );
+      await s.retrySplit();
+      expect(s.sale()?.id).toBe('c2');
+      expect(s.splitStalled()).toBe(false);
+    });
+
+    it('ends the split when the unread bills are gone for good', async () => {
+      store.splitParts.set(['c1']);
+      sales['get'] = vi.fn(() =>
+        throwError(() => new ApiError({ status: 404, code: 'NOT_FOUND' })),
+      );
+      await store.restore();
+      expect(store.splitParts()).toEqual([]);
+    });
+
+    it('keeps the split when a bill is unreadable for another reason than being gone', async () => {
+      store.splitParts.set(['c1']);
+      sales['get'] = vi.fn(() =>
+        throwError(() => new ApiError({ status: 403, code: 'FORBIDDEN' })),
+      );
+      await store.restore();
+      expect(store.splitParts()).toEqual(['c1']);
+      expect(store.splitStalled()).toBe(true);
+    });
+
+    it('moves on to the next bill when the stored one is no longer a draft or cannot be read', async () => {
+      store.splitParts.set(['c1', 'c2']);
+      sessionStorage.setItem('openpos.pos.sale', 'c1');
+      sales['get'] = vi.fn((id: string) =>
+        of(sale({ id, status: id === 'c1' ? 'COMPLETED' : 'DRAFT' })),
+      );
+      await store.restore();
+      expect(store.sale()?.id).toBe('c2');
+
+      const other = TestBed.inject(PosStore);
+      other.reset();
+      sessionStorage.setItem('openpos.pos.sale', 'p1');
+      sales['get'] = vi.fn((id: string) =>
+        id === 'p1'
+          ? throwError(() => new ApiError({ status: 503, code: 'UNAVAILABLE' }))
+          : of(sale({ id, status: id === 'c1' ? 'COMPLETED' : 'DRAFT' })),
+      );
+      await other.restore();
+      expect(other.sale()?.id).toBe('c2');
+    });
+
+    it('does not displace a sale started while the restore was reading', async () => {
+      sessionStorage.setItem('openpos.pos.sale', 'old');
+      sales['get'] = vi.fn(() => of(sale({ id: 'old', status: 'SPLIT', split_into: ['c1'] })));
+      const adding = store.addVariant(variant);
+      await store.restore();
+      await adding;
+      expect(store.sale()?.id).toBe('s1');
+      expect(sales['get']).not.toHaveBeenCalled();
+    });
+
+    it('does not apply input entered before a restore put another bill on screen', async () => {
+      store.splitParts.set(['c1']);
+      sales['get'] = vi.fn((id: string) => of(sale({ id })));
+      const restoring = store.restore();
+      const scanned = store.addVariant(variant); // entered while the cart was still empty
+      await restoring;
+      expect(await scanned).toBe(false);
+      expect(store.sale()?.id).toBe('c1');
+      expect(sales['addLine']).not.toHaveBeenCalled();
+      expect(await store.addVariant(variant)).toBe(true); // entered with c1 on screen
+      expect(sales['addLine']).toHaveBeenCalledWith('c1', 1, { variant_id: 'v1' });
+    });
+
+    it('takes up the bills of a parent that was split while its answer was lost', async () => {
+      sessionStorage.setItem('openpos.pos.sale', 's1');
+      sales['get'] = vi.fn((id: string) =>
+        of(
+          id === 's1'
+            ? sale({ id, status: 'SPLIT', split_into: ['c1', 'c2'] })
+            : sale({ id, lines: [line] }),
+        ),
+      );
+      await store.restore();
+      await store.retrySplit(); // waits for the queued hand-over
+      expect(store.splitParts()).toEqual(['c1', 'c2']);
+      expect(store.sale()?.id).toBe('c1');
+    });
+
+    it('does not start a split while another one has bills pending', async () => {
+      sales['split'] = vi.fn(() => of([sale({ id: 'c1' }), sale({ id: 'c2' })]));
+      await store.addVariant(variant);
+      store.splitParts.set(['x1', 'x2']);
+      await expect(store.split({ parts: [] })).rejects.toThrow();
+      expect(sales['split']).not.toHaveBeenCalled();
     });
 
     it('keeps the split key while the outcome is unknown and renews it for other parts', async () => {

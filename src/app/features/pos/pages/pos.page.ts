@@ -90,6 +90,17 @@ import { ScannerService } from '../state/scanner.service';
         <span class="split-tag" data-testid="pos-split-info">
           {{ 'pos.split.progress' | transloco: { part: sp.part, total: sp.total } }}
         </span>
+      } @else if (store.splitStalled()) {
+        <p-button
+          icon="pi pi-refresh"
+          [label]="'pos.split.retry' | transloco"
+          severity="warn"
+          [text]="true"
+          size="small"
+          [disabled]="store.busy()"
+          data-testid="pos-split-retry"
+          (onClick)="store.retrySplit()"
+        />
       }
       <span class="spacer"></span>
       @if (cash.hasOpenSession() && !unboundSession() && !cash.takenByOther()) {
@@ -451,9 +462,12 @@ export class PosPage implements OnInit, OnDestroy {
   });
   protected readonly canPay = computed(() => this.store.lines().length > 0 && !this.store.busy());
   protected readonly canPark = computed(() => this.store.lines().length > 0 && !this.store.busy());
-  /** A part of a split is not split again (the backend allows it, but the bills would get hard to follow). */
+  /**
+   * A part of a split is not split again (the backend allows it, but the bills would get hard to follow), and no other
+   * sale is split while a split still has bills to charge.
+   */
   protected readonly canSplit = computed(
-    () => this.store.lines().length > 0 && !this.store.busy() && !this.store.splitInfo(),
+    () => this.store.lines().length > 0 && !this.store.busy() && !this.store.splitPending(),
   );
   protected readonly canDiscard = computed(
     () => !!this.store.sale() || !!this.store.pendingCustomer(),
