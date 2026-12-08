@@ -1680,7 +1680,9 @@
       "hint": "Los descuentos se reparten de forma proporcional. Cada cuenta se cobra por separado.",
       "submit": "Dividir en {{n}} cuentas",
       "changed": "La venta cambió mientras la dividías: se ha vuelto a repartir con sus líneas actuales.",
-      "progress": "Cuenta {{part}} de {{total}}"
+      "progress": "Cuenta {{part}} de {{total}}",
+      "stalled": "No se pudo cargar la siguiente cuenta de la división. Las cuentas siguen pendientes.",
+      "retry": "Reintentar cuentas pendientes"
     }
   },
   "receipt": {

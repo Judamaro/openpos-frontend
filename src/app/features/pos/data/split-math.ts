@@ -22,11 +22,13 @@ export const emptyGrid = (parts: number): SplitGrid => Array.from({ length: part
 
 /**
  * Every line divided as evenly as its unit allows: a line sold by unit gives each part the same whole quantity and
- * the leftover units, one each, to the first parts (a part may get nothing); a weighed line divides to 3 decimals with
- * the residue on the last part.
+ * the leftover units, one each, to the next parts in turn (the turn carries over from one line to the next, so single
+ * items spread over the parts instead of piling on the first); a weighed line divides to 3 decimals with the residue on
+ * the last part.
  */
 export function equalSplit(lines: readonly SaleLine[], parts: number): SplitGrid {
   const grid = emptyGrid(parts);
+  let turn = 0; // the part that gets the next leftover unit
   for (const l of splittableLines(lines)) {
     const q = parseDecimal(l.quantity) ?? new Big(0);
     if (l.sell_by === 'UNIT') {
@@ -34,9 +36,10 @@ export function equalSplit(lines: readonly SaleLine[], parts: number): SplitGrid
       const each = Math.floor(units / parts);
       const extra = units - each * parts;
       grid.forEach((p, i) => {
-        const n = each + (i < extra ? 1 : 0);
+        const n = each + ((i - turn + parts) % parts < extra ? 1 : 0);
         if (n > 0) p[l.id] = String(n);
       });
+      turn = (turn + extra) % parts;
     } else {
       const each = q.div(parts).round(QTY_DECIMALS, Big.roundDown);
       const last = q.minus(each.times(parts - 1));

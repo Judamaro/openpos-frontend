@@ -45,6 +45,8 @@ import { PosStore } from '../state/pos.store';
       [header]="'pos.split.title' | transloco"
       [style]="{ width: '52rem' }"
       [breakpoints]="breakpoints"
+      [closable]="!saving()"
+      [closeOnEscape]="!saving()"
       data-testid="split-dialog"
     >
       <div class="form-stack">
@@ -148,6 +150,7 @@ import { PosStore } from '../state/pos.store';
             severity="secondary"
             [text]="true"
             [label]="'common.cancel' | transloco"
+            [disabled]="saving()"
             (onClick)="visible.set(false)"
           />
           <p-button
