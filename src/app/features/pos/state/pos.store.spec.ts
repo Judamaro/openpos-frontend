@@ -357,6 +357,19 @@ describe('PosStore', () => {
       expect(sales['get']).not.toHaveBeenCalled();
     });
 
+    it('does not apply input entered before a restore put another bill on screen', async () => {
+      store.splitParts.set(['c1']);
+      sales['get'] = vi.fn((id: string) => of(sale({ id })));
+      const restoring = store.restore();
+      const scanned = store.addVariant(variant); // entered while the cart was still empty
+      await restoring;
+      expect(await scanned).toBe(false);
+      expect(store.sale()?.id).toBe('c1');
+      expect(sales['addLine']).not.toHaveBeenCalled();
+      expect(await store.addVariant(variant)).toBe(true); // entered with c1 on screen
+      expect(sales['addLine']).toHaveBeenCalledWith('c1', 1, { variant_id: 'v1' });
+    });
+
     it('takes up the bills of a parent that was split while its answer was lost', async () => {
       sessionStorage.setItem('openpos.pos.sale', 's1');
       sales['get'] = vi.fn((id: string) =>

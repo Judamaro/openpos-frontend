@@ -1527,6 +1527,7 @@
     "discardConfirm": "¿Descartar la venta en curso? Se perderán sus líneas.",
     "pay": "Cobrar",
     "versionConflict": "La venta cambió en otro dispositivo",
+    "screenChanged": "La venta en pantalla cambió antes de aplicar la acción. Revísala y vuelve a intentarlo.",
     "error": "No se pudo completar la acción",
     "noTerminal": {
       "title": "Esta terminal no está emparejada",

@@ -86,8 +86,9 @@ function writeStoredSaleId(id: string | null): void {
 /**
  * State of the sale being rung up. The DRAFT is created lazily with the first line (`POST /sales`, Idempotency-Key,
  * client UUID v7); every mutation sends `If-Match: <sale.version>` and replaces `sale` with the recalculated server DTO
- * (totals and taxes are never computed on the client). Mutations are serialized so rapid scans never race on the version.
- * Provided per POS route (not root).
+ * (totals and taxes are never computed on the client). Mutations are serialized so rapid scans never race on the version,
+ * and each applies to the sale that was on screen when the cashier acted: if a restore, resume, split or next bill put
+ * another one there meanwhile, the queued input is dropped with a warning. Provided per POS route (not root).
  */
 @Injectable()
 export class PosStore {
@@ -145,6 +146,8 @@ export class PosStore {
   private completeFingerprint = '';
   private readonly splitAttempt = new SubmitAttempt();
   private splitFingerprint = '';
+  /** Bumped each time `showSale` replaces what is on screen. */
+  private screen = 0;
 
   // ---- plumbing ---------------------------------------------------------------------------------------------------
 
@@ -169,6 +172,29 @@ export class PosStore {
     this.sale.set(s);
     writeStoredSaleId(s.id);
     void this.settings.applyCurrency(s.currency);
+  }
+
+  /**
+   * Puts on screen a sale that did not come from the cashier's own input (restore, resume, split, next bill): input
+   * queued before it showed up is not applied to it (see `mutate`).
+   */
+  private showSale(s: Sale): void {
+    this.screen++;
+    this.setSale(s);
+  }
+
+  /** Captures the sale on screen when the cashier acts; the returned check fails if another one took its place. */
+  private onScreen(): () => boolean {
+    const screen = this.screen;
+    return () => {
+      if (screen === this.screen) return true;
+      this.toast.add({
+        severity: 'warn',
+        summary: this.i18n.translate('pos.screenChanged'),
+        life: 6000,
+      });
+      return false;
+    };
   }
 
   private dropSale(): void {
@@ -222,7 +248,9 @@ export class PosStore {
     opts: { create?: boolean; inline?: boolean } = {},
   ): Promise<Sale | null> {
     this.lastError.set(null);
+    const same = this.onScreen();
     return this.enqueue(async () => {
+      if (!same()) return null;
       try {
         const base = opts.create ? await this.ensureSale() : this.sale();
         if (!base) return null;
@@ -261,7 +289,7 @@ export class PosStore {
       const id = readStoredSaleId();
       if (id) {
         try {
-          this.setSale(await firstValueFrom(this.sales.get(id))); // not a draft: dropped (a SPLIT parent hands over)
+          this.showSale(await firstValueFrom(this.sales.get(id))); // not a draft: dropped (a SPLIT parent hands over)
           if (this.sale()) return;
         } catch (e) {
           if (isGone(e)) writeStoredSaleId(null);
@@ -301,7 +329,9 @@ export class PosStore {
    * adds to the existing line (the backend merges lines with the same variant and price).
    */
   async addCode(code: string): Promise<ScanResult> {
+    const same = this.onScreen();
     return this.enqueue<ScanResult>(async () => {
+      if (!same()) return { kind: 'failed' };
       try {
         const found = await firstValueFrom(this.pos.lookup(code));
         const embedded = found.embedded_quantity || found.embedded_price;
@@ -430,7 +460,9 @@ export class PosStore {
       this.reset();
       return true;
     }
+    const same = this.onScreen();
     return this.enqueue(async () => {
+      if (!same()) return false;
       try {
         const s = this.sale();
         if (s) await firstValueFrom(this.sales.discard(s.id, s.version));
@@ -452,7 +484,9 @@ export class PosStore {
    * The caller checks there are lines (EMPTY_SALE otherwise). A part of a split hands over to the next part.
    */
   async park(label: string | null): Promise<boolean> {
+    const same = this.onScreen();
     const parked = await this.enqueue(async () => {
+      if (!same()) return false;
       const s = this.sale();
       if (!s) return false;
       try {
@@ -487,7 +521,7 @@ export class PosStore {
         parked = await firstValueFrom(this.sales.get(id));
         const resumed = await firstValueFrom(this.sales.resume(id, parked.version));
         this.pendingCustomer.set(null);
-        this.setSale(resumed);
+        this.showSale(resumed);
         return true;
       } catch (e) {
         if (parked && isTransientError(e) && (await this.adoptResumed(parked))) return true;
@@ -510,7 +544,7 @@ export class PosStore {
         s.version === parked.version + 1;
       if (!mine) return false;
       this.pendingCustomer.set(null);
-      this.setSale(s);
+      this.showSale(s);
       return true;
     } catch {
       return false;
@@ -539,7 +573,7 @@ export class PosStore {
         this.splitFingerprint = '';
         this.setSplitParts(parts.map((p) => p.id));
         this.selectedLineId.set(null);
-        this.setSale(parts[0]);
+        this.showSale(parts[0]);
         return parts;
       } catch (e) {
         this.splitAttempt.failed(e);
@@ -564,7 +598,7 @@ export class PosStore {
         const s = await firstValueFrom(this.sales.get(id));
         if (s.status === 'DRAFT') {
           this.splitStalled.set(false);
-          this.setSale(s);
+          this.showSale(s);
           return;
         }
       } catch (e) {
