@@ -411,16 +411,27 @@ export class CheckoutDialogComponent {
     return validatePayments(this.drafts(), this.summary());
   });
 
+  /** The sale the payments were entered for; null while closed. */
+  private openedFor: string | null = null;
+
   constructor() {
+    // The payments belong to the sale the dialog was opened for: if another one takes its place (e.g. a conflict
+    // reload finds the bill was split and the next bill comes up), the dialog closes and is opened again for it.
     effect(() => {
-      if (!this.visible()) return;
-      untracked(() => void this.open());
+      const visible = this.visible();
+      const id = this.store.sale()?.id ?? null;
+      untracked(() => {
+        if (!visible) this.openedFor = null;
+        else if (this.openedFor === null) void this.open();
+        else if (id !== this.openedFor) this.visible.set(false);
+      });
     });
   }
 
   private async open(): Promise<void> {
     const sale = this.store.sale();
     if (!sale) return;
+    this.openedFor = sale.id;
     this.error.set(null);
     this.serverRowErrors.set({});
     this.drafts.set([]);
@@ -534,7 +545,7 @@ export class CheckoutDialogComponent {
   protected async confirm(): Promise<void> {
     if (this.issue() || this.submitting()) return;
     const sale = this.store.sale();
-    if (!sale) return;
+    if (!sale || sale.id !== this.openedFor) return;
     this.submitting.set(true);
     this.error.set(null);
     this.serverRowErrors.set({});

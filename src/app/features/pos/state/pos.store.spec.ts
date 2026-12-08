@@ -370,6 +370,27 @@ describe('PosStore', () => {
       expect(sales['addLine']).toHaveBeenCalledWith('c1', 1, { variant_id: 'v1' });
     });
 
+    it('does not apply input entered before the sale on screen was cleared', async () => {
+      sales['park'] = vi.fn(() => of(sale({ status: 'PARKED' })));
+      await store.addVariant(variant);
+      sales['create'].mockClear();
+      const parking = store.park(null);
+      const scanned = store.addVariant(variant); // entered while s1 was still shown
+      expect(await parking).toBe(true);
+      expect(await scanned).toBe(false);
+      expect(sales['create']).not.toHaveBeenCalled();
+      expect(store.sale()).toBeNull();
+    });
+
+    it('keeps applying successive input to the draft it creates', async () => {
+      const first = store.addVariant(variant);
+      const second = store.addVariant(variant);
+      expect(await first).toBe(true);
+      expect(await second).toBe(true);
+      expect(sales['create']).toHaveBeenCalledTimes(1);
+      expect(sales['addLine']).toHaveBeenCalledTimes(2);
+    });
+
     it('takes up the bills of a parent that was split while its answer was lost', async () => {
       sessionStorage.setItem('openpos.pos.sale', 's1');
       sales['get'] = vi.fn((id: string) =>
