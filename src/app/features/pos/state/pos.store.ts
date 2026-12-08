@@ -48,6 +48,9 @@ export const asCustomer = (c: CustomerSearchResult): PendingCustomer => ({
   isSystem: c.is_system,
 });
 
+/** The sale is known not to exist (404); any other failure says nothing about it. */
+const isGone = (e: unknown): boolean => isApiError(e) && e.status === 404;
+
 function readStoredSaleId(): string | null {
   try {
     return sessionStorage.getItem(SALE_KEY);
@@ -247,21 +250,25 @@ export class PosStore {
   }
 
   /**
-   * Recovers an in-progress DRAFT after a page reload; with none stored, the next bill of a split still in progress
-   * (the page reloaded after one was charged and before "Nueva venta").
+   * Recovers an in-progress DRAFT after a page reload. When that leaves no draft on screen (none stored, no longer a
+   * draft, or unreadable), the next bill of a split still in progress comes up. Queued like a mutation, so a sale
+   * started meanwhile is never displaced. A stored id that cannot be read for now is kept for the next restore (it may
+   * be the only pointer to a split parent); one that no longer exists is forgotten.
    */
-  async restore(): Promise<void> {
-    if (this.sale()) return;
-    const id = readStoredSaleId();
-    if (!id) {
-      await this.enqueue(() => this.nextSplitPart());
-      return;
-    }
-    try {
-      this.setSale(await firstValueFrom(this.sales.get(id))); // not a draft: dropped (a SPLIT parent hands over)
-    } catch {
-      writeStoredSaleId(null);
-    }
+  restore(): Promise<void> {
+    return this.enqueue(async () => {
+      if (this.sale()) return;
+      const id = readStoredSaleId();
+      if (id) {
+        try {
+          this.setSale(await firstValueFrom(this.sales.get(id))); // not a draft: dropped (a SPLIT parent hands over)
+          if (this.sale()) return;
+        } catch (e) {
+          if (isGone(e)) writeStoredSaleId(null);
+        }
+      }
+      await this.nextSplitPart();
+    });
   }
 
   // ---- cart operations ----------------------------------------------------------------------------------------------
@@ -544,9 +551,9 @@ export class PosStore {
 
   /**
    * After a part of a split was charged, parked or discarded: the next part that is still a draft goes on screen.
-   * Parts that are no longer drafts, or no longer exist, are done. A part that cannot be read for now (offline, server
-   * error) is skipped but not given up: if no draft was found the split is kept, stalled, until `retrySplit`. The split
-   * ends only when every part is known to be done.
+   * A part is done only when it is read as no longer a draft or is confirmed missing (404). Any other failure (offline,
+   * server error, 401, 403) is skipped but not given up: if no draft was found the split is kept, stalled, until
+   * `retrySplit`. The split ends only when every part is known to be done.
    */
   private async nextSplitPart(): Promise<void> {
     const ids = this.splitParts();
@@ -561,7 +568,7 @@ export class PosStore {
           return;
         }
       } catch (e) {
-        if (isTransientError(e)) unknown = true;
+        if (!isGone(e)) unknown = true;
       }
     }
     if (unknown) {

@@ -316,6 +316,47 @@ describe('PosStore', () => {
       expect(store.splitParts()).toEqual([]);
     });
 
+    it('keeps the split when a bill is unreadable for another reason than being gone', async () => {
+      store.splitParts.set(['c1']);
+      sales['get'] = vi.fn(() =>
+        throwError(() => new ApiError({ status: 403, code: 'FORBIDDEN' })),
+      );
+      await store.restore();
+      expect(store.splitParts()).toEqual(['c1']);
+      expect(store.splitStalled()).toBe(true);
+    });
+
+    it('moves on to the next bill when the stored one is no longer a draft or cannot be read', async () => {
+      store.splitParts.set(['c1', 'c2']);
+      sessionStorage.setItem('openpos.pos.sale', 'c1');
+      sales['get'] = vi.fn((id: string) =>
+        of(sale({ id, status: id === 'c1' ? 'COMPLETED' : 'DRAFT' })),
+      );
+      await store.restore();
+      expect(store.sale()?.id).toBe('c2');
+
+      const other = TestBed.inject(PosStore);
+      other.reset();
+      sessionStorage.setItem('openpos.pos.sale', 'p1');
+      sales['get'] = vi.fn((id: string) =>
+        id === 'p1'
+          ? throwError(() => new ApiError({ status: 503, code: 'UNAVAILABLE' }))
+          : of(sale({ id, status: id === 'c1' ? 'COMPLETED' : 'DRAFT' })),
+      );
+      await other.restore();
+      expect(other.sale()?.id).toBe('c2');
+    });
+
+    it('does not displace a sale started while the restore was reading', async () => {
+      sessionStorage.setItem('openpos.pos.sale', 'old');
+      sales['get'] = vi.fn(() => of(sale({ id: 'old', status: 'SPLIT', split_into: ['c1'] })));
+      const adding = store.addVariant(variant);
+      await store.restore();
+      await adding;
+      expect(store.sale()?.id).toBe('s1');
+      expect(sales['get']).not.toHaveBeenCalled();
+    });
+
     it('takes up the bills of a parent that was split while its answer was lost', async () => {
       sessionStorage.setItem('openpos.pos.sale', 's1');
       sales['get'] = vi.fn((id: string) =>
