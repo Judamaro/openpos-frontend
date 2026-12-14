@@ -245,7 +245,14 @@
     "RECEIPT_NOT_EDITABLE": "El estado de la recepción no permite esta acción.",
     "PARKED_LIMIT_EXCEEDED": "Esta caja ya tiene el máximo de ventas aparcadas (20). Retoma o descarta alguna.",
     "SALE_REGISTER_MISMATCH": "Una venta aparcada solo se puede retomar desde su propia caja.",
-    "SPLIT_INCOMPLETE": "Las partes no asignan exactamente la cantidad de cada línea."
+    "SPLIT_INCOMPLETE": "Las partes no asignan exactamente la cantidad de cada línea.",
+    "DEPOSIT_TOO_LOW": "El abono es menor que el mínimo del separado.",
+    "CUSTOMER_REQUIRED": "La operación requiere un cliente identificado (no Consumidor final).",
+    "LAYAWAY_DISCOUNT_NOT_ALLOWED": "Un separado no admite descuentos por puntos o cupón: quítalos antes de separar.",
+    "SALE_NOT_PARTIALLY_PAID": "La venta no es un separado en curso.",
+    "METHOD_NOT_ALLOWED": "Ese medio de pago no se puede usar en esta operación.",
+    "CREDIT_NOT_ALLOWED": "El cliente no puede recibir saldo a favor (no tiene crédito habilitado).",
+    "TERMINAL_REQUIRED": "Esta operación se hace desde una caja de la sucursal (terminal emparejado)."
   },
   "auth": {
     "fields": {
@@ -918,6 +925,14 @@
           "salesGross": "Ventas brutas"
         }
       }
+    },
+    "layaway": {
+      "title": "Separados",
+      "subtitle": "Reglas de las ventas por separado (apartado) con abonos.",
+      "minDeposit": "Abono mínimo",
+      "minDepositHint": "Porcentaje del total, de 0 a menos de 100.",
+      "days": "Días de vigencia",
+      "daysHint": "Cuánto dura un separado cuando el cajero no elige la fecha (1 a 365)."
     }
   },
   "catalog": {
@@ -1647,7 +1662,8 @@
       "print": "Imprimir",
       "newSale": "Nueva venta",
       "printFailed": "No se pudo imprimir el ticket",
-      "printInBrowser": "Imprimir con el navegador"
+      "printInBrowser": "Imprimir con el navegador",
+      "layawayTitle": "Separado registrado"
     },
     "park": {
       "open": "Aparcar",
@@ -1684,6 +1700,46 @@
       "progress": "Cuenta {{part}} de {{total}}",
       "stalled": "No se pudo cargar la siguiente cuenta de la división. Las cuentas siguen pendientes.",
       "retry": "Reintentar cuentas pendientes"
+    },
+    "layaway": {
+      "mode": "Tipo de cobro",
+      "modeSale": "Venta",
+      "modeLayaway": "Separado",
+      "customerRequired": "Un separado necesita un cliente identificado (no Consumidor final).",
+      "chooseCustomer": "Elegir cliente",
+      "minimum": "Abono mínimo ({{percent}} %)",
+      "expiry": "Vence el",
+      "expiryHint": "Opcional: si lo dejas vacío vence según la configuración del negocio.",
+      "deposit": "Abono",
+      "balance": "Saldo",
+      "total": "Total",
+      "paid": "Pagado",
+      "fullyPaid": "Los pagos cubren toda la venta: cóbrala como venta normal.",
+      "confirm": "Separar con este abono",
+      "depositTooLow": "El abono es menor que el mínimo del separado ({{minimum}})."
+    },
+    "layaways": {
+      "open": "Separados",
+      "title": "Separados de la sucursal",
+      "filter": "Filtrar por cliente",
+      "empty": "No hay separados en curso en esta sucursal.",
+      "expires": "Vence",
+      "expired": "Vencido",
+      "pay": "Abonar",
+      "cancel": "Cancelar separado",
+      "more": "Hay más separados de los que se muestran: usa el historial de ventas para verlos todos.",
+      "gone": "Ese separado ya no está en curso (se pagó o canceló en otra caja)."
+    },
+    "layawayCancel": {
+      "title": "Cancelar separado",
+      "customer": "Cliente",
+      "refund": "Devolución de lo pagado",
+      "refundCash": "En efectivo, desde la caja abierta",
+      "manual": "{{amount}} se pagaron con otros medios: devuélvelos por fuera del POS.",
+      "refundCredit": "Todo como saldo a favor del cliente ({{method}})",
+      "reason": "Motivo",
+      "confirm": "Cancelar separado",
+      "done": "Separado cancelado: se liberó la reserva."
     }
   },
   "receipt": {
@@ -1701,7 +1757,11 @@
     "reference": "Ref.",
     "card": "Tarjeta",
     "change": "Cambio",
-    "thanks": "¡Gracias por su compra!"
+    "thanks": "¡Gracias por su compra!",
+    "layaway": "SEPARADO",
+    "layawayPaid": "Pagado",
+    "layawayBalance": "SALDO",
+    "layawayExpires": "Vence"
   },
   "printing": {
     "direct": {
@@ -1762,7 +1822,8 @@
       "COMPLETED": "Completada",
       "VOIDED": "Anulada",
       "VOID_PENDING_FISCAL": "Anulación pendiente (fiscal)",
-      "PARTIALLY_PAID": "Pago parcial"
+      "PARTIALLY_PAID": "Separado",
+      "CANCELLED": "Separado cancelado"
     },
     "detail": {
       "title": "Venta",
@@ -1781,7 +1842,9 @@
       "discount": "Descuento",
       "payments": "Pagos",
       "refunded": "reembolsado",
-      "receipt": "Ticket"
+      "receipt": "Ticket",
+      "layawayInfo": "Separado",
+      "cancelledAt": "Cancelado el"
     },
     "void": {
       "title": "Anular venta",
@@ -1796,7 +1859,8 @@
       "title": "Copia del ticket",
       "failed": "No se pudo reimprimir",
       "sent": "Copia enviada a la impresora"
-    }
+    },
+    "layaway": "Separado"
   },
   "customers": {
     "title": "Clientes",

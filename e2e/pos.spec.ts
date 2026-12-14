@@ -8,7 +8,8 @@ import { closeOwnSession, uniquePin } from './helpers';
  * session of the register is open. Then, signed in as the cashier:
  *  1. scanning the barcode twice (keyboard burst + Enter, focus outside any input) leaves ONE line with quantity 2;
  *  2. a cash payment with a bigger bill shows the change and completes the sale (ticket on screen);
- *  3. a 20 % discount (above the cashier's limit) asks for a supervisor override and is then applied.
+ *  3. a 20 % discount (above the cashier's limit) asks for a supervisor override and is then applied;
+ *  4. a sale on layaway takes a deposit, and a later payment from the branch's layaway list completes it (PAG-03).
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -27,6 +28,8 @@ const SUPERVISOR = {
 const ROLE_CASHIER = '01990000-0000-7000-8000-000000000003';
 const ROLE_SUPERVISOR = '01990000-0000-7000-8000-000000000002';
 const SKU = `POS-${run}`.toUpperCase();
+/** An identified customer for the layaway (PAG-03): Consumidor final cannot hold one. */
+const CUSTOMER = `Cliente Separado ${run}`;
 const PRICE = 5000;
 
 /** EAN-13 from 12 digits (adds the GS1 check digit). */
@@ -167,6 +170,13 @@ test.beforeAll(async ({ browser, request }) => {
       price: `${PRICE}.0000`,
       barcodes: [{ code: BARCODE, symbology: 'EAN13' }],
     },
+  });
+
+  await api(request, 'post', '/customers', adminToken, {
+    id: uuid7(),
+    full_name: CUSTOMER,
+    document_type: 'CC',
+    document_number: String(Date.now()).slice(-10),
   });
 
   // Open the register's cash session as the cashier on the paired terminal (reuse one that is already open).
@@ -322,5 +332,57 @@ test.describe('pos', () => {
     }
     await expect(page.getByTestId('cart-empty')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('pos-split-info')).toBeHidden();
+  });
+
+  test('a layaway takes a deposit and is completed later from the layaway list (PAG-03)', async () => {
+    await scan(page, BARCODE);
+    const line = page.getByTestId(`cart-line-${SKU}`);
+    await expect(line).toBeVisible({ timeout: 15_000 });
+    await scan(page, BARCODE);
+    await expect(line.getByTestId('line-qty')).toHaveText('2', { timeout: 15_000 });
+
+    // A layaway needs an identified customer.
+    await page.keyboard.press('F4');
+    await page.getByTestId('customer-search').fill(CUSTOMER);
+    await page.getByTestId('customer-results').getByText(CUSTOMER).click();
+    await expect(page.getByTestId('customer-dialog')).toBeHidden({ timeout: 15_000 });
+
+    await page.getByTestId('pos-pay').click();
+    await page.getByTestId('checkout-mode').getByText('Separado').click();
+    await expect(page.getByTestId('checkout-layaway-customer')).toBeHidden();
+    await page.getByTestId('checkout-amount-0').locator('input').fill('3000');
+    await expect(page.getByTestId('checkout-balance')).toContainText('7.000');
+    await expect(page.getByTestId('checkout-confirm').locator('button')).toBeEnabled();
+    await page.getByTestId('checkout-confirm').click();
+
+    // The deposit receipt: no ticket number yet, the balance to pay.
+    await expect(page.getByTestId('receipt-layaway')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('receipt-layaway-balance')).toContainText('7.000');
+    await expect(page.getByTestId('receipt-ticket')).toBeHidden();
+    await page.getByTestId('receipt-new-sale').click();
+    await expect(page.getByTestId('cart-empty')).toBeVisible({ timeout: 15_000 });
+
+    // The customer comes back and pays the rest.
+    await page.getByTestId('pos-layaways').click();
+    const row = page.getByTestId('layaway-row').filter({ hasText: CUSTOMER });
+    await expect(row).toBeVisible({ timeout: 15_000 });
+    await expect(row.getByTestId('layaway-balance')).toContainText('7.000');
+    await row.getByTestId('layaway-pay').click();
+    await expect(page.getByTestId('checkout-total')).toContainText('7.000');
+    await expect(page.getByTestId('checkout-confirm').locator('button')).toBeEnabled();
+    await page.getByTestId('checkout-confirm').click();
+
+    // The last payment completes the sale: the receipt now has its ticket number.
+    await expect(page.getByTestId('receipt-ticket')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('receipt-layaway')).toBeHidden();
+    await page.getByTestId('receipt-new-sale').click();
+    await expect(page.getByTestId('receipt-new-sale')).toBeHidden();
+
+    await page.getByTestId('pos-layaways').click();
+    await expect(page.getByTestId('layaways-dialog').getByRole('dialog')).toBeVisible();
+    await expect(page.getByTestId('layaway-row').filter({ hasText: CUSTOMER })).toHaveCount(0, {
+      timeout: 15_000,
+    });
+    await page.keyboard.press('Escape');
   });
 });

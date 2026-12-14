@@ -15,6 +15,7 @@ import {
   Sale,
   SaleLine,
   SplitSaleRequest,
+  StartLayawayRequest,
   UpdateLineRequest,
 } from '@shared/sales/sale.models';
 import { SalesApi } from '@shared/sales/sales.api';
@@ -105,7 +106,7 @@ export class PosStore {
   readonly sale = signal<Sale | null>(null);
   /** Customer chosen before the draft exists (sent in `POST /sales`). */
   readonly pendingCustomer = signal<PendingCustomer | null>(null);
-  /** Sale just completed: the page shows its receipt until "Nueva venta". */
+  /** Sale just completed (or a layaway just started): the page shows its receipt until "Nueva venta". */
   readonly completed = signal<Sale | null>(null);
   readonly selectedLineId = signal<string | null>(null);
   readonly pending = signal(0);
@@ -144,6 +145,8 @@ export class PosStore {
   private readonly createAttempt = new SubmitAttempt();
   private readonly completeAttempt = new SubmitAttempt();
   private completeFingerprint = '';
+  private readonly layawayAttempt = new SubmitAttempt();
+  private layawayFingerprint = '';
   private readonly splitAttempt = new SubmitAttempt();
   private splitFingerprint = '';
   /** Bumped each time `showSale` replaces what is on screen or `dropSale` clears it (not when a draft is created or edited). */
@@ -682,6 +685,39 @@ export class PosStore {
     });
   }
 
+  /**
+   * PAG-03 `POST /sales/{id}/layaway` (If-Match + Idempotency-Key, kept like `complete`'s): the sale becomes a layaway
+   * with the deposit and leaves the screen; the page shows the deposit receipt (it has no ticket number yet). Errors
+   * propagate to the checkout dialog, which shows them inline.
+   */
+  startLayaway(request: StartLayawayRequest): Promise<Sale> {
+    return this.enqueue(async () => {
+      const sale = this.sale();
+      if (!sale) throw new Error('No sale in progress');
+      const fingerprint = `${sale.id}:${sale.version}:${JSON.stringify(request)}`;
+      if (fingerprint !== this.layawayFingerprint) {
+        this.layawayAttempt.reset();
+        this.layawayFingerprint = fingerprint;
+      }
+      const { key } = this.layawayAttempt.get();
+      try {
+        const started = await firstValueFrom(
+          this.sales.startLayaway(sale.id, sale.version, request, key),
+        );
+        this.layawayAttempt.reset();
+        this.layawayFingerprint = '';
+        this.dropSale();
+        this.pendingCustomer.set(null);
+        this.completed.set(started);
+        return started;
+      } catch (e) {
+        this.layawayAttempt.failed(e);
+        if (isVersionConflict(e)) await this.reload();
+        throw e;
+      }
+    });
+  }
+
   /** Clears everything for the next customer and refreshes the cash session. */
   async newSale(): Promise<void> {
     this.reset();
@@ -696,6 +732,8 @@ export class PosStore {
     this.createAttempt.reset();
     this.completeAttempt.reset();
     this.completeFingerprint = '';
+    this.layawayAttempt.reset();
+    this.layawayFingerprint = '';
     this.splitAttempt.reset();
     this.splitFingerprint = '';
   }

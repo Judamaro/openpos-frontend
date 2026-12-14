@@ -25,6 +25,8 @@ import { ThemeToggleComponent } from '@core/theme/theme-toggle.component';
 import { CurrentCashSessionStore } from '@shared/cash/current-cash-session.store';
 import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { Sale, SaleLine } from '@shared/sales/sale.models';
+import { SalesApi } from '@shared/sales/sales.api';
+import { firstValueFrom } from 'rxjs';
 import { ConfirmService } from '@shared/ui/confirm.service';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { StatusTagComponent } from '@shared/ui/status-tag/status-tag.component';
@@ -32,6 +34,8 @@ import { CartComponent, stepQuantity } from '../components/cart.component';
 import { CheckoutDialogComponent } from '../components/checkout-dialog.component';
 import { CustomerDialogComponent } from '../components/customer-dialog.component';
 import { DiscountDialogComponent } from '../components/discount-dialog.component';
+import { LayawayCancelDialogComponent } from '../components/layaway-cancel-dialog.component';
+import { LayawayAction, LayawaysDialogComponent } from '../components/layaways-dialog.component';
 import { LineEditDialogComponent } from '../components/line-edit-dialog.component';
 import { ParkDialogComponent } from '../components/park-dialog.component';
 import { ParkedSalesDialogComponent } from '../components/parked-sales-dialog.component';
@@ -50,6 +54,10 @@ import { ScannerService } from '../state/scanner.service';
  *
  * A sale can be parked and resumed later (POS-02), or split into bills charged one after the other (POS-05).
  *
+ * PAG-03: the checkout can start a layaway with a deposit instead; "Separados" lists the layaways of the branch, takes a
+ * payment on one (the payment that reaches the balance completes it) or cancels it with a refund. Paying or cancelling
+ * a layaway leaves the sale on screen alone.
+ *
  * Shortcuts: F2 search, F4 customer, F8 document discount, F9 / F12 pay, +/- quantity of the selected line, Esc closes dialogs.
  */
 @Component({
@@ -67,6 +75,8 @@ import { ScannerService } from '../state/scanner.service';
     CheckoutDialogComponent,
     CustomerDialogComponent,
     DiscountDialogComponent,
+    LayawayCancelDialogComponent,
+    LayawaysDialogComponent,
     LineEditDialogComponent,
     ParkDialogComponent,
     ParkedSalesDialogComponent,
@@ -138,6 +148,17 @@ import { ScannerService } from '../state/scanner.service';
           size="small"
           data-testid="pos-parked"
           (onClick)="parkedOpen.set(true)"
+        />
+        <p-button
+          icon="pi pi-bookmark"
+          [label]="'pos.layaways.open' | transloco"
+          [ariaLabel]="'pos.layaways.open' | transloco"
+          styleClass="top__btn"
+          severity="secondary"
+          [text]="true"
+          size="small"
+          data-testid="pos-layaways"
+          (onClick)="layawaysOpen.set(true)"
         />
       }
       @if (cash.hasOpenSession()) {
@@ -285,7 +306,32 @@ import { ScannerService } from '../state/scanner.service';
     <app-park-dialog [(visible)]="parkOpen" />
     <app-parked-sales-dialog [(visible)]="parkedOpen" />
     <app-split-dialog [(visible)]="splitOpen" />
-    <app-checkout-dialog [(visible)]="checkoutOpen" (completed)="onCompleted($event)" />
+    <app-checkout-dialog
+      [(visible)]="checkoutOpen"
+      (completed)="onCompleted($event)"
+      (chooseCustomer)="chooseCustomerFromCheckout()"
+    />
+    <app-layaways-dialog [(visible)]="layawaysOpen" (action)="onLayawayAction($event)" />
+    <app-checkout-dialog
+      [(visible)]="layawayPayOpen"
+      [payFor]="layawaySale()"
+      (completed)="onLayawayPaid($event)"
+      (layawayChanged)="reloadLayaway($event)"
+    />
+    <app-layaway-cancel-dialog
+      [(visible)]="layawayCancelOpen"
+      [sale]="layawaySale()"
+      (cancelled)="onLayawayCancelled()"
+      (changed)="reloadLayaway($event)"
+    />
+    <app-receipt-dialog
+      [(visible)]="layawayReceiptOpen"
+      [sale]="layawayReceipt()"
+      [autoPrint]="autoPrint()"
+      doneLabel="common.close"
+      doneIcon="pi pi-check"
+      (newSale)="layawayReceiptOpen.set(false)"
+    />
     <app-receipt-dialog
       [(visible)]="receiptOpen"
       [sale]="store.completed()"
@@ -431,6 +477,7 @@ export class PosPage implements OnInit, OnDestroy {
   private readonly session = inject(SessionService);
   private readonly scanner = inject(ScannerService);
   private readonly confirm = inject(ConfirmService);
+  private readonly sales = inject(SalesApi);
   private readonly toast = inject(MessageService);
   private readonly i18n = inject(TranslocoService);
   private readonly search = viewChild<ProductSearchComponent>('search');
@@ -445,6 +492,14 @@ export class PosPage implements OnInit, OnDestroy {
   protected readonly parkOpen = signal(false);
   protected readonly parkedOpen = signal(false);
   protected readonly splitOpen = signal(false);
+  protected readonly layawaysOpen = signal(false);
+  protected readonly layawayPayOpen = signal(false);
+  protected readonly layawayCancelOpen = signal(false);
+  protected readonly layawayReceiptOpen = signal(false);
+  /** The layaway being paid or cancelled (read just before, so its version is current). */
+  protected readonly layawaySale = signal<Sale | null>(null);
+  /** The receipt of a payment on a layaway: it still has a balance, or it was just completed. */
+  protected readonly layawayReceipt = signal<Sale | null>(null);
   protected readonly activeLine = signal<SaleLine | null>(null);
   protected readonly discountLine = signal<SaleLine | null>(null);
   protected readonly weightVariant = signal<PosVariant | null>(null);
@@ -482,7 +537,11 @@ export class PosPage implements OnInit, OnDestroy {
       this.receiptOpen() ||
       this.parkOpen() ||
       this.parkedOpen() ||
-      this.splitOpen(),
+      this.splitOpen() ||
+      this.layawaysOpen() ||
+      this.layawayPayOpen() ||
+      this.layawayCancelOpen() ||
+      this.layawayReceiptOpen(),
   );
 
   constructor() {
@@ -573,10 +632,62 @@ export class PosPage implements OnInit, OnDestroy {
     this.checkoutOpen.set(true);
   }
 
+  /** A layaway needs a customer: the finder opens; the cashier pays again once one is chosen. */
+  protected chooseCustomerFromCheckout(): void {
+    this.checkoutOpen.set(false);
+    this.customerOpen.set(true);
+  }
+
   protected onCompleted(_sale: Sale): void {
     this.search()?.refresh(); // the stock shown in the catalog changed
     this.autoPrint.set(readPrintFlag());
     this.receiptOpen.set(true);
+  }
+
+  // ---- layaways (PAG-03) ---------------------------------------------------------------------------------------------
+
+  protected onLayawayAction(a: LayawayAction): void {
+    this.layawaySale.set(a.sale);
+    if (a.kind === 'pay') this.layawayPayOpen.set(true);
+    else this.layawayCancelOpen.set(true);
+  }
+
+  /** A payment was taken: its receipt shows the new balance, or the ticket when it completed the sale. */
+  protected onLayawayPaid(sale: Sale): void {
+    this.layawaySale.set(null);
+    if (sale.status === 'COMPLETED') this.search()?.refresh(); // the reserved stock left the shelf
+    this.layawayReceipt.set(sale);
+    this.autoPrint.set(readPrintFlag());
+    this.layawayReceiptOpen.set(true);
+    void this.cash.refresh();
+  }
+
+  protected onLayawayCancelled(): void {
+    this.layawaySale.set(null);
+    this.search()?.refresh(); // the reservation was released
+    void this.cash.refresh();
+    this.toast.add({
+      severity: 'success',
+      summary: this.i18n.translate('pos.layawayCancel.done'),
+      life: 4000,
+    });
+  }
+
+  /** The layaway changed at another register (412): read it again, so the next attempt carries its version. */
+  protected async reloadLayaway(id: string): Promise<void> {
+    try {
+      const s = await firstValueFrom(this.sales.get(id));
+      if (this.layawaySale()?.id !== id) return;
+      if (s.status === 'PARTIALLY_PAID') {
+        this.layawaySale.set(s);
+        return;
+      }
+    } catch {
+      /* unreadable: closed below */
+    }
+    this.layawayPayOpen.set(false);
+    this.layawayCancelOpen.set(false);
+    this.layawaySale.set(null);
   }
 
   protected async newSale(): Promise<void> {

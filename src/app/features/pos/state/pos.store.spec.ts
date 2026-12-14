@@ -55,6 +55,7 @@ describe('PosStore', () => {
       get: vi.fn(() => of(sale({ version: 7 }))),
       addLine: vi.fn((_id: string, v: number) => of(sale({ version: v + 1 }))),
       complete: vi.fn(),
+      startLayaway: vi.fn(),
       updateLine: vi.fn(),
     };
     pos = { lookup: vi.fn() };
@@ -429,6 +430,45 @@ describe('PosStore', () => {
       const keys = sales['split'].mock.calls.map((c: unknown[]) => c[3]);
       expect(keys[0]).toBe(keys[1]);
       expect(keys[2]).not.toBe(keys[1]);
+    });
+  });
+
+  describe('layaway (PAG-03)', () => {
+    const deposit = {
+      payments: [{ id: 'p', method_id: 'm', amount: '3000.0000' }],
+      expires_at: null,
+    };
+
+    it('starts with If-Match, clears the screen and shows the deposit receipt', async () => {
+      await store.addVariant(variant);
+      sales['startLayaway'].mockReturnValue(
+        of(sale({ status: 'PARTIALLY_PAID', layaway_balance: '8900.0000', version: 3 })),
+      );
+      const started = await store.startLayaway(deposit);
+      expect(started.status).toBe('PARTIALLY_PAID');
+      const [id, version, body, key] = sales['startLayaway'].mock.calls[0];
+      expect([id, version, body]).toEqual(['s1', 2, deposit]);
+      expect(typeof key).toBe('string');
+      expect(store.sale()).toBeNull();
+      expect(store.completed()?.status).toBe('PARTIALLY_PAID');
+      expect(sessionStorage.getItem('openpos.pos.sale')).toBeNull();
+    });
+
+    it('keeps the key while the outcome is unknown, renews it after a definite answer', async () => {
+      await store.addVariant(variant);
+      sales['startLayaway'].mockReturnValue(throwError(() => new ApiError({ status: 503 })));
+      await expect(store.startLayaway(deposit)).rejects.toBeDefined();
+      await expect(store.startLayaway(deposit)).rejects.toBeDefined();
+      sales['startLayaway'].mockReturnValue(
+        throwError(() => new ApiError({ status: 422, code: 'DEPOSIT_TOO_LOW' })),
+      );
+      await expect(store.startLayaway(deposit)).rejects.toBeDefined();
+      await expect(store.startLayaway(deposit)).rejects.toBeDefined();
+      const keys = sales['startLayaway'].mock.calls.map((c) => c[3]);
+      expect(keys[1]).toBe(keys[0]);
+      expect(keys[2]).toBe(keys[0]);
+      expect(keys[3]).not.toBe(keys[2]);
+      expect(store.sale()?.id).toBe('s1'); // still on screen
     });
   });
 });

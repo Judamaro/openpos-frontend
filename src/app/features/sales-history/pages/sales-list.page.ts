@@ -205,7 +205,9 @@ const dateRange = (g: AbstractControl): ValidationErrors | null => {
         <ng-template #body let-s>
           <tr [attr.data-testid]="'sale-row-' + s.ticket_number">
             <td [attr.data-label]="'salesHistory.cols.ticket' | transloco">
-              <a [routerLink]="['/sales', s.id]" data-testid="sale-link">{{ s.ticket_number }}</a>
+              <a [routerLink]="['/sales', s.id]" data-testid="sale-link">{{
+                s.ticket_number ?? ('salesHistory.layaway' | transloco)
+              }}</a>
             </td>
             <td [attr.data-label]="'salesHistory.cols.date' | transloco">
               {{ s.completed_at | dateTz }}
