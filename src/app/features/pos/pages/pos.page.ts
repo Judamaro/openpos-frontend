@@ -556,7 +556,7 @@ export class PosPage implements OnInit, OnDestroy {
       untracked(() => {
         if (done && !this.receiptOpen()) {
           this.checkoutOpen.set(false);
-          this.receiptOpen.set(true);
+          this.onCompleted(done);
         }
       });
     });
@@ -652,7 +652,9 @@ export class PosPage implements OnInit, OnDestroy {
     this.customerOpen.set(true);
   }
 
+  /** The receipt of the sale just completed (or layaway just started); handed over once, whichever path comes first. */
   protected onCompleted(_sale: Sale): void {
+    if (this.receiptOpen()) return;
     this.search()?.refresh(); // the stock shown in the catalog changed
     this.autoPrint.set(readPrintFlag());
     this.receiptOpen.set(true);
@@ -714,6 +716,11 @@ export class PosPage implements OnInit, OnDestroy {
     if (s.status === 'COMPLETED') {
       // Paid off (maybe by this very payment): its ticket is shown, as after an acknowledged payment.
       this.onLayawayPaid(s);
+      return;
+    }
+    if (s.status === 'CANCELLED') {
+      // Cancelled (maybe by this very request): cash and catalog are refreshed as after an acknowledged one.
+      this.onLayawayCancelled();
       return;
     }
     this.toast.add({

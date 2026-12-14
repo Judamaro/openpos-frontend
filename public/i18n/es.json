@@ -1742,7 +1742,8 @@
       "reason": "Motivo",
       "confirm": "Cancelar separado",
       "done": "Separado cancelado: se liberó la reserva.",
-      "creditUnavailable": "El medio de saldo a favor ya no está disponible: elige de nuevo cómo devolver lo pagado."
+      "creditUnavailable": "El medio de saldo a favor ya no está disponible: elige de nuevo cómo devolver lo pagado.",
+      "unresolved": "No se supo si la cancelación anterior se registró: confirma de nuevo con los mismos datos (no se devolverá dos veces)."
     }
   },
   "receipt": {

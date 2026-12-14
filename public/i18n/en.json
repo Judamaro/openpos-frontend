@@ -1742,7 +1742,8 @@
       "reason": "Reason",
       "confirm": "Cancel layaway",
       "done": "Layaway cancelled: the reservation was released.",
-      "creditUnavailable": "The store credit method is no longer available: choose again how to refund what was paid."
+      "creditUnavailable": "The store credit method is no longer available: choose again how to refund what was paid.",
+      "unresolved": "It is not known whether the previous cancellation was recorded: confirm again with the same data (it will not be refunded twice)."
     }
   },
   "receipt": {

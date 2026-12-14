@@ -34,6 +34,7 @@ import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
 import { MoneyInputComponent } from '@shared/ui/money-input/money-input.component';
 import { addDecimals, compareDecimals, fromBig, isZero, toBig } from '@shared/util/decimal';
 import { looksLikePan } from '@shared/util/pan';
+import { isOutcomeUnknown } from '@shared/util/submit-attempt';
 import { uuid7 } from '@shared/util/uuid7';
 import { addDaysIso, dayInZone, zonedDayStartIso } from '@shared/util/zoned-time';
 import { PosDenomination, PosPaymentMethod } from '../data/models';
@@ -779,8 +780,10 @@ export class CheckoutDialogComponent {
     this.submitting.set(true);
     this.error.set(null);
     this.serverRowErrors.set({});
+    // The rows as sent: what is kept for a retry, whatever is typed while the answer is awaited.
+    const sent = this.drafts();
     try {
-      const payments = toPaymentRequests(this.drafts(), this.summary());
+      const payments = toPaymentRequests(sent, this.summary());
       const done = this.installment()
         ? await this.layaways.pay(sale, payments)
         : this.layaway()
@@ -792,14 +795,15 @@ export class CheckoutDialogComponent {
     } catch (e) {
       this.error.set(this.describe(e));
       if (this.installment()) {
-        if (outcomeUnknown(e)) {
-          this.unresolved.set(sale.id, { version: sale.version, drafts: this.drafts() });
+        if (isOutcomeUnknown(e)) {
+          this.drafts.set(sent);
+          this.unresolved.set(sale.id, { version: sale.version, drafts: sent });
         } else {
           this.unresolved.delete(sale.id);
         }
         // A conflict, or an unknown outcome: the layaway is read again; if the payment went through, its new version
         // shows it (the page closes the dialog when it is no longer in progress).
-        if (isVersionConflict(e) || outcomeUnknown(e)) this.layawayChanged.emit(sale.id);
+        if (isVersionConflict(e) || isOutcomeUnknown(e)) this.layawayChanged.emit(sale.id);
       }
     } finally {
       this.submitting.set(false);
@@ -846,11 +850,6 @@ export class CheckoutDialogComponent {
   private minimumFromServer(minimum: string): void {
     if (this.drafts().length === 1) this.setAmount(0, minimum);
   }
-}
-
-/** No definite answer from the server (offline, 5xx): the request may or may not have been applied. */
-function outcomeUnknown(e: unknown): boolean {
-  return !isApiError(e) || e.status === 0 || e.status >= 500;
 }
 
 /** Preview request that mirrors the cart (explicit prices and discounts) to learn the cash rounding the server will apply. */

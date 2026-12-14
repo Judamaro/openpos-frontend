@@ -25,6 +25,7 @@ import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { Sale } from '@shared/sales/sale.models';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
 import { sumDecimals } from '@shared/util/decimal';
+import { isOutcomeUnknown } from '@shared/util/submit-attempt';
 import { PosPaymentMethod } from '../data/models';
 import { PosApi } from '../data/pos.api';
 import { LayawayService } from '../state/layaway.service';
@@ -233,6 +234,14 @@ export class LayawayCancelDialogComponent {
   });
 
   private opening = 0;
+  /**
+   * A cancellation whose outcome is unknown, per layaway: reason and refund come back when the dialog is opened again
+   * for the same version, so confirming again repeats the same request (same Idempotency-Key) and never refunds twice.
+   */
+  private readonly unresolved = new Map<
+    string,
+    { version: number; reason: string; refund: 'CASH' | 'STORE_CREDIT' }
+  >();
 
   constructor() {
     effect(() => {
@@ -246,9 +255,12 @@ export class LayawayCancelDialogComponent {
 
   private async open(): Promise<void> {
     const opening = ++this.opening;
-    this.error.set(null);
-    this.reason.set('');
-    this.refund.set('CASH');
+    const s = this.sale();
+    const pending = s ? this.unresolved.get(s.id) : undefined;
+    const resume = s && pending?.version === s.version ? pending : null;
+    this.error.set(resume ? this.i18n.translate('pos.layawayCancel.unresolved') : null);
+    this.reason.set(resume?.reason ?? '');
+    this.refund.set(resume?.refund ?? 'CASH');
     this.methods.set([]); // the previous list is not offered while this one loads
     const methods = await firstValueFrom(this.api.paymentMethods(this.auth.branchId())).catch(
       () => [],
@@ -269,16 +281,21 @@ export class LayawayCancelDialogComponent {
     }
     this.submitting.set(true);
     this.error.set(null);
+    const refund = this.refund();
     try {
       const done = await this.layaways.cancel(s, {
         reason,
         ...(credit ? { refund_method_id: credit.id } : {}),
       });
+      this.unresolved.delete(s.id);
       this.visible.set(false);
       this.cancelled.emit(done);
     } catch (e) {
       this.error.set(apiErrorMessage(this.i18n, e));
-      if (isVersionConflict(e)) this.changed.emit(s.id);
+      if (isOutcomeUnknown(e)) this.unresolved.set(s.id, { version: s.version, reason, refund });
+      else this.unresolved.delete(s.id);
+      // A conflict or an unknown outcome: the page reads the layaway back (it may already be cancelled).
+      if (isVersionConflict(e) || isOutcomeUnknown(e)) this.changed.emit(s.id);
     } finally {
       this.submitting.set(false);
     }
