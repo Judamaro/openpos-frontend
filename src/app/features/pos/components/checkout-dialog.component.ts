@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   model,
   output,
   signal,
@@ -18,19 +19,24 @@ import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
+import { SelectButtonModule } from 'primeng/selectbutton';
+import Big from 'big.js';
 import { firstValueFrom } from 'rxjs';
 import { isApiError } from '@core/api/problem';
 import { AuthStore } from '@core/auth/auth.store';
-import { apiErrorMessage } from '@shared/forms/api-error-message';
-import { MoneyPipe } from '@shared/pipes/money.pipe';
+import { BusinessSettingsStore } from '@core/settings/business-settings.store';
+import { apiErrorMessage, isVersionConflict } from '@shared/forms/api-error-message';
+import { MoneyPipe, formatMoney } from '@shared/pipes/money.pipe';
 import { BRAND_LABELS } from '@shared/sales/card-label';
 import { CARD_BRANDS, CardBrand, Sale } from '@shared/sales/sale.models';
 import { SalesApi } from '@shared/sales/sales.api';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
 import { MoneyInputComponent } from '@shared/ui/money-input/money-input.component';
-import { addDecimals, compareDecimals, isZero } from '@shared/util/decimal';
+import { addDecimals, compareDecimals, fromBig, isZero, toBig } from '@shared/util/decimal';
 import { looksLikePan } from '@shared/util/pan';
+import { isOutcomeUnknown } from '@shared/util/submit-attempt';
 import { uuid7 } from '@shared/util/uuid7';
+import { addDaysIso, dayInZone, zonedDayStartIso } from '@shared/util/zoned-time';
 import { PosDenomination, PosPaymentMethod } from '../data/models';
 import { PosApi } from '../data/pos.api';
 import {
@@ -41,15 +47,28 @@ import {
   summarizePayments,
   suggestedAmount,
   toPaymentRequests,
+  validateInstallment,
   validatePayments,
 } from '../data/payments-math';
 import { readPrintFlag, writePrintFlag } from '../data/print-flag';
+import { LayawayService } from '../state/layaway.service';
 import { PosStore } from '../state/pos.store';
+
+/** Backend `LayawayRules.MaxDays`: the furthest expiry of a layaway. */
+const LAYAWAY_MAX_DAYS = 365;
+
+export type CheckoutMode = 'sale' | 'layaway';
 
 /**
  * PAG-01/02/05 checkout: mixed payments (up to 5), cash with the amount handed over and the change, quick bill buttons,
  * reference for card/transfer (rejected on the client when it looks like a card number). Completes the sale with
  * `If-Match` + `Idempotency-Key` through `PosStore.complete`.
+ *
+ * PAG-03: in "layaway" mode the payments are a deposit that leaves a balance (`PosStore.startLayaway`): it needs an
+ * identified customer, no store credit, and at least the minimum deposit (checked by the server, DEPOSIT_TOO_LOW; shown
+ * beforehand when the cashier can read the sales settings). The expiry is optional (today + `layaway_days` by default).
+ * With `payFor` set the dialog takes a payment on that layaway instead (`LayawayService.pay`): it may leave a balance,
+ * and the one that reaches it completes the sale.
  */
 @Component({
   selector: 'app-checkout-dialog',
@@ -62,6 +81,7 @@ import { PosStore } from '../state/pos.store';
     InputTextModule,
     MessageModule,
     SelectModule,
+    SelectButtonModule,
     MoneyInputComponent,
     MoneyPipe,
   ],
@@ -76,13 +96,73 @@ import { PosStore } from '../state/pos.store';
       [breakpoints]="breakpoints"
       data-testid="checkout-dialog"
     >
-      @if (store.sale(); as sale) {
+      @if (target(); as sale) {
         <form class="form-stack" (ngSubmit)="confirm()" novalidate>
+          @if (installment()) {
+            <div class="layaway-info" data-testid="checkout-layaway-info">
+              <span>{{ sale.customer?.display_name }}</span>
+              <span>
+                {{ 'pos.layaway.total' | transloco }} {{ sale.total | money }} ·
+                {{ 'pos.layaway.paid' | transloco }} {{ sale.paid_total | money }}
+              </span>
+            </div>
+          } @else {
+            <p-selectbutton
+              [options]="modeOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [allowEmpty]="false"
+              [ngModel]="mode()"
+              (ngModelChange)="setMode($event)"
+              [ngModelOptions]="{ standalone: true }"
+              [disabled]="submitting()"
+              [ariaLabel]="'pos.layaway.mode' | transloco"
+              data-testid="checkout-mode"
+            />
+          }
           <div class="due">
-            <span>{{ 'pos.checkout.total' | transloco }}</span>
-            <strong data-testid="checkout-total">{{ sale.total | money }}</strong>
+            <span>{{
+              (installment() ? 'pos.layaway.balance' : 'pos.checkout.total') | transloco
+            }}</span>
+            <strong data-testid="checkout-total">{{ due() | money }}</strong>
           </div>
-          @if (roundingShown()) {
+          @if (layaway()) {
+            @if (!store.hasCustomer()) {
+              <p-message severity="warn" data-testid="checkout-layaway-customer">
+                <span>{{ 'pos.layaway.customerRequired' | transloco }}</span>
+                <p-button
+                  type="button"
+                  size="small"
+                  [text]="true"
+                  icon="pi pi-user"
+                  [label]="'pos.layaway.chooseCustomer' | transloco"
+                  data-testid="checkout-layaway-choose-customer"
+                  (onClick)="chooseCustomer.emit()"
+                />
+              </p-message>
+            }
+            @if (minimumDeposit(); as min) {
+              <div class="rounding" data-testid="checkout-layaway-minimum">
+                {{ 'pos.layaway.minimum' | transloco: { percent: minPercent() } }}:
+                <strong>{{ min | money }}</strong>
+              </div>
+            }
+            <div class="form-field expiry">
+              <label for="layaway-expiry">{{ 'pos.layaway.expiry' | transloco }}</label>
+              <input
+                pInputText
+                id="layaway-expiry"
+                type="date"
+                [min]="expiryMin()"
+                [max]="expiryMax()"
+                [ngModel]="expiry()"
+                (ngModelChange)="setExpiry($event)"
+                [ngModelOptions]="{ standalone: true }"
+                data-testid="checkout-layaway-expiry"
+              />
+              <small class="hint">{{ 'pos.layaway.expiryHint' | transloco }}</small>
+            </div>
+          } @else if (roundingShown() && !installment()) {
             <div class="rounding" data-testid="checkout-rounding">
               {{ 'pos.checkout.rounding' | transloco }}: {{ adjustment() | money }} ·
               {{ 'pos.checkout.payable' | transloco }}
@@ -95,7 +175,7 @@ import { PosStore } from '../state/pos.store';
           }
 
           <div class="methods" role="group" [attr.aria-label]="'pos.checkout.methods' | transloco">
-            @for (m of methods(); track m.id) {
+            @for (m of usableMethods(); track m.id) {
               <p-button
                 type="button"
                 [label]="m.name"
@@ -229,15 +309,31 @@ import { PosStore } from '../state/pos.store';
           </ul>
 
           <dl class="summary" data-testid="checkout-summary">
-            <div>
-              <dt>{{ 'pos.checkout.remaining' | transloco }}</dt>
-              <dd data-testid="checkout-remaining">{{ summary().remaining | money }}</dd>
-            </div>
-            <div class="change">
-              <dt>{{ 'pos.checkout.change' | transloco }}</dt>
-              <dd data-testid="checkout-change">{{ summary().change | money }}</dd>
-            </div>
+            @if (layaway()) {
+              <div>
+                <dt>{{ 'pos.layaway.deposit' | transloco }}</dt>
+                <dd data-testid="checkout-deposit">{{ deposit() | money }}</dd>
+              </div>
+              <div class="change">
+                <dt>{{ 'pos.layaway.balance' | transloco }}</dt>
+                <dd data-testid="checkout-balance">{{ summary().remaining | money }}</dd>
+              </div>
+            } @else {
+              <div>
+                <dt>{{ 'pos.checkout.remaining' | transloco }}</dt>
+                <dd data-testid="checkout-remaining">{{ summary().remaining | money }}</dd>
+              </div>
+              <div class="change">
+                <dt>{{ 'pos.checkout.change' | transloco }}</dt>
+                <dd data-testid="checkout-change">{{ summary().change | money }}</dd>
+              </div>
+            }
           </dl>
+          @if (layaway() && issue() === 'fullyPaid') {
+            <small class="hint" data-testid="checkout-layaway-fully-paid">{{
+              'pos.layaway.fullyPaid' | transloco
+            }}</small>
+          }
 
           <label class="print" for="pos-print">
             <p-checkbox
@@ -262,8 +358,8 @@ import { PosStore } from '../state/pos.store';
             />
             <p-button
               type="submit"
-              icon="pi pi-check"
-              [label]="'pos.checkout.confirm' | transloco"
+              [icon]="layaway() ? 'pi pi-bookmark' : 'pi pi-check'"
+              [label]="(layaway() ? 'pos.layaway.confirm' : 'pos.checkout.confirm') | transloco"
               [disabled]="!!issue() || submitting()"
               [loading]="submitting()"
               data-testid="checkout-confirm"
@@ -287,6 +383,18 @@ import { PosStore } from '../state/pos.store';
     .rounding {
       color: var(--p-text-muted-color);
       font-size: 0.9rem;
+    }
+    .layaway-info {
+      display: flex;
+      flex-direction: column;
+      color: var(--p-text-muted-color);
+    }
+    .layaway-info span:first-child {
+      color: var(--p-text-color);
+      font-weight: 600;
+    }
+    .expiry input {
+      max-width: 12rem;
     }
     .methods {
       display: flex;
@@ -370,11 +478,19 @@ export class CheckoutDialogComponent {
   private readonly api = inject(PosApi);
   private readonly sales = inject(SalesApi);
   private readonly auth = inject(AuthStore);
+  private readonly layaways = inject(LayawayService);
+  private readonly business = inject(BusinessSettingsStore);
   private readonly i18n = inject(TranslocoService);
 
   readonly visible = model(false);
-  /** The completed sale (the page shows its receipt). */
+  /** PAG-03: a layaway (PARTIALLY_PAID) to take a payment on, instead of the sale on screen. */
+  readonly payFor = input<Sale | null>(null);
+  /** The completed sale, or the layaway just started (the page shows its receipt). */
   readonly completed = output<Sale>();
+  /** A layaway needs an identified customer: the page closes this dialog and opens the customer finder. */
+  readonly chooseCustomer = output<void>();
+  /** The layaway of `payFor` changed meanwhile (412): the page reads it again; the payments typed are kept. */
+  readonly layawayChanged = output<string>();
 
   protected readonly breakpoints = DIALOG_BREAKPOINTS;
   protected readonly max = MAX_PAYMENTS;
@@ -388,9 +504,57 @@ export class CheckoutDialogComponent {
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
   private readonly serverRowErrors = signal<Record<number, string>>({});
-
+  protected readonly mode = signal<CheckoutMode>('sale');
+  /** A payment on an existing layaway (`payFor`). */
+  protected readonly installment = computed(() => !!this.payFor());
+  /** The sale being paid: the layaway of `payFor`, or the draft on screen. */
+  protected readonly target = computed(() => this.payFor() ?? this.store.sale());
+  /** What is due: the balance of a layaway, or the total of the sale. */
+  protected readonly due = computed(() => {
+    const t = this.target();
+    if (!t) return '0';
+    return this.installment() ? (t.layaway_balance ?? '0') : t.total;
+  });
+  protected readonly layaway = computed(() => this.mode() === 'layaway');
+  /** `YYYY-MM-DD` in the business timezone, or '' for the default expiry. */
+  protected readonly expiry = signal('');
+  /** `layaway_min_deposit_percent`, when the cashier can read the sales settings. */
+  protected readonly minPercent = signal<string | null>(null);
+  protected readonly modeOptions = computed(() => [
+    { value: 'sale' as const, label: this.i18n.translate('pos.layaway.modeSale') },
+    { value: 'layaway' as const, label: this.i18n.translate('pos.layaway.modeLayaway') },
+  ]);
+  /** A layaway is paid with money, never with store credit (METHOD_NOT_ALLOWED). */
+  protected readonly usableMethods = computed(() =>
+    this.layaway() || this.installment()
+      ? this.methods().filter((m) => m.kind !== 'STORE_CREDIT')
+      : this.methods(),
+  );
+  private readonly today = computed(() => dayInZone(this.business.timezone()));
+  protected readonly expiryMin = computed(() => addDaysIso(this.today(), 1) ?? '');
+  protected readonly expiryMax = computed(() => addDaysIso(this.today(), LAYAWAY_MAX_DAYS) ?? '');
+  /** What the deposit adds up to: what is paid, never the change (a deposit that leaves change covers the whole sale). */
+  protected readonly deposit = computed(() =>
+    fromBig(toBig(this.summary().nonCash).plus(toBig(this.summary().tendered))),
+  );
+  /** `total x percent / 100`, rounded half away from zero to the currency (backend `LayawayRules.MinimumDeposit`). */
+  protected readonly minimumDeposit = computed(() => {
+    const percent = this.minPercent();
+    const total = this.store.sale()?.total;
+    if (percent === null || !total || isZero(percent) || this.installment()) return null;
+    return fromBig(
+      toBig(total)
+        .times(toBig(percent))
+        .div(100)
+        .round(this.business.minorUnits(), Big.roundHalfUp),
+    );
+  });
+  /** A layaway takes no cash rounding here: the server applies it to the payment that completes it. */
+  private readonly rounding = computed(() =>
+    this.layaway() || this.installment() ? '0' : this.adjustment(),
+  );
   protected readonly summary = computed(() =>
-    summarizePayments(this.store.sale()?.total ?? '0', this.adjustment(), this.drafts()),
+    summarizePayments(this.due(), this.rounding(), this.drafts()),
   );
   protected readonly roundingShown = computed(
     () => !isZero(this.adjustment()) && !this.drafts().some((d) => d.kind !== 'CASH'),
@@ -408,6 +572,15 @@ export class CheckoutDialogComponent {
   );
   protected readonly issue = computed(() => {
     if (this.drafts().some((_, i) => this.panRow(i))) return 'reference';
+    if (this.installment()) {
+      if (this.drafts().some((d) => d.kind === 'STORE_CREDIT')) return 'method';
+      return validateInstallment(this.drafts(), this.summary(), 'payment');
+    }
+    if (this.layaway()) {
+      if (!this.store.hasCustomer()) return 'customer';
+      if (this.drafts().some((d) => d.kind === 'STORE_CREDIT')) return 'method';
+      return validateInstallment(this.drafts(), this.summary(), 'deposit');
+    }
     return validatePayments(this.drafts(), this.summary());
   });
 
@@ -415,13 +588,21 @@ export class CheckoutDialogComponent {
   private openedFor: string | null = null;
   /** Identifies one opening: bumped on every open and close, so a slow load of an earlier opening is discarded. */
   private opening = 0;
+  /** The sale of the previous opening. */
+  private lastSale: string | null = null;
+  /**
+   * A payment on a layaway whose outcome is unknown (network failure, 5xx): its rows (and their ids) come back when the
+   * dialog is opened again for the same version of that layaway, so confirming again is the same attempt (same
+   * Idempotency-Key) and can never charge twice. Cleared once the server gives a definite answer.
+   */
+  private readonly unresolved = new Map<string, { version: number; drafts: PaymentDraft[] }>();
 
   constructor() {
     // The payments belong to the sale the dialog was opened for: if another one takes its place (e.g. a conflict
     // reload finds the bill was split and the next bill comes up), the dialog closes and is opened again for it.
     effect(() => {
       const visible = this.visible();
-      const id = this.store.sale()?.id ?? null;
+      const id = this.target()?.id ?? null;
       untracked(() => {
         if (!visible) {
           this.openedFor = null;
@@ -436,8 +617,9 @@ export class CheckoutDialogComponent {
   }
 
   private async open(): Promise<void> {
-    const sale = this.store.sale();
+    const sale = this.target();
     if (!sale) return;
+    const installment = this.installment();
     this.openedFor = sale.id;
     const opening = ++this.opening;
     this.error.set(null);
@@ -445,29 +627,68 @@ export class CheckoutDialogComponent {
     this.drafts.set([]);
     this.methods.set([]); // nothing from an earlier opening can be used while this one loads
     this.adjustment.set('0.0000');
-    const [methods, denominations, preview] = await Promise.all([
+    // Reopened for the same sale (e.g. after choosing the customer a layaway needs): the cashier's choice stays.
+    if (sale.id !== this.lastSale) {
+      this.mode.set('sale');
+      this.expiry.set('');
+    }
+    this.lastSale = sale.id;
+    const canReadSettings = !installment && this.auth.hasPermission('settings.payments.manage');
+    const [methods, denominations, preview, settings] = await Promise.all([
       firstValueFrom(this.api.paymentMethods(this.auth.branchId())).catch(() => []),
       firstValueFrom(this.api.denominations(sale.currency)).catch(() => []),
-      firstValueFrom(this.sales.previewPricing(previewRequest(sale))).catch(() => null),
+      installment
+        ? null
+        : firstValueFrom(this.sales.previewPricing(previewRequest(sale))).catch(() => null),
+      canReadSettings ? firstValueFrom(this.sales.settings()).catch(() => null) : null,
     ]);
     if (opening !== this.opening) return; // closed or opened again meanwhile: this data is for another sale
     this.methods.set(methods.filter((m) => !m.plugin_provider));
     this.denominations.set(denominations);
     if (preview) this.adjustment.set(preview.cash_rounding_adjustment);
-    // Cash first, for exactly what is due: Enter completes the most common sale.
+    this.minPercent.set(settings?.layaway_min_deposit_percent ?? null);
+    const pending = this.unresolved.get(sale.id);
+    if (installment && pending?.version === sale.version) {
+      this.drafts.set(pending.drafts);
+      this.error.set(this.i18n.translate('pos.layaway.unresolved'));
+      return;
+    }
+    this.prefill();
+  }
+
+  /** Cash first, for exactly what is due (Enter completes the most common sale), or for the minimum deposit. */
+  private prefill(): void {
     const cash = this.methods().find((m) => m.kind === 'CASH');
     if (cash && this.drafts().length === 0) this.addRow(cash);
+  }
+
+  protected setMode(mode: CheckoutMode): void {
+    if (mode === this.mode() || this.submitting()) return;
+    this.mode.set(mode);
+    this.error.set(null);
+    this.serverRowErrors.set({});
+    this.drafts.set([]);
+    this.prefill();
+  }
+
+  protected setExpiry(value: string): void {
+    this.expiry.set(value ?? '');
+    this.error.set(null);
   }
 
   protected addRow(m: PosPaymentMethod): void {
     if (this.drafts().length >= MAX_PAYMENTS) return;
     const first = this.drafts().length === 0;
-    const total = this.store.sale()?.total ?? '0';
-    const amount = first
-      ? m.kind === 'CASH'
-        ? addDecimals(total, this.adjustment())
-        : total
-      : suggestedAmount(this.summary());
+    const total = this.due();
+    const amount = this.layaway()
+      ? first
+        ? this.minimumDeposit()
+        : null
+      : first
+        ? m.kind === 'CASH'
+          ? addDecimals(total, this.rounding())
+          : total
+        : suggestedAmount(this.summary());
     this.drafts.update((l) => [
       ...l,
       {
@@ -519,7 +740,7 @@ export class CheckoutDialogComponent {
   /** What this cash row would need to be exact: the due amount minus what the other cash rows hand over. */
   protected exactFor(i: number): string {
     const others = this.drafts().filter((d, idx) => idx !== i && d.kind === 'CASH');
-    const s = summarizePayments(this.store.sale()?.total ?? '0', this.adjustment(), [
+    const s = summarizePayments(this.due(), this.rounding(), [
       ...this.drafts().filter((d) => d.kind !== 'CASH'),
       ...others,
     ]);
@@ -554,27 +775,62 @@ export class CheckoutDialogComponent {
 
   protected async confirm(): Promise<void> {
     if (this.issue() || this.submitting()) return;
-    const sale = this.store.sale();
+    const sale = this.target();
     if (!sale || sale.id !== this.openedFor) return;
     this.submitting.set(true);
     this.error.set(null);
     this.serverRowErrors.set({});
+    // The rows as sent: what is kept for a retry, whatever is typed while the answer is awaited.
+    const sent = this.drafts();
     try {
-      const done = await this.store.complete({
-        payments: toPaymentRequests(this.drafts(), this.summary()),
-        print: this.print(),
-      });
+      const payments = toPaymentRequests(sent, this.summary());
+      const done = this.installment()
+        ? await this.layaways.pay(sale, payments)
+        : this.layaway()
+          ? await this.store.startLayaway({ payments, expires_at: this.expiresAt() })
+          : await this.store.complete({ payments, print: this.print() });
+      this.unresolved.delete(sale.id);
       this.visible.set(false);
       this.completed.emit(done);
     } catch (e) {
       this.error.set(this.describe(e));
+      if (this.installment()) {
+        if (isOutcomeUnknown(e)) {
+          this.drafts.set(sent);
+          this.unresolved.set(sale.id, { version: sale.version, drafts: sent });
+        } else {
+          this.unresolved.delete(sale.id);
+        }
+        // A conflict, or an unknown outcome: the layaway is read again; if the payment went through, its new version
+        // shows it (the page closes the dialog when it is no longer in progress).
+        if (isVersionConflict(e) || isOutcomeUnknown(e)) this.layawayChanged.emit(sale.id);
+      }
     } finally {
       this.submitting.set(false);
     }
   }
 
+  /** The layaway lasts the whole chosen day (until one second before the next, in the business timezone); null for the default. */
+  private expiresAt(): string | null {
+    const day = this.expiry();
+    const next = day ? zonedDayStartIso(day, this.business.timezone(), 1) : null;
+    return next ? new Date(Date.parse(next) - 1000).toISOString() : null;
+  }
+
   private describe(e: unknown): string {
     if (isApiError(e)) {
+      if (e.code === 'DEPOSIT_TOO_LOW') {
+        const minimum = e.extra<string>('minimum');
+        if (minimum) this.minimumFromServer(minimum);
+        return this.i18n.translate('pos.layaway.depositTooLow', {
+          minimum: formatMoney(
+            minimum,
+            this.business.currency(),
+            this.business.minorUnits(),
+            this.business.locale(),
+          ),
+        });
+      }
       const rows: Record<number, string> = {};
       for (const f of e.fieldErrors) {
         const m = /^payments\[(\d+)\]/.exec(f.field ?? '');
@@ -588,6 +844,11 @@ export class CheckoutDialogComponent {
       }
     }
     return apiErrorMessage(this.i18n, e);
+  }
+
+  /** The server told the minimum deposit: the first payment row is set to it so the cashier only has to confirm. */
+  private minimumFromServer(minimum: string): void {
+    if (this.drafts().length === 1) this.setAmount(0, minimum);
   }
 }
 

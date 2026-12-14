@@ -28,7 +28,10 @@ import { SalesApi } from '@shared/sales/sales.api';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
 import { isZero } from '@shared/util/decimal';
 
-/** TIC-01: the completed sale's ticket on screen, `window.print()` + print-status, and "Nueva venta". */
+/**
+ * TIC-01: the completed sale's ticket on screen, `window.print()` + print-status, and "Nueva venta". Also the receipt of
+ * a layaway (PAG-03): its deposit or a later payment, with what is left to pay.
+ */
 @Component({
   selector: 'app-receipt-dialog',
   imports: [TranslocoPipe, ButtonModule, DialogModule, MessageModule, MoneyPipe, ReceiptComponent],
@@ -39,7 +42,7 @@ import { isZero } from '@shared/util/decimal';
       [modal]="true"
       [closable]="false"
       [closeOnEscape]="false"
-      [header]="'pos.receipt.title' | transloco"
+      [header]="title() | transloco"
       [style]="{ width: '26rem' }"
       [breakpoints]="breakpoints"
       data-testid="receipt-dialog"
@@ -86,8 +89,8 @@ import { isZero } from '@shared/util/decimal';
           />
           <p-button
             type="button"
-            icon="pi pi-plus"
-            [label]="'pos.receipt.newSale' | transloco"
+            [icon]="doneIcon()"
+            [label]="doneLabel() | transloco"
             data-testid="receipt-new-sale"
             (onClick)="newSale.emit()"
           />
@@ -128,6 +131,9 @@ export class ReceiptDialogComponent {
   readonly sale = input<Sale | null>(null);
   /** Print as soon as the ticket is rendered (the cashier ticked "Imprimir ticket"). */
   readonly autoPrint = input(false);
+  /** The action that closes the dialog: "Nueva venta" at the till, "Cerrar" for a layaway paid from its list. */
+  readonly doneLabel = input('pos.receipt.newSale');
+  readonly doneIcon = input('pi pi-plus');
   readonly newSale = output<void>();
 
   protected readonly breakpoints = DIALOG_BREAKPOINTS;
@@ -137,6 +143,11 @@ export class ReceiptDialogComponent {
   /** The direct printer failed: offer the browser dialog so the ticket can still be printed. */
   protected readonly directFailed = signal(false);
   protected readonly isZero = isZero;
+  /** The receipt of a deposit or of a payment that leaves a balance is not a completed sale. */
+  protected readonly title = computed(() =>
+    this.sale()?.status === 'PARTIALLY_PAID' ? 'pos.receipt.layawayTitle' : 'pos.receipt.title',
+  );
+  private request = 0;
   private readonly width = computed(() => this.receipt()?.template?.paper_width ?? 80);
 
   constructor() {
@@ -147,22 +158,27 @@ export class ReceiptDialogComponent {
     });
   }
 
+  /** A late answer for a sale that is no longer shown (closed, then another one opened) is discarded. */
   private async load(s: Sale): Promise<void> {
+    const req = ++this.request;
+    const current = () => req === this.request && this.visible() && this.sale()?.id === s.id;
     this.receipt.set(null);
     this.error.set(null);
     this.directFailed.set(false);
     try {
-      this.receipt.set(await firstValueFrom(this.sales.receipt(s.id)));
-      if (this.autoPrint()) setTimeout(() => void this.print(), 150);
+      const doc = await firstValueFrom(this.sales.receipt(s.id));
+      if (!current()) return;
+      this.receipt.set(doc);
+      if (this.autoPrint()) setTimeout(() => current() && void this.print(), 150);
     } catch (e) {
-      this.error.set(apiErrorMessage(this.i18n, e));
+      if (current()) this.error.set(apiErrorMessage(this.i18n, e));
     }
   }
 
   protected async print(): Promise<void> {
     const el = this.paper()?.nativeElement.querySelector<HTMLElement>('.rcpt');
     const s = this.sale();
-    if (!el || !s || this.printing()) return;
+    if (!el || !s || this.printing() || this.receipt()?.sale_id !== s.id) return;
     this.printing.set(true);
     const outcome = await this.printer.print(s.id, el, this.width());
     this.printing.set(false);
@@ -172,7 +188,7 @@ export class ReceiptDialogComponent {
   protected async printInBrowser(): Promise<void> {
     const el = this.paper()?.nativeElement.querySelector<HTMLElement>('.rcpt');
     const s = this.sale();
-    if (!el || !s || this.printing()) return;
+    if (!el || !s || this.printing() || this.receipt()?.sale_id !== s.id) return;
     this.printing.set(true);
     const outcome = await this.printer.printInBrowser(s.id, el, this.width());
     this.printing.set(false);

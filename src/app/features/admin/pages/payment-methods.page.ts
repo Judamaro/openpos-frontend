@@ -9,12 +9,13 @@ import { apiErrorMessage } from '@shared/forms/api-error-message';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
 import { StatusTagComponent } from '@shared/ui/status-tag/status-tag.component';
+import { LayawaySettingsComponent } from '../components/layaway-settings.component';
 import { PaymentMethodDialogComponent } from '../components/payment-method-dialog.component';
 import { BranchesApi } from '../data/branches.api';
 import { Branch, PaymentMethod } from '../data/models';
 import { PaymentMethodsApi } from '../data/payment-methods.api';
 
-/** PAG-01: payment methods catalog. */
+/** PAG-01: payment methods catalog; PAG-03: the layaway rules below it. */
 @Component({
   selector: 'app-payment-methods-page',
   imports: [
@@ -26,6 +27,7 @@ import { PaymentMethodsApi } from '../data/payment-methods.api';
     PageHeaderComponent,
     StatusTagComponent,
     PaymentMethodDialogComponent,
+    LayawaySettingsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -101,6 +103,7 @@ import { PaymentMethodsApi } from '../data/payment-methods.api';
         ></ng-template>
       </p-table>
     </div>
+    <app-layaway-settings />
     <app-payment-method-dialog
       [(visible)]="dialogOpen"
       [method]="editing()"

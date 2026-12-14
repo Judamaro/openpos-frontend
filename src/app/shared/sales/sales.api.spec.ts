@@ -235,4 +235,39 @@ describe('sales api', () => {
     expect(typeof r.request.body.lines[0].quantity).toBe('string');
     r.flush({});
   });
+
+  it('layaway (PAG-03): start, payments and cancel send If-Match and an Idempotency-Key', () => {
+    const payments = [{ id: 'p1', method_id: 'm1', amount: '3000.0000' }];
+    api.startLayaway('s1', 3, { payments, expires_at: null }, 'ik-start').subscribe();
+    const start = http.expectOne(match('/sales/s1/layaway'));
+    expect(start.request.method).toBe('POST');
+    expect(start.request.headers.get('If-Match')).toBe('"3"');
+    expect(start.request.headers.get('Idempotency-Key')).toBe('ik-start');
+    expect(start.request.body).toEqual({ payments, expires_at: null });
+    start.flush({});
+
+    api.addLayawayPayments('s1', 4, payments, 'ik-pay').subscribe();
+    const pay = http.expectOne(match('/sales/s1/payments'));
+    expect(pay.request.headers.get('If-Match')).toBe('"4"');
+    expect(pay.request.headers.get('Idempotency-Key')).toBe('ik-pay');
+    expect(pay.request.body).toEqual({ payments });
+    pay.flush({});
+
+    api.cancelLayaway('s1', 5, { reason: 'x' }, 'ik-cancel').subscribe();
+    const cancel = http.expectOne(match('/sales/s1/cancel-layaway'));
+    expect(cancel.request.headers.get('If-Match')).toBe('"5"');
+    expect(cancel.request.headers.get('Idempotency-Key')).toBe('ik-cancel');
+    expect(cancel.request.body).toEqual({ reason: 'x' });
+    cancel.flush({});
+  });
+
+  it('sales settings: GET, and PATCH with the percent as a decimal string', () => {
+    api.settings().subscribe();
+    http.expectOne(match('/settings/sales')).flush({});
+    api.saveSettings({ layaway_min_deposit_percent: '25.00', layaway_days: 45 }).subscribe();
+    const r = http.expectOne(match('/settings/sales'));
+    expect(r.request.method).toBe('PATCH');
+    expect(r.request.body).toEqual({ layaway_min_deposit_percent: '25.00', layaway_days: 45 });
+    r.flush({});
+  });
 });

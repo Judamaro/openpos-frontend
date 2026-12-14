@@ -86,13 +86,11 @@ export type PaymentIssue =
   | 'last4'
   | 'insufficient'
   | 'overpaid'
-  | 'cashNotNeeded';
+  | 'cashNotNeeded'
+  | 'fullyPaid';
 
-/** Client-side validation mirroring `PaymentPlanner`; the server stays the authority. Returns the first issue or null. */
-export function validatePayments(
-  drafts: readonly PaymentDraft[],
-  summary: PaymentSummary,
-): PaymentIssue | null {
+/** The checks of each row, shared by a sale and a layaway. */
+function validateRows(drafts: readonly PaymentDraft[]): PaymentIssue | null {
   if (drafts.length === 0) return 'empty';
   if (drafts.length > MAX_PAYMENTS) return 'tooMany';
   for (const d of drafts) {
@@ -104,9 +102,37 @@ export function validatePayments(
     const last4 = d.kind === 'CARD' ? (d.last4 ?? '').trim() : '';
     if (last4 && !LAST4_PATTERN.test(last4)) return 'last4';
   }
+  return null;
+}
+
+/** Client-side validation mirroring `PaymentPlanner`; the server stays the authority. Returns the first issue or null. */
+export function validatePayments(
+  drafts: readonly PaymentDraft[],
+  summary: PaymentSummary,
+): PaymentIssue | null {
+  const row = validateRows(drafts);
+  if (row) return row;
   if (toBig(summary.overpaid).gt(0)) return 'overpaid';
   if (summary.hasCash && toBig(summary.cashDue).lte(0)) return 'cashNotNeeded';
   if (toBig(summary.remaining).gt(0)) return 'insufficient';
+  return null;
+}
+
+/**
+ * PAG-03, mirroring `PaymentPlanner.PlanInstallment`: payments on a layaway may leave a balance. A `deposit` (the one
+ * that starts the layaway) must leave one: covering the whole sale is a normal checkout (`fullyPaid`). A `payment`
+ * that reaches the balance completes the sale. The minimum deposit is checked by the server (DEPOSIT_TOO_LOW).
+ */
+export function validateInstallment(
+  drafts: readonly PaymentDraft[],
+  summary: PaymentSummary,
+  kind: 'deposit' | 'payment',
+): PaymentIssue | null {
+  const row = validateRows(drafts);
+  if (row) return row;
+  if (toBig(summary.overpaid).gt(0)) return 'overpaid';
+  if (summary.hasCash && toBig(summary.cashDue).lte(0)) return 'cashNotNeeded';
+  if (kind === 'deposit' && toBig(summary.remaining).lte(0)) return 'fullyPaid';
   return null;
 }
 

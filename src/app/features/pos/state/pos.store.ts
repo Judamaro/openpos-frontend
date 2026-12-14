@@ -15,10 +15,11 @@ import {
   Sale,
   SaleLine,
   SplitSaleRequest,
+  StartLayawayRequest,
   UpdateLineRequest,
 } from '@shared/sales/sale.models';
 import { SalesApi } from '@shared/sales/sales.api';
-import { SubmitAttempt } from '@shared/util/submit-attempt';
+import { SubmitAttempt, isOutcomeUnknown } from '@shared/util/submit-attempt';
 import { toFixedDecimal } from '@shared/util/decimal';
 import { CustomerSearchResult } from '@shared/customers/customer.models';
 import { PosVariant } from '../data/models';
@@ -105,7 +106,7 @@ export class PosStore {
   readonly sale = signal<Sale | null>(null);
   /** Customer chosen before the draft exists (sent in `POST /sales`). */
   readonly pendingCustomer = signal<PendingCustomer | null>(null);
-  /** Sale just completed: the page shows its receipt until "Nueva venta". */
+  /** Sale just completed (or a layaway just started): the page shows its receipt until "Nueva venta". */
   readonly completed = signal<Sale | null>(null);
   readonly selectedLineId = signal<string | null>(null);
   readonly pending = signal(0);
@@ -144,6 +145,8 @@ export class PosStore {
   private readonly createAttempt = new SubmitAttempt();
   private readonly completeAttempt = new SubmitAttempt();
   private completeFingerprint = '';
+  private readonly layawayAttempt = new SubmitAttempt();
+  private layawayFingerprint = '';
   private readonly splitAttempt = new SubmitAttempt();
   private splitFingerprint = '';
   /** Bumped each time `showSale` replaces what is on screen or `dropSale` clears it (not when a draft is created or edited). */
@@ -164,7 +167,14 @@ export class PosStore {
 
   private setSale(s: Sale): void {
     if (s.status !== 'DRAFT') {
+      const wasOnScreen = this.sale()?.id === s.id || readStoredSaleId() === s.id;
       this.dropSale();
+      // The charge or the deposit went through but its answer was lost (or the page reloaded): the sale already holds
+      // the customer's money and the stock, so its receipt is shown as if the answer had arrived.
+      if ((s.status === 'COMPLETED' || s.status === 'PARTIALLY_PAID') && wasOnScreen) {
+        this.pendingCustomer.set(null);
+        this.completed.set(s);
+      }
       // The split went through but its answer was lost (or the page reloaded): its bills are taken up from the parent.
       if (s.status === 'SPLIT' && s.split_into?.length) this.adoptSplit(s.split_into);
       return;
@@ -268,14 +278,18 @@ export class PosStore {
     });
   }
 
-  /** Re-reads the draft (after a 412 or a reload). */
+  /**
+   * Re-reads the draft (after a 412, or a charge or deposit whose outcome is unknown). Only a sale known to be gone (404)
+   * leaves the screen: one unreadable for now stays, with its stored id and the pending attempt's key, until a later read
+   * or retry settles it.
+   */
   async reload(): Promise<void> {
     const id = this.sale()?.id;
     if (!id) return;
     try {
       this.setSale(await firstValueFrom(this.sales.get(id)));
-    } catch {
-      this.dropSale();
+    } catch (e) {
+      if (isGone(e)) this.dropSale();
     }
   }
 
@@ -676,7 +690,44 @@ export class PosStore {
         return done;
       } catch (e) {
         this.completeAttempt.failed(e);
-        if (isVersionConflict(e)) await this.reload();
+        // Unknown outcome: the sale is read back at once. If the charge went through it is completed now, and
+        // `setSale` hands its ticket over (the checkout closes) before the cashier can edit or charge it again.
+        if (isVersionConflict(e) || isOutcomeUnknown(e)) await this.reload();
+        throw e;
+      }
+    });
+  }
+
+  /**
+   * PAG-03 `POST /sales/{id}/layaway` (If-Match + Idempotency-Key, kept like `complete`'s): the sale becomes a layaway
+   * with the deposit and leaves the screen; the page shows the deposit receipt (it has no ticket number yet). Errors
+   * propagate to the checkout dialog, which shows them inline.
+   */
+  startLayaway(request: StartLayawayRequest): Promise<Sale> {
+    return this.enqueue(async () => {
+      const sale = this.sale();
+      if (!sale) throw new Error('No sale in progress');
+      const fingerprint = `${sale.id}:${sale.version}:${JSON.stringify(request)}`;
+      if (fingerprint !== this.layawayFingerprint) {
+        this.layawayAttempt.reset();
+        this.layawayFingerprint = fingerprint;
+      }
+      const { key } = this.layawayAttempt.get();
+      try {
+        const started = await firstValueFrom(
+          this.sales.startLayaway(sale.id, sale.version, request, key),
+        );
+        this.layawayAttempt.reset();
+        this.layawayFingerprint = '';
+        this.dropSale();
+        this.pendingCustomer.set(null);
+        this.completed.set(started);
+        return started;
+      } catch (e) {
+        this.layawayAttempt.failed(e);
+        // Unknown outcome: the sale is read back at once. If the deposit went through it is a layaway now, and
+        // `setSale` hands its receipt over (the checkout closes) before the cashier can edit or charge it again.
+        if (isVersionConflict(e) || isOutcomeUnknown(e)) await this.reload();
         throw e;
       }
     });
@@ -696,6 +747,8 @@ export class PosStore {
     this.createAttempt.reset();
     this.completeAttempt.reset();
     this.completeFingerprint = '';
+    this.layawayAttempt.reset();
+    this.layawayFingerprint = '';
     this.splitAttempt.reset();
     this.splitFingerprint = '';
   }

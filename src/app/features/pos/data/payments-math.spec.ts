@@ -5,6 +5,7 @@ import {
   summarizePayments,
   suggestedAmount,
   toPaymentRequests,
+  validateInstallment,
   validatePayments,
 } from './payments-math';
 
@@ -145,5 +146,46 @@ describe('payments math', () => {
     expect(ok('42')).toBe('last4');
     expect(ok('12a4')).toBe('last4');
     expect(ok('12345')).toBe('last4');
+  });
+
+  describe('layaway installments (PAG-03)', () => {
+    it('a deposit below the total leaves a balance and sends the cash as handed over', () => {
+      const d = [draft({ amount: '30000' })];
+      const s = summarizePayments('100000.0000', '0.0000', d);
+      expect(s.remaining).toBe('70000.0000');
+      expect(validateInstallment(d, s, 'deposit')).toBeNull();
+      expect(validatePayments(d, s)).toBe('insufficient');
+      expect(toPaymentRequests(d, s)[0]).toEqual(
+        expect.objectContaining({ amount: '30000.0000', tendered_amount: '30000.0000' }),
+      );
+    });
+
+    it('a deposit that covers the whole sale is a normal checkout', () => {
+      const d = [draft({ amount: '100000' })];
+      const s = summarizePayments('100000.0000', '0.0000', d);
+      expect(validateInstallment(d, s, 'deposit')).toBe('fullyPaid');
+    });
+
+    it('a payment that reaches the balance completes, with change for the extra cash', () => {
+      const d = [draft({ amount: '50000' })];
+      const s = summarizePayments('40000.0000', '0.0000', d);
+      expect(s.change).toBe('10000.0000');
+      expect(validateInstallment(d, s, 'payment')).toBeNull();
+      expect(toPaymentRequests(d, s)[0]).toEqual(
+        expect.objectContaining({ amount: '40000.0000', tendered_amount: '50000.0000' }),
+      );
+    });
+
+    it('a partial payment is valid; a non-cash payment above the balance is not', () => {
+      const partial = [draft({ kind: 'CARD', amount: '1000' })];
+      expect(
+        validateInstallment(partial, summarizePayments('40000', '0', partial), 'payment'),
+      ).toBeNull();
+      const over = [draft({ kind: 'CARD', amount: '41000' })];
+      expect(validateInstallment(over, summarizePayments('40000', '0', over), 'payment')).toBe(
+        'overpaid',
+      );
+      expect(validateInstallment([], summarizePayments('40000', '0', []), 'payment')).toBe('empty');
+    });
   });
 });

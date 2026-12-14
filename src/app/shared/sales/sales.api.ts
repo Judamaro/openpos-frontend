@@ -9,12 +9,17 @@ import {
   CreateSaleRequest,
   DiscountReason,
   DiscountRequest,
+  PaymentRequest,
   PricingPreview,
   PricingPreviewRequest,
   PrintStatusRequest,
   ReceiptDocument,
+  CancelLayawayRequest,
   Sale,
   SaleSummary,
+  SalesSettings,
+  SalesSettingsRequest,
+  StartLayawayRequest,
   SplitSaleRequest,
   UpdateLineRequest,
   VoidReason,
@@ -171,6 +176,62 @@ export class SalesApi {
       ...QUIET,
       ...o,
     });
+  }
+
+  /**
+   * PAG-03 `POST /sales/{id}/layaway`: DRAFT -> PARTIALLY_PAID with a deposit (If-Match + Idempotency-Key). Needs an identified
+   * customer; reserves the stock and freezes the prices; no ticket number yet.
+   */
+  startLayaway(
+    id: string,
+    version: number,
+    body: StartLayawayRequest,
+    idempotencyKey: string,
+  ): Observable<Sale> {
+    return this.api.post<Sale>(`/sales/${id}/layaway`, body, { version, idempotencyKey, ...QUIET });
+  }
+
+  /**
+   * PAG-03 `POST /sales/{id}/payments`: payments on a layaway, at any register of its branch (If-Match + Idempotency-Key).
+   * When they reach the balance the sale comes back COMPLETED, with its ticket number.
+   */
+  addLayawayPayments(
+    id: string,
+    version: number,
+    payments: PaymentRequest[],
+    idempotencyKey: string,
+  ): Observable<Sale> {
+    return this.api.post<Sale>(
+      `/sales/${id}/payments`,
+      { payments },
+      { version, idempotencyKey, ...QUIET },
+    );
+  }
+
+  /** PAG-03 `POST /sales/{id}/cancel-layaway` (`sales.layaway.cancel`; If-Match + Idempotency-Key). */
+  cancelLayaway(
+    id: string,
+    version: number,
+    body: CancelLayawayRequest,
+    idempotencyKey: string,
+    o: Pick<SaleCallOptions, 'overrideToken'> = {},
+  ): Observable<Sale> {
+    return this.api.post<Sale>(`/sales/${id}/cancel-layaway`, body, {
+      version,
+      idempotencyKey,
+      ...QUIET,
+      ...o,
+    });
+  }
+
+  /** PAG-03 `GET /settings/sales` (`settings.payments.manage`): the layaway rules. */
+  settings(): Observable<SalesSettings> {
+    return this.api.get<SalesSettings>('/settings/sales', QUIET);
+  }
+
+  /** PAG-03 `PATCH /settings/sales` (audited): what is not sent stays. */
+  saveSettings(body: SalesSettingsRequest): Observable<SalesSettings> {
+    return this.api.patch<SalesSettings>('/settings/sales', body, QUIET);
   }
 
   /** `POST /sales/{id}/void` (Idempotency-Key, no If-Match). */

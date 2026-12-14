@@ -55,6 +55,7 @@ describe('PosStore', () => {
       get: vi.fn(() => of(sale({ version: 7 }))),
       addLine: vi.fn((_id: string, v: number) => of(sale({ version: v + 1 }))),
       complete: vi.fn(),
+      startLayaway: vi.fn(),
       updateLine: vi.fn(),
     };
     pos = { lookup: vi.fn() };
@@ -156,6 +157,7 @@ describe('PosStore', () => {
 
   it('complete: the key survives a network failure (outcome unknown) and is renewed after a 4xx', async () => {
     await store.addVariant(variant);
+    sales['get'].mockReturnValue(of(sale({ version: 2 }))); // read back: still the same draft
     sales['complete'].mockReturnValue(throwError(() => new ApiError({ status: 0 })));
     await expect(store.complete({ payments: [] })).rejects.toBeDefined();
     await expect(store.complete({ payments: [] })).rejects.toBeDefined();
@@ -173,12 +175,32 @@ describe('PosStore', () => {
 
   it('a changed payload gets a new key (otherwise IDEMPOTENCY_CONFLICT)', async () => {
     await store.addVariant(variant);
+    sales['get'].mockReturnValue(of(sale({ version: 2 }))); // read back: still the same draft
     sales['complete'].mockReturnValue(throwError(() => new ApiError({ status: 0 })));
     await expect(store.complete({ payments: [] })).rejects.toBeDefined();
     await expect(
       store.complete({ payments: [{ id: 'p', method_id: 'm', amount: '1.0000' }] }),
     ).rejects.toBeDefined();
     expect(sales['complete'].mock.calls[1][3]).not.toBe(sales['complete'].mock.calls[0][3]);
+  });
+
+  it('complete: an uncertain charge is read back and hands over its ticket when it went through', async () => {
+    await store.addVariant(variant);
+    sales['complete'].mockReturnValue(throwError(() => new ApiError({ status: 0 })));
+    sales['get'].mockReturnValue(of(sale({ status: 'COMPLETED', ticket_number: 'T-9' })));
+    await expect(store.complete({ payments: [] })).rejects.toBeDefined();
+    expect(store.sale()).toBeNull();
+    expect(store.completed()?.ticket_number).toBe('T-9');
+    expect(sessionStorage.getItem('openpos.pos.sale')).toBeNull();
+  });
+
+  it('complete: an uncertain charge that did not go through keeps the draft', async () => {
+    await store.addVariant(variant);
+    sales['complete'].mockReturnValue(throwError(() => new ApiError({ status: 503 })));
+    sales['get'].mockReturnValue(of(sale({ version: 2 })));
+    await expect(store.complete({ payments: [] })).rejects.toBeDefined();
+    expect(store.sale()?.id).toBe('s1');
+    expect(store.completed()).toBeNull();
   });
 
   it('price change goes through the override flow and keeps If-Match', async () => {
@@ -205,6 +227,7 @@ describe('PosStore', () => {
     await other.restore();
     expect(other.sale()).toBeNull();
     expect(sessionStorage.getItem('openpos.pos.sale')).toBeNull();
+    expect(other.completed()?.status).toBe('COMPLETED'); // charged, answer lost: its ticket comes up
   });
 
   describe('park, resume and split (POS-02/05)', () => {
@@ -429,6 +452,101 @@ describe('PosStore', () => {
       const keys = sales['split'].mock.calls.map((c: unknown[]) => c[3]);
       expect(keys[0]).toBe(keys[1]);
       expect(keys[2]).not.toBe(keys[1]);
+    });
+  });
+
+  describe('layaway (PAG-03)', () => {
+    const deposit = {
+      payments: [{ id: 'p', method_id: 'm', amount: '3000.0000' }],
+      expires_at: null,
+    };
+
+    it('starts with If-Match, clears the screen and shows the deposit receipt', async () => {
+      await store.addVariant(variant);
+      sales['startLayaway'].mockReturnValue(
+        of(sale({ status: 'PARTIALLY_PAID', layaway_balance: '8900.0000', version: 3 })),
+      );
+      const started = await store.startLayaway(deposit);
+      expect(started.status).toBe('PARTIALLY_PAID');
+      const [id, version, body, key] = sales['startLayaway'].mock.calls[0];
+      expect([id, version, body]).toEqual(['s1', 2, deposit]);
+      expect(typeof key).toBe('string');
+      expect(store.sale()).toBeNull();
+      expect(store.completed()?.status).toBe('PARTIALLY_PAID');
+      expect(sessionStorage.getItem('openpos.pos.sale')).toBeNull();
+    });
+
+    it('keeps the key while the outcome is unknown, renews it after a definite answer', async () => {
+      await store.addVariant(variant);
+      sales['get'].mockReturnValue(of(sale({ version: 2 }))); // read back: still the same draft
+      sales['startLayaway'].mockReturnValue(throwError(() => new ApiError({ status: 503 })));
+      await expect(store.startLayaway(deposit)).rejects.toBeDefined();
+      await expect(store.startLayaway(deposit)).rejects.toBeDefined();
+      sales['startLayaway'].mockReturnValue(
+        throwError(() => new ApiError({ status: 422, code: 'DEPOSIT_TOO_LOW' })),
+      );
+      await expect(store.startLayaway(deposit)).rejects.toBeDefined();
+      await expect(store.startLayaway(deposit)).rejects.toBeDefined();
+      const keys = sales['startLayaway'].mock.calls.map((c) => c[3]);
+      expect(keys[1]).toBe(keys[0]);
+      expect(keys[2]).toBe(keys[0]);
+      expect(keys[3]).not.toBe(keys[2]);
+      expect(store.sale()?.id).toBe('s1'); // still on screen
+    });
+    it('a stored draft found as a layaway (deposit answer lost) hands over its receipt', async () => {
+      sessionStorage.setItem('openpos.pos.sale', 's1');
+      sales['get'].mockReturnValue(of(sale({ status: 'PARTIALLY_PAID', version: 3 })));
+      await store.restore();
+      expect(store.sale()).toBeNull();
+      expect(store.completed()?.status).toBe('PARTIALLY_PAID');
+      expect(sessionStorage.getItem('openpos.pos.sale')).toBeNull();
+    });
+
+    it('a stored id of another kind of sale is dropped without a receipt', async () => {
+      sessionStorage.setItem('openpos.pos.sale', 's1');
+      sales['get'].mockReturnValue(of(sale({ status: 'DISCARDED' })));
+      await store.restore();
+      expect(store.completed()).toBeNull();
+    });
+    it('reads the sale back after an uncertain deposit and hands over its receipt when it went through', async () => {
+      await store.addVariant(variant);
+      sales['startLayaway'].mockReturnValue(throwError(() => new ApiError({ status: 0 })));
+      sales['get'].mockReturnValue(of(sale({ status: 'PARTIALLY_PAID', version: 3 })));
+      await expect(store.startLayaway(deposit)).rejects.toBeDefined();
+      expect(store.sale()).toBeNull();
+      expect(store.completed()?.status).toBe('PARTIALLY_PAID');
+    });
+
+    it('keeps the draft after an uncertain deposit that did not go through', async () => {
+      await store.addVariant(variant);
+      sales['startLayaway'].mockReturnValue(throwError(() => new ApiError({ status: 503 })));
+      sales['get'].mockReturnValue(of(sale({ version: 2 })));
+      await expect(store.startLayaway(deposit)).rejects.toBeDefined();
+      expect(store.sale()?.id).toBe('s1');
+      expect(store.completed()).toBeNull();
+    });
+    it('an uncertain deposit whose read-back also fails keeps the sale and the key for the retry', async () => {
+      await store.addVariant(variant);
+      sales['startLayaway'].mockReturnValue(throwError(() => new ApiError({ status: 0 })));
+      sales['get'].mockReturnValue(throwError(() => new ApiError({ status: 0 })));
+      await expect(store.startLayaway(deposit)).rejects.toBeDefined();
+      expect(store.sale()?.id).toBe('s1');
+      expect(sessionStorage.getItem('openpos.pos.sale')).toBe('s1');
+
+      sales['startLayaway'].mockReturnValue(of(sale({ status: 'PARTIALLY_PAID', version: 3 })));
+      await store.startLayaway(deposit);
+      const [first, second] = sales['startLayaway'].mock.calls;
+      expect(second[3]).toBe(first[3]); // same Idempotency-Key
+      expect(second[1]).toBe(first[1]); // same If-Match
+      expect(store.completed()?.status).toBe('PARTIALLY_PAID');
+    });
+
+    it('a sale gone (404) on read-back leaves the screen', async () => {
+      await store.addVariant(variant);
+      sales['startLayaway'].mockReturnValue(throwError(() => new ApiError({ status: 503 })));
+      sales['get'].mockReturnValue(throwError(() => new ApiError({ status: 404 })));
+      await expect(store.startLayaway(deposit)).rejects.toBeDefined();
+      expect(store.sale()).toBeNull();
     });
   });
 });

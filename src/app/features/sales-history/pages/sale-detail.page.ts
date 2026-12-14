@@ -108,7 +108,7 @@ import { VoidDialogComponent } from '../components/void-dialog.component';
               </div>
               <div>
                 <dt>{{ 'salesHistory.cols.date' | transloco }}</dt>
-                <dd>{{ s.completed_at | dateTz }}</dd>
+                <dd>{{ s.completed_at ?? s.created_at | dateTz }}</dd>
               </div>
               <div>
                 <dt>{{ 'salesHistory.detail.customer' | transloco }}</dt>
@@ -139,6 +139,40 @@ import { VoidDialogComponent } from '../components/void-dialog.component';
               }
             </dl>
           </section>
+
+          @if (s.layaway_expires_at) {
+            <section class="panel" data-testid="sale-layaway-info">
+              <h2>{{ 'salesHistory.detail.layawayInfo' | transloco }}</h2>
+              <dl>
+                <div>
+                  <dt>{{ 'pos.layaway.paid' | transloco }}</dt>
+                  <dd data-testid="sale-layaway-paid">{{ s.paid_total | money }}</dd>
+                </div>
+                @if (s.status === 'PARTIALLY_PAID') {
+                  <div>
+                    <dt>{{ 'pos.layaway.balance' | transloco }}</dt>
+                    <dd data-testid="sale-layaway-balance">
+                      <strong>{{ s.layaway_balance | money }}</strong>
+                    </dd>
+                  </div>
+                }
+                <div>
+                  <dt>{{ 'pos.layaways.expires' | transloco }}</dt>
+                  <dd>{{ s.layaway_expires_at | dateTz: 'date' }}</dd>
+                </div>
+                @if (s.cancelled_at) {
+                  <div>
+                    <dt>{{ 'salesHistory.detail.cancelledAt' | transloco }}</dt>
+                    <dd>{{ s.cancelled_at | dateTz }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ 'pos.layawayCancel.reason' | transloco }}</dt>
+                    <dd data-testid="sale-cancel-reason">{{ s.cancel_reason }}</dd>
+                  </div>
+                }
+              </dl>
+            </section>
+          }
 
           @if (s.voided_at) {
             <section class="panel void-info" data-testid="sale-void-info">
@@ -425,9 +459,10 @@ export class SaleDetailPage implements OnInit {
     }
   }
 
+  /** The receipt exists once there is a ticket number, and for a layaway in progress (its deposit receipt). */
   private async loadReceipt(s: Sale): Promise<void> {
     this.receipt.set(null);
-    if (!s.ticket_number) return;
+    if (!s.ticket_number && s.status !== 'PARTIALLY_PAID') return;
     try {
       this.receipt.set(await firstValueFrom(this.api.receipt(s.id)));
     } catch {

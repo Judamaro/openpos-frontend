@@ -55,10 +55,17 @@ import { ReceiptDocument } from '../sale.models';
         }
       </header>
       <hr />
-      <div class="rcpt__row">
-        <span>{{ 'receipt.ticket' | transloco }}</span>
-        <strong data-testid="receipt-ticket">{{ r.ticket_number }}</strong>
-      </div>
+      @if (r.layaway) {
+        <p class="rcpt__banner" data-testid="receipt-layaway">
+          {{ 'receipt.layaway' | transloco }}
+        </p>
+      }
+      @if (r.ticket_number) {
+        <div class="rcpt__row">
+          <span>{{ 'receipt.ticket' | transloco }}</span>
+          <strong data-testid="receipt-ticket">{{ r.ticket_number }}</strong>
+        </div>
+      }
       <div class="rcpt__row">
         <span>{{ 'receipt.date' | transloco }}</span>
         <span>{{ issued() }}</span>
@@ -148,6 +155,21 @@ import { ReceiptDocument } from '../sale.models';
           <strong data-testid="receipt-change">{{ money(r.change_total) }}</strong>
         </div>
       }
+      @if (r.layaway; as l) {
+        <hr />
+        <div class="rcpt__row">
+          <span>{{ 'receipt.layawayPaid' | transloco }}</span>
+          <span>{{ money(l.paid) }}</span>
+        </div>
+        <div class="rcpt__row rcpt__total">
+          <span>{{ 'receipt.layawayBalance' | transloco }}</span>
+          <strong data-testid="receipt-layaway-balance">{{ money(l.balance) }}</strong>
+        </div>
+        <div class="rcpt__row">
+          <span>{{ 'receipt.layawayExpires' | transloco }}</span>
+          <span>{{ day(l.expires_at) }}</span>
+        </div>
+      }
       <p class="rcpt__center rcpt__muted">{{ 'receipt.thanks' | transloco }}</p>
     </article>
   `,
@@ -221,6 +243,19 @@ export class ReceiptComponent {
   });
 
   protected readonly card = cardLabel;
+
+  /** A date of the receipt (the layaway expiry) in the business timezone. */
+  protected day(iso: string): string {
+    const r = this.receipt();
+    try {
+      return new Intl.DateTimeFormat(r.locale, {
+        dateStyle: 'short',
+        timeZone: r.time_zone,
+      }).format(new Date(iso));
+    } catch {
+      return iso;
+    }
+  }
 
   protected money(v: string | null): string {
     const r = this.receipt();
