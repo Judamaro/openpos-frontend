@@ -1716,7 +1716,8 @@
       "paid": "Pagado",
       "fullyPaid": "Los pagos cubren toda la venta: cóbrala como venta normal.",
       "confirm": "Separar con este abono",
-      "depositTooLow": "El abono es menor que el mínimo del separado ({{minimum}})."
+      "depositTooLow": "El abono es menor que el mínimo del separado ({{minimum}}).",
+      "unresolved": "No se supo si el abono anterior se registró: confirma de nuevo con los mismos pagos (no se cobrará dos veces)."
     },
     "layaways": {
       "open": "Separados",
@@ -1727,8 +1728,9 @@
       "expired": "Vencido",
       "pay": "Abonar",
       "cancel": "Cancelar separado",
-      "more": "Hay más separados de los que se muestran: usa el historial de ventas para verlos todos.",
-      "gone": "Ese separado ya no está en curso (se pagó o canceló en otra caja)."
+      "gone": "Ese separado ya no está en curso (se pagó o canceló en otra caja).",
+      "changed": "El separado cambió en otra operación",
+      "changedBalance": "Saldo actual: {{balance}}. Revísalo antes de cobrar de nuevo."
     },
     "layawayCancel": {
       "title": "Cancelar separado",
@@ -1739,7 +1741,8 @@
       "refundCredit": "Todo como saldo a favor del cliente ({{method}})",
       "reason": "Motivo",
       "confirm": "Cancelar separado",
-      "done": "Separado cancelado: se liberó la reserva."
+      "done": "Separado cancelado: se liberó la reserva.",
+      "creditUnavailable": "El medio de saldo a favor ya no está disponible: elige de nuevo cómo devolver lo pagado."
     }
   },
   "receipt": {

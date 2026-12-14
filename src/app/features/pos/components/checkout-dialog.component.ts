@@ -589,6 +589,12 @@ export class CheckoutDialogComponent {
   private opening = 0;
   /** The sale of the previous opening. */
   private lastSale: string | null = null;
+  /**
+   * A payment on a layaway whose outcome is unknown (network failure, 5xx): its rows (and their ids) come back when the
+   * dialog is opened again for the same version of that layaway, so confirming again is the same attempt (same
+   * Idempotency-Key) and can never charge twice. Cleared once the server gives a definite answer.
+   */
+  private unresolved: { saleId: string; version: number; drafts: PaymentDraft[] } | null = null;
 
   constructor() {
     // The payments belong to the sale the dialog was opened for: if another one takes its place (e.g. a conflict
@@ -640,6 +646,12 @@ export class CheckoutDialogComponent {
     this.denominations.set(denominations);
     if (preview) this.adjustment.set(preview.cash_rounding_adjustment);
     this.minPercent.set(settings?.layaway_min_deposit_percent ?? null);
+    const pending = this.unresolved;
+    if (installment && pending?.saleId === sale.id && pending.version === sale.version) {
+      this.drafts.set(pending.drafts);
+      this.error.set(this.i18n.translate('pos.layaway.unresolved'));
+      return;
+    }
     this.prefill();
   }
 
@@ -774,11 +786,19 @@ export class CheckoutDialogComponent {
         : this.layaway()
           ? await this.store.startLayaway({ payments, expires_at: this.expiresAt() })
           : await this.store.complete({ payments, print: this.print() });
+      if (this.unresolved?.saleId === sale.id) this.unresolved = null;
       this.visible.set(false);
       this.completed.emit(done);
     } catch (e) {
       this.error.set(this.describe(e));
-      if (this.installment() && isVersionConflict(e)) this.layawayChanged.emit(sale.id);
+      if (this.installment()) {
+        this.unresolved = outcomeUnknown(e)
+          ? { saleId: sale.id, version: sale.version, drafts: this.drafts() }
+          : null;
+        // A conflict, or an unknown outcome: the layaway is read again; if the payment went through, its new version
+        // shows it (the page closes the dialog when it is no longer in progress).
+        if (isVersionConflict(e) || outcomeUnknown(e)) this.layawayChanged.emit(sale.id);
+      }
     } finally {
       this.submitting.set(false);
     }
@@ -824,6 +844,11 @@ export class CheckoutDialogComponent {
   private minimumFromServer(minimum: string): void {
     if (this.drafts().length === 1) this.setAmount(0, minimum);
   }
+}
+
+/** No definite answer from the server (offline, 5xx): the request may or may not have been applied. */
+function outcomeUnknown(e: unknown): boolean {
+  return !isApiError(e) || e.status === 0 || e.status >= 500;
 }
 
 /** Preview request that mirrors the cart (explicit prices and discounts) to learn the cash rounding the server will apply. */

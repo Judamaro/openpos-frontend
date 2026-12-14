@@ -12,7 +12,7 @@ import { isApiError } from '@core/api/problem';
 import { apiErrorMessage } from '@shared/forms/api-error-message';
 import { FieldErrorComponent } from '@shared/forms/field-error.component';
 import { applyApiErrors } from '@shared/forms/form-error-mapper';
-import { SalesSettings } from '@shared/sales/sale.models';
+import { SalesSettings, SalesSettingsRequest } from '@shared/sales/sale.models';
 import { SalesApi } from '@shared/sales/sales.api';
 import { toFixedDecimal } from '@shared/util/decimal';
 
@@ -125,10 +125,13 @@ export class LayawaySettingsComponent implements OnInit {
     void this.load();
   }
 
+  /** The controls stay disabled while a request is in flight, so its answer never overwrites a newer edit. */
   private async load(): Promise<void> {
+    this.form.disable();
     try {
       this.apply(await firstValueFrom(this.api.settings()));
       this.loaded.set(true);
+      this.form.enable();
     } catch (e) {
       this.error.set(apiErrorMessage(this.i18n, e));
     }
@@ -144,29 +147,32 @@ export class LayawaySettingsComponent implements OnInit {
   protected async save(): Promise<void> {
     this.form.markAllAsTouched();
     if (this.form.invalid || this.busy()) return;
-    const v = this.form.getRawValue();
-    const percent = toFixedDecimal(String(v.layaway_min_deposit_percent ?? ''), 2);
-    if (!percent || v.layaway_days === null) return;
+    const { layaway_min_deposit_percent: p, layaway_days: d } = this.form.controls;
+    const percent = toFixedDecimal(String(p.value ?? ''), 2);
+    if (!percent || d.value === null) return;
+    // Only the rules that were changed are sent: the server keeps the others as they are now.
+    const body: SalesSettingsRequest = {
+      ...(p.dirty ? { layaway_min_deposit_percent: percent } : {}),
+      ...(d.dirty ? { layaway_days: d.value } : {}),
+    };
     this.busy.set(true);
     this.error.set(null);
+    this.form.disable();
     try {
-      this.apply(
-        await firstValueFrom(
-          this.api.saveSettings({
-            layaway_min_deposit_percent: percent,
-            layaway_days: v.layaway_days,
-          }),
-        ),
-      );
+      this.apply(await firstValueFrom(this.api.saveSettings(body)));
       this.toast.add({
         severity: 'success',
         summary: this.i18n.translate('admin.common.saved'),
         life: 3000,
       });
     } catch (e) {
-      const unmapped = isApiError(e) ? applyApiErrors(this.form, e).unmapped.length : 1;
-      if (unmapped) this.error.set(apiErrorMessage(this.i18n, e));
+      // Field errors stay on their controls; anything else (or nothing mapped) is shown as a message.
+      const r = isApiError(e) ? applyApiErrors(this.form, e) : null;
+      if (!r || r.mapped.length === 0 || r.unmapped.length > 0) {
+        this.error.set(apiErrorMessage(this.i18n, e));
+      }
     } finally {
+      this.form.enable();
       this.busy.set(false);
     }
   }

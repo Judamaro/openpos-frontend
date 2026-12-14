@@ -20,10 +20,11 @@ import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { AuthStore } from '@core/auth/auth.store';
 import { SessionService } from '@core/auth/session.service';
+import { BusinessSettingsStore } from '@core/settings/business-settings.store';
 import { TerminalStore } from '@core/terminal/terminal.store';
 import { ThemeToggleComponent } from '@core/theme/theme-toggle.component';
 import { CurrentCashSessionStore } from '@shared/cash/current-cash-session.store';
-import { MoneyPipe } from '@shared/pipes/money.pipe';
+import { MoneyPipe, formatMoney } from '@shared/pipes/money.pipe';
 import { Sale, SaleLine } from '@shared/sales/sale.models';
 import { SalesApi } from '@shared/sales/sales.api';
 import { firstValueFrom } from 'rxjs';
@@ -478,6 +479,7 @@ export class PosPage implements OnInit, OnDestroy {
   private readonly scanner = inject(ScannerService);
   private readonly confirm = inject(ConfirmService);
   private readonly sales = inject(SalesApi);
+  private readonly business = inject(BusinessSettingsStore);
   private readonly toast = inject(MessageService);
   private readonly i18n = inject(TranslocoService);
   private readonly search = viewChild<ProductSearchComponent>('search');
@@ -673,21 +675,43 @@ export class PosPage implements OnInit, OnDestroy {
     });
   }
 
-  /** The layaway changed at another register (412): read it again, so the next attempt carries its version. */
+  /**
+   * The layaway changed (412) or a payment's outcome is unknown: it is read again. Same version: nothing was applied,
+   * and the dialog stays with what was typed. Another version: something was applied (maybe this very payment), so the
+   * dialog closes and the cashier sees the current balance, instead of sending the same payment again.
+   */
   protected async reloadLayaway(id: string): Promise<void> {
+    const before = this.layawaySale();
+    let s: Sale;
     try {
-      const s = await firstValueFrom(this.sales.get(id));
-      if (this.layawaySale()?.id !== id) return;
-      if (s.status === 'PARTIALLY_PAID') {
-        this.layawaySale.set(s);
-        return;
-      }
+      s = await firstValueFrom(this.sales.get(id));
     } catch {
-      /* unreadable: closed below */
+      return; // unreadable for now: the dialog keeps the attempt, a new confirmation reuses its key
+    }
+    if (this.layawaySale()?.id !== id) return; // an answer for an earlier selection
+    if (s.status === 'PARTIALLY_PAID' && s.version === before?.version) {
+      this.layawaySale.set(s);
+      return;
     }
     this.layawayPayOpen.set(false);
     this.layawayCancelOpen.set(false);
     this.layawaySale.set(null);
+    this.toast.add({
+      severity: 'warn',
+      summary: this.i18n.translate('pos.layaways.changed'),
+      detail:
+        s.status === 'PARTIALLY_PAID'
+          ? this.i18n.translate('pos.layaways.changedBalance', {
+              balance: formatMoney(
+                s.layaway_balance,
+                s.currency,
+                this.business.minorUnits(),
+                this.business.locale(),
+              ),
+            })
+          : this.i18n.translate(`salesHistory.status.${s.status}`),
+      life: 8000,
+    });
   }
 
   protected async newSale(): Promise<void> {

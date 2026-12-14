@@ -82,4 +82,14 @@ describe('LayawayService', () => {
     expect(b[3]).toBe(a[3]);
     expect(b[4]).toEqual({ overrideToken: 'sup-token' });
   });
+
+  it('working on another layaway keeps the key of an unresolved payment', async () => {
+    sales['addLayawayPayments'].mockReturnValue(throwError(() => new ApiError({ status: 0 })));
+    await expect(service.pay(layaway(), payments)).rejects.toBeDefined();
+    await expect(service.pay(layaway({ id: 'l2' }), payments)).rejects.toBeDefined();
+    await expect(service.pay(layaway(), payments)).rejects.toBeDefined();
+    const keys = sales['addLayawayPayments'].mock.calls.map((c) => c[3]);
+    expect(keys[2]).toBe(keys[0]);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
 });

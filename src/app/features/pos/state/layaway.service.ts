@@ -11,6 +11,8 @@ import { SubmitAttempt } from '@shared/util/submit-attempt';
  * the cashier saw) and an Idempotency-Key that is kept while the outcome is unknown (network failure, 5xx) and renewed
  * after a definite answer or when the request changes, like `PosStore.complete`.
  *
+ * The attempts are kept per layaway, so working on another one never drops the key of an unresolved attempt.
+ *
  * Cancelling needs `sales.layaway.cancel`; without it the 403 is solved with a supervisor override.
  */
 @Injectable({ providedIn: 'root' })
@@ -18,27 +20,35 @@ export class LayawayService {
   private readonly sales = inject(SalesApi);
   private readonly overrides = inject(OverrideService);
 
-  private readonly payAttempt = new Keyed();
-  private readonly cancelAttempt = new Keyed();
+  private readonly payAttempts = new Map<string, Keyed>();
+  private readonly cancelAttempts = new Map<string, Keyed>();
+
+  private attempt(map: Map<string, Keyed>, saleId: string): Keyed {
+    let k = map.get(saleId);
+    if (!k) map.set(saleId, (k = new Keyed()));
+    return k;
+  }
 
   /** `POST /sales/{id}/payments`: the sale comes back PARTIALLY_PAID, or COMPLETED when the balance is reached. */
   async pay(sale: Sale, payments: PaymentRequest[]): Promise<Sale> {
-    const key = this.payAttempt.key(`${sale.id}:${sale.version}:${JSON.stringify(payments)}`);
+    const attempt = this.attempt(this.payAttempts, sale.id);
+    const key = attempt.key(`${sale.id}:${sale.version}:${JSON.stringify(payments)}`);
     try {
       const done = await firstValueFrom(
         this.sales.addLayawayPayments(sale.id, sale.version, payments, key),
       );
-      this.payAttempt.reset();
+      this.payAttempts.delete(sale.id);
       return done;
     } catch (e) {
-      this.payAttempt.failed(e);
+      attempt.failed(e);
       throw e;
     }
   }
 
   /** `POST /sales/{id}/cancel-layaway`: releases the reservation and refunds what was paid (cash or store credit). */
   async cancel(sale: Sale, body: CancelLayawayRequest): Promise<Sale> {
-    const key = this.cancelAttempt.key(`${sale.id}:${sale.version}:${JSON.stringify(body)}`);
+    const attempt = this.attempt(this.cancelAttempts, sale.id);
+    const key = attempt.key(`${sale.id}:${sale.version}:${JSON.stringify(body)}`);
     try {
       const done = await firstValueFrom(
         this.overrides.run(
@@ -47,10 +57,10 @@ export class LayawayService {
           { permission: 'sales.layaway.cancel', context: { sale_id: sale.id } },
         ),
       );
-      this.cancelAttempt.reset();
+      this.cancelAttempts.delete(sale.id);
       return done;
     } catch (e) {
-      this.cancelAttempt.failed(e);
+      attempt.failed(e);
       throw e;
     }
   }
@@ -67,11 +77,6 @@ class Keyed {
       this.fingerprint = fingerprint;
     }
     return this.attempt.get().key;
-  }
-
-  reset(): void {
-    this.attempt.reset();
-    this.fingerprint = '';
   }
 
   failed(e: unknown): void {

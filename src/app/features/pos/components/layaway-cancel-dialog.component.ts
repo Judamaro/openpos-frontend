@@ -249,6 +249,7 @@ export class LayawayCancelDialogComponent {
     this.error.set(null);
     this.reason.set('');
     this.refund.set('CASH');
+    this.methods.set([]); // the previous list is not offered while this one loads
     const methods = await firstValueFrom(this.api.paymentMethods(this.auth.branchId())).catch(
       () => [],
     );
@@ -260,6 +261,12 @@ export class LayawayCancelDialogComponent {
     const reason = this.reason().trim();
     if (!s || !reason || this.submitting()) return;
     const credit = this.refund() === 'STORE_CREDIT' ? this.storeCredit() : null;
+    // Store credit was chosen but its method is gone: never fall back to a cash refund (what an omitted method means).
+    if (this.refund() === 'STORE_CREDIT' && !credit) {
+      this.refund.set('CASH');
+      this.error.set(this.i18n.translate('pos.layawayCancel.creditUnavailable'));
+      return;
+    }
     this.submitting.set(true);
     this.error.set(null);
     try {

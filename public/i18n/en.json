@@ -1716,7 +1716,8 @@
       "paid": "Paid",
       "fullyPaid": "The payments cover the whole sale: charge it as a normal sale.",
       "confirm": "Start layaway with this deposit",
-      "depositTooLow": "The deposit is below the layaway minimum ({{minimum}})."
+      "depositTooLow": "The deposit is below the layaway minimum ({{minimum}}).",
+      "unresolved": "It is not known whether the previous payment was recorded: confirm again with the same payments (it will not be charged twice)."
     },
     "layaways": {
       "open": "Layaways",
@@ -1727,8 +1728,9 @@
       "expired": "Expired",
       "pay": "Take payment",
       "cancel": "Cancel layaway",
-      "more": "There are more layaways than shown: use the sales history to see them all.",
-      "gone": "That layaway is no longer in progress (it was paid off or cancelled at another register)."
+      "gone": "That layaway is no longer in progress (it was paid off or cancelled at another register).",
+      "changed": "The layaway changed in another operation",
+      "changedBalance": "Current balance: {{balance}}. Check it before charging again."
     },
     "layawayCancel": {
       "title": "Cancel layaway",
@@ -1739,7 +1741,8 @@
       "refundCredit": "Everything as store credit for the customer ({{method}})",
       "reason": "Reason",
       "confirm": "Cancel layaway",
-      "done": "Layaway cancelled: the reservation was released."
+      "done": "Layaway cancelled: the reservation was released.",
+      "creditUnavailable": "The store credit method is no longer available: choose again how to refund what was paid."
     }
   },
   "receipt": {

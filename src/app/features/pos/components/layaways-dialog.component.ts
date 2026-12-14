@@ -28,7 +28,7 @@ import { Sale, SaleSummary } from '@shared/sales/sale.models';
 import { SalesApi } from '@shared/sales/sales.api';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
 
-/** One page of layaways; a branch rarely holds more at once (the list says when there are more). */
+/** One page of layaways; "Cargar más" brings the next ones (cursor pagination). */
 const LAYAWAY_PAGE = 50;
 
 /** What the cashier wants to do with a layaway, with the sale read just now (its version goes in If-Match). */
@@ -135,9 +135,19 @@ export interface LayawayAction {
             </li>
           }
         </ul>
-        @if (more()) {
-          <p class="muted" data-testid="layaways-more">{{ 'pos.layaways.more' | transloco }}</p>
-        }
+      }
+      @if (cursor() && !loading()) {
+        <div class="more">
+          <p-button
+            icon="pi pi-angle-down"
+            severity="secondary"
+            [text]="true"
+            [label]="'common.loadMore' | transloco"
+            [loading]="loadingMore()"
+            data-testid="layaways-more"
+            (onClick)="loadMore()"
+          />
+        </div>
       }
     </p-dialog>
   `,
@@ -192,6 +202,11 @@ export interface LayawayAction {
     .muted {
       color: var(--p-text-muted-color);
     }
+    .more {
+      display: flex;
+      justify-content: center;
+      margin-top: 0.5rem;
+    }
   `,
 })
 export class LayawaysDialogComponent {
@@ -208,7 +223,9 @@ export class LayawaysDialogComponent {
   protected readonly rows = signal<SaleSummary[]>([]);
   /** Customer name per sale id, resolved after the list loads. */
   protected readonly names = signal<Record<string, string>>({});
-  protected readonly more = signal(false);
+  /** The cursor of the next page, or null when every layaway of the branch is listed. */
+  protected readonly cursor = signal<string | null>(null);
+  protected readonly loadingMore = signal(false);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly acting = signal<string | null>(null);
@@ -230,6 +247,7 @@ export class LayawaysDialogComponent {
     });
   }
 
+  /** A new load bumps `request`: answers of an earlier list are dropped. */
   private stale(req: number): boolean {
     return this.destroyed || req !== this.request;
   }
@@ -240,25 +258,50 @@ export class LayawaysDialogComponent {
     this.error.set(null);
     this.query.set('');
     this.names.set({});
+    this.cursor.set(null);
+    this.loadingMore.set(false);
     try {
-      const page = await firstValueFrom(
-        this.sales.search({
-          status: 'PARTIALLY_PAID',
-          branch_id: this.auth.branchId(),
-          limit: LAYAWAY_PAGE,
-        }),
-      );
+      const page = await firstValueFrom(this.sales.search(this.params(null)));
       if (this.stale(req)) return;
       this.rows.set(page.data);
-      this.more.set(!!page.next_cursor);
+      this.cursor.set(page.next_cursor ?? null);
       void this.resolveNames(page.data, req);
     } catch (e) {
       if (this.stale(req)) return;
       this.rows.set([]);
-      this.more.set(false);
       this.error.set(apiErrorMessage(this.i18n, e));
     } finally {
       if (!this.stale(req)) this.loading.set(false);
+    }
+  }
+
+  private params(cursor: string | null) {
+    return {
+      status: 'PARTIALLY_PAID',
+      branch_id: this.auth.branchId(),
+      limit: LAYAWAY_PAGE,
+      ...(cursor ? { cursor } : {}),
+    };
+  }
+
+  /** The next page is appended to the list (the filter applies to everything loaded). */
+  protected async loadMore(): Promise<void> {
+    const cursor = this.cursor();
+    if (!cursor || this.loadingMore()) return;
+    const req = this.request;
+    this.loadingMore.set(true);
+    try {
+      const page = await firstValueFrom(this.sales.search(this.params(cursor)));
+      if (this.stale(req)) return;
+      const known = new Set(this.rows().map((r) => r.id));
+      const fresh = page.data.filter((r) => !known.has(r.id));
+      this.rows.update((rows) => [...rows, ...fresh]);
+      this.cursor.set(page.next_cursor ?? null);
+      void this.resolveNames(fresh, req);
+    } catch (e) {
+      if (!this.stale(req)) this.error.set(apiErrorMessage(this.i18n, e));
+    } finally {
+      if (!this.stale(req)) this.loadingMore.set(false);
     }
   }
 
