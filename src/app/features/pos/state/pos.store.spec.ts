@@ -525,5 +525,28 @@ describe('PosStore', () => {
       expect(store.sale()?.id).toBe('s1');
       expect(store.completed()).toBeNull();
     });
+    it('an uncertain deposit whose read-back also fails keeps the sale and the key for the retry', async () => {
+      await store.addVariant(variant);
+      sales['startLayaway'].mockReturnValue(throwError(() => new ApiError({ status: 0 })));
+      sales['get'].mockReturnValue(throwError(() => new ApiError({ status: 0 })));
+      await expect(store.startLayaway(deposit)).rejects.toBeDefined();
+      expect(store.sale()?.id).toBe('s1');
+      expect(sessionStorage.getItem('openpos.pos.sale')).toBe('s1');
+
+      sales['startLayaway'].mockReturnValue(of(sale({ status: 'PARTIALLY_PAID', version: 3 })));
+      await store.startLayaway(deposit);
+      const [first, second] = sales['startLayaway'].mock.calls;
+      expect(second[3]).toBe(first[3]); // same Idempotency-Key
+      expect(second[1]).toBe(first[1]); // same If-Match
+      expect(store.completed()?.status).toBe('PARTIALLY_PAID');
+    });
+
+    it('a sale gone (404) on read-back leaves the screen', async () => {
+      await store.addVariant(variant);
+      sales['startLayaway'].mockReturnValue(throwError(() => new ApiError({ status: 503 })));
+      sales['get'].mockReturnValue(throwError(() => new ApiError({ status: 404 })));
+      await expect(store.startLayaway(deposit)).rejects.toBeDefined();
+      expect(store.sale()).toBeNull();
+    });
   });
 });
