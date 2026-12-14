@@ -167,7 +167,14 @@ export class PosStore {
 
   private setSale(s: Sale): void {
     if (s.status !== 'DRAFT') {
+      const wasOnScreen = this.sale()?.id === s.id || readStoredSaleId() === s.id;
       this.dropSale();
+      // The deposit went through but its answer was lost (or the page reloaded): the layaway already holds the
+      // customer's money and the stock, so its receipt is shown as if the answer had arrived.
+      if (s.status === 'PARTIALLY_PAID' && wasOnScreen) {
+        this.pendingCustomer.set(null);
+        this.completed.set(s);
+      }
       // The split went through but its answer was lost (or the page reloaded): its bills are taken up from the parent.
       if (s.status === 'SPLIT' && s.split_into?.length) this.adoptSplit(s.split_into);
       return;

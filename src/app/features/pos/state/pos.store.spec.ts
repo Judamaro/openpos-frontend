@@ -470,5 +470,20 @@ describe('PosStore', () => {
       expect(keys[3]).not.toBe(keys[2]);
       expect(store.sale()?.id).toBe('s1'); // still on screen
     });
+    it('a stored draft found as a layaway (deposit answer lost) hands over its receipt', async () => {
+      sessionStorage.setItem('openpos.pos.sale', 's1');
+      sales['get'].mockReturnValue(of(sale({ status: 'PARTIALLY_PAID', version: 3 })));
+      await store.restore();
+      expect(store.sale()).toBeNull();
+      expect(store.completed()?.status).toBe('PARTIALLY_PAID');
+      expect(sessionStorage.getItem('openpos.pos.sale')).toBeNull();
+    });
+
+    it('a stored id of another kind of sale is dropped without a receipt', async () => {
+      sessionStorage.setItem('openpos.pos.sale', 's1');
+      sales['get'].mockReturnValue(of(sale({ status: 'DISCARDED' })));
+      await store.restore();
+      expect(store.completed()).toBeNull();
+    });
   });
 });

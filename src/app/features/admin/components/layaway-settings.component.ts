@@ -159,20 +159,23 @@ export class LayawaySettingsComponent implements OnInit {
     this.error.set(null);
     this.form.disable();
     try {
-      this.apply(await firstValueFrom(this.api.saveSettings(body)));
+      const saved = await firstValueFrom(this.api.saveSettings(body));
+      this.form.enable();
+      this.apply(saved);
       this.toast.add({
         severity: 'success',
         summary: this.i18n.translate('admin.common.saved'),
         life: 3000,
       });
     } catch (e) {
+      // Enabled first: enabling re-runs the validators, which would wipe the server errors mapped below.
+      this.form.enable();
       // Field errors stay on their controls; anything else (or nothing mapped) is shown as a message.
       const r = isApiError(e) ? applyApiErrors(this.form, e) : null;
       if (!r || r.mapped.length === 0 || r.unmapped.length > 0) {
         this.error.set(apiErrorMessage(this.i18n, e));
       }
     } finally {
-      this.form.enable();
       this.busy.set(false);
     }
   }

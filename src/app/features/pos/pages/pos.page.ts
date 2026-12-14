@@ -500,6 +500,8 @@ export class PosPage implements OnInit, OnDestroy {
   protected readonly layawayReceiptOpen = signal(false);
   /** The layaway being paid or cancelled (read just before, so its version is current). */
   protected readonly layawaySale = signal<Sale | null>(null);
+  /** Bumped each time a layaway is picked: a late recovery read of an earlier opening is ignored. */
+  private layawayOpening = 0;
   /** The receipt of a payment on a layaway: it still has a balance, or it was just completed. */
   protected readonly layawayReceipt = signal<Sale | null>(null);
   protected readonly activeLine = signal<SaleLine | null>(null);
@@ -548,6 +550,16 @@ export class PosPage implements OnInit, OnDestroy {
 
   constructor() {
     this.scanner.scans$.pipe(takeUntilDestroyed()).subscribe((code) => void this.onScan(code));
+    effect(() => {
+      // A receipt handed over without the checkout (a deposit whose answer was lost, found on restore or reload).
+      const done = this.store.completed();
+      untracked(() => {
+        if (done && !this.receiptOpen()) {
+          this.checkoutOpen.set(false);
+          this.receiptOpen.set(true);
+        }
+      });
+    });
     effect(() => {
       // Both are tracked: the cash session loads after the first run, and the scanner must turn on then.
       const enabled = !this.dialogOpen() && this.cash.hasOpenSession();
@@ -649,6 +661,7 @@ export class PosPage implements OnInit, OnDestroy {
   // ---- layaways (PAG-03) ---------------------------------------------------------------------------------------------
 
   protected onLayawayAction(a: LayawayAction): void {
+    this.layawayOpening++;
     this.layawaySale.set(a.sale);
     if (a.kind === 'pay') this.layawayPayOpen.set(true);
     else this.layawayCancelOpen.set(true);
@@ -682,13 +695,15 @@ export class PosPage implements OnInit, OnDestroy {
    */
   protected async reloadLayaway(id: string): Promise<void> {
     const before = this.layawaySale();
+    const opening = this.layawayOpening;
     let s: Sale;
     try {
       s = await firstValueFrom(this.sales.get(id));
     } catch {
       return; // unreadable for now: the dialog keeps the attempt, a new confirmation reuses its key
     }
-    if (this.layawaySale()?.id !== id) return; // an answer for an earlier selection
+    // An answer for an earlier opening (even of the same layaway) never touches the dialog opened since.
+    if (opening !== this.layawayOpening || this.layawaySale()?.id !== id) return;
     if (s.status === 'PARTIALLY_PAID' && s.version === before?.version) {
       this.layawaySale.set(s);
       return;
@@ -696,6 +711,11 @@ export class PosPage implements OnInit, OnDestroy {
     this.layawayPayOpen.set(false);
     this.layawayCancelOpen.set(false);
     this.layawaySale.set(null);
+    if (s.status === 'COMPLETED') {
+      // Paid off (maybe by this very payment): its ticket is shown, as after an acknowledged payment.
+      this.onLayawayPaid(s);
+      return;
+    }
     this.toast.add({
       severity: 'warn',
       summary: this.i18n.translate('pos.layaways.changed'),

@@ -594,7 +594,7 @@ export class CheckoutDialogComponent {
    * dialog is opened again for the same version of that layaway, so confirming again is the same attempt (same
    * Idempotency-Key) and can never charge twice. Cleared once the server gives a definite answer.
    */
-  private unresolved: { saleId: string; version: number; drafts: PaymentDraft[] } | null = null;
+  private readonly unresolved = new Map<string, { version: number; drafts: PaymentDraft[] }>();
 
   constructor() {
     // The payments belong to the sale the dialog was opened for: if another one takes its place (e.g. a conflict
@@ -646,8 +646,8 @@ export class CheckoutDialogComponent {
     this.denominations.set(denominations);
     if (preview) this.adjustment.set(preview.cash_rounding_adjustment);
     this.minPercent.set(settings?.layaway_min_deposit_percent ?? null);
-    const pending = this.unresolved;
-    if (installment && pending?.saleId === sale.id && pending.version === sale.version) {
+    const pending = this.unresolved.get(sale.id);
+    if (installment && pending?.version === sale.version) {
       this.drafts.set(pending.drafts);
       this.error.set(this.i18n.translate('pos.layaway.unresolved'));
       return;
@@ -786,15 +786,17 @@ export class CheckoutDialogComponent {
         : this.layaway()
           ? await this.store.startLayaway({ payments, expires_at: this.expiresAt() })
           : await this.store.complete({ payments, print: this.print() });
-      if (this.unresolved?.saleId === sale.id) this.unresolved = null;
+      this.unresolved.delete(sale.id);
       this.visible.set(false);
       this.completed.emit(done);
     } catch (e) {
       this.error.set(this.describe(e));
       if (this.installment()) {
-        this.unresolved = outcomeUnknown(e)
-          ? { saleId: sale.id, version: sale.version, drafts: this.drafts() }
-          : null;
+        if (outcomeUnknown(e)) {
+          this.unresolved.set(sale.id, { version: sale.version, drafts: this.drafts() });
+        } else {
+          this.unresolved.delete(sale.id);
+        }
         // A conflict, or an unknown outcome: the layaway is read again; if the payment went through, its new version
         // shows it (the page closes the dialog when it is no longer in progress).
         if (isVersionConflict(e) || outcomeUnknown(e)) this.layawayChanged.emit(sale.id);
