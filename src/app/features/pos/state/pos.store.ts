@@ -169,9 +169,9 @@ export class PosStore {
     if (s.status !== 'DRAFT') {
       const wasOnScreen = this.sale()?.id === s.id || readStoredSaleId() === s.id;
       this.dropSale();
-      // The deposit went through but its answer was lost (or the page reloaded): the layaway already holds the
-      // customer's money and the stock, so its receipt is shown as if the answer had arrived.
-      if (s.status === 'PARTIALLY_PAID' && wasOnScreen) {
+      // The charge or the deposit went through but its answer was lost (or the page reloaded): the sale already holds
+      // the customer's money and the stock, so its receipt is shown as if the answer had arrived.
+      if ((s.status === 'COMPLETED' || s.status === 'PARTIALLY_PAID') && wasOnScreen) {
         this.pendingCustomer.set(null);
         this.completed.set(s);
       }
@@ -686,7 +686,9 @@ export class PosStore {
         return done;
       } catch (e) {
         this.completeAttempt.failed(e);
-        if (isVersionConflict(e)) await this.reload();
+        // Unknown outcome: the sale is read back at once. If the charge went through it is completed now, and
+        // `setSale` hands its ticket over (the checkout closes) before the cashier can edit or charge it again.
+        if (isVersionConflict(e) || isOutcomeUnknown(e)) await this.reload();
         throw e;
       }
     });

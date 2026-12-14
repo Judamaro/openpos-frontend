@@ -157,6 +157,7 @@ describe('PosStore', () => {
 
   it('complete: the key survives a network failure (outcome unknown) and is renewed after a 4xx', async () => {
     await store.addVariant(variant);
+    sales['get'].mockReturnValue(of(sale({ version: 2 }))); // read back: still the same draft
     sales['complete'].mockReturnValue(throwError(() => new ApiError({ status: 0 })));
     await expect(store.complete({ payments: [] })).rejects.toBeDefined();
     await expect(store.complete({ payments: [] })).rejects.toBeDefined();
@@ -174,12 +175,32 @@ describe('PosStore', () => {
 
   it('a changed payload gets a new key (otherwise IDEMPOTENCY_CONFLICT)', async () => {
     await store.addVariant(variant);
+    sales['get'].mockReturnValue(of(sale({ version: 2 }))); // read back: still the same draft
     sales['complete'].mockReturnValue(throwError(() => new ApiError({ status: 0 })));
     await expect(store.complete({ payments: [] })).rejects.toBeDefined();
     await expect(
       store.complete({ payments: [{ id: 'p', method_id: 'm', amount: '1.0000' }] }),
     ).rejects.toBeDefined();
     expect(sales['complete'].mock.calls[1][3]).not.toBe(sales['complete'].mock.calls[0][3]);
+  });
+
+  it('complete: an uncertain charge is read back and hands over its ticket when it went through', async () => {
+    await store.addVariant(variant);
+    sales['complete'].mockReturnValue(throwError(() => new ApiError({ status: 0 })));
+    sales['get'].mockReturnValue(of(sale({ status: 'COMPLETED', ticket_number: 'T-9' })));
+    await expect(store.complete({ payments: [] })).rejects.toBeDefined();
+    expect(store.sale()).toBeNull();
+    expect(store.completed()?.ticket_number).toBe('T-9');
+    expect(sessionStorage.getItem('openpos.pos.sale')).toBeNull();
+  });
+
+  it('complete: an uncertain charge that did not go through keeps the draft', async () => {
+    await store.addVariant(variant);
+    sales['complete'].mockReturnValue(throwError(() => new ApiError({ status: 503 })));
+    sales['get'].mockReturnValue(of(sale({ version: 2 })));
+    await expect(store.complete({ payments: [] })).rejects.toBeDefined();
+    expect(store.sale()?.id).toBe('s1');
+    expect(store.completed()).toBeNull();
   });
 
   it('price change goes through the override flow and keeps If-Match', async () => {
@@ -206,6 +227,7 @@ describe('PosStore', () => {
     await other.restore();
     expect(other.sale()).toBeNull();
     expect(sessionStorage.getItem('openpos.pos.sale')).toBeNull();
+    expect(other.completed()?.status).toBe('COMPLETED'); // charged, answer lost: its ticket comes up
   });
 
   describe('park, resume and split (POS-02/05)', () => {
