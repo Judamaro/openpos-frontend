@@ -292,8 +292,14 @@ export class LayawayCancelDialogComponent {
       this.cancelled.emit(done);
     } catch (e) {
       this.error.set(apiErrorMessage(this.i18n, e));
-      if (isOutcomeUnknown(e)) this.unresolved.set(s.id, { version: s.version, reason, refund });
-      else this.unresolved.delete(s.id);
+      if (isOutcomeUnknown(e)) {
+        // The values as sent come back (even if edited while waiting), so a new confirmation is the same request.
+        this.reason.set(reason);
+        this.refund.set(refund);
+        this.unresolved.set(s.id, { version: s.version, reason, refund });
+      } else {
+        this.unresolved.delete(s.id);
+      }
       // A conflict or an unknown outcome: the page reads the layaway back (it may already be cancelled).
       if (isVersionConflict(e) || isOutcomeUnknown(e)) this.changed.emit(s.id);
     } finally {

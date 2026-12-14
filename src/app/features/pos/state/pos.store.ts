@@ -19,7 +19,7 @@ import {
   UpdateLineRequest,
 } from '@shared/sales/sale.models';
 import { SalesApi } from '@shared/sales/sales.api';
-import { SubmitAttempt } from '@shared/util/submit-attempt';
+import { SubmitAttempt, isOutcomeUnknown } from '@shared/util/submit-attempt';
 import { toFixedDecimal } from '@shared/util/decimal';
 import { CustomerSearchResult } from '@shared/customers/customer.models';
 import { PosVariant } from '../data/models';
@@ -719,7 +719,9 @@ export class PosStore {
         return started;
       } catch (e) {
         this.layawayAttempt.failed(e);
-        if (isVersionConflict(e)) await this.reload();
+        // Unknown outcome: the sale is read back at once. If the deposit went through it is a layaway now, and
+        // `setSale` hands its receipt over (the checkout closes) before the cashier can edit or charge it again.
+        if (isVersionConflict(e) || isOutcomeUnknown(e)) await this.reload();
         throw e;
       }
     });

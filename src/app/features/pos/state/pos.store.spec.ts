@@ -456,6 +456,7 @@ describe('PosStore', () => {
 
     it('keeps the key while the outcome is unknown, renews it after a definite answer', async () => {
       await store.addVariant(variant);
+      sales['get'].mockReturnValue(of(sale({ version: 2 }))); // read back: still the same draft
       sales['startLayaway'].mockReturnValue(throwError(() => new ApiError({ status: 503 })));
       await expect(store.startLayaway(deposit)).rejects.toBeDefined();
       await expect(store.startLayaway(deposit)).rejects.toBeDefined();
@@ -483,6 +484,23 @@ describe('PosStore', () => {
       sessionStorage.setItem('openpos.pos.sale', 's1');
       sales['get'].mockReturnValue(of(sale({ status: 'DISCARDED' })));
       await store.restore();
+      expect(store.completed()).toBeNull();
+    });
+    it('reads the sale back after an uncertain deposit and hands over its receipt when it went through', async () => {
+      await store.addVariant(variant);
+      sales['startLayaway'].mockReturnValue(throwError(() => new ApiError({ status: 0 })));
+      sales['get'].mockReturnValue(of(sale({ status: 'PARTIALLY_PAID', version: 3 })));
+      await expect(store.startLayaway(deposit)).rejects.toBeDefined();
+      expect(store.sale()).toBeNull();
+      expect(store.completed()?.status).toBe('PARTIALLY_PAID');
+    });
+
+    it('keeps the draft after an uncertain deposit that did not go through', async () => {
+      await store.addVariant(variant);
+      sales['startLayaway'].mockReturnValue(throwError(() => new ApiError({ status: 503 })));
+      sales['get'].mockReturnValue(of(sale({ version: 2 })));
+      await expect(store.startLayaway(deposit)).rejects.toBeDefined();
+      expect(store.sale()?.id).toBe('s1');
       expect(store.completed()).toBeNull();
     });
   });
