@@ -278,14 +278,18 @@ export class PosStore {
     });
   }
 
-  /** Re-reads the draft (after a 412 or a reload). */
+  /**
+   * Re-reads the draft (after a 412, or a charge or deposit whose outcome is unknown). Only a sale known to be gone (404)
+   * leaves the screen: one unreadable for now stays, with its stored id and the pending attempt's key, until a later read
+   * or retry settles it.
+   */
   async reload(): Promise<void> {
     const id = this.sale()?.id;
     if (!id) return;
     try {
       this.setSale(await firstValueFrom(this.sales.get(id)));
-    } catch {
-      this.dropSale();
+    } catch (e) {
+      if (isGone(e)) this.dropSale();
     }
   }
 
