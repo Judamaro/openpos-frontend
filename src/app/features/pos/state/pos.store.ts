@@ -388,6 +388,16 @@ export class PosStore {
         }
         const embedded = !!(found.embedded_quantity || found.embedded_price);
         if (found.variant.sell_by === 'WEIGHT' && !embedded) {
+          // Confirming modifiers: the product now asks for a weight it did not before. Another prompt would lose the
+          // sale this add is bound to, so the cashier scans it again.
+          if (expected) {
+            this.toast.add({
+              severity: 'warn',
+              summary: this.i18n.translate('pos.modifiers.productChanged', { code }),
+              life: 6000,
+            });
+            return { kind: 'failed' };
+          }
           return { kind: 'prompt', variant: found.variant };
         }
         if (!modifiers && hasModifiers(found.variant.modifier_groups)) {

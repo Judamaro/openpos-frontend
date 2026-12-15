@@ -568,6 +568,8 @@ export class ProductFormPage implements OnInit {
    * nor a snapshot installed from a write response (installing one advances the counter too).
    */
   private productRead = 0;
+  /** The default variant the barcode rows belong to: a draft is never sent for another one. */
+  private formVariantId: string | null = null;
   protected readonly selectedVariant = computed(() => {
     const p = this.product();
     if (!p) return null;
@@ -698,6 +700,7 @@ export class ProductFormPage implements OnInit {
   private applyProduct(p: Product): void {
     this.product.set(p);
     this.markVariantsSynced();
+    this.formVariantId = p.variant.id;
     const v = toFormValue(p);
     this.barcodes.clear();
     v.barcodes.forEach((b) => this.addBarcode(b.code, b.symbology, true));
@@ -905,7 +908,10 @@ export class ProductFormPage implements OnInit {
       const c = this.form.get(key);
       if (c && c.pristine) c.setValue(value as never, { emitEvent: false });
     }
-    if (this.barcodes.pristine) {
+    // Another variant became the default: the rows edited for the previous one do not apply to it.
+    const otherVariant = p.variant.id !== this.formVariantId;
+    this.formVariantId = p.variant.id;
+    if (this.barcodes.pristine || otherVariant) {
       this.barcodes.clear();
       barcodes.forEach((b) => this.addBarcode(b.code, b.symbology, true));
       this.barcodes.markAsPristine();

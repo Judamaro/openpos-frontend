@@ -645,7 +645,9 @@ export class CheckoutDialogComponent {
     if (opening !== this.opening) return; // closed or opened again meanwhile: this data is for another sale
     this.methods.set(methods.filter((m) => !m.plugin_provider));
     this.denominations.set(denominations);
-    if (preview) this.adjustment.set(preview.cash_rounding_adjustment);
+    // The preview rebuilds modifier sub-lines from the catalog: its rounding is used only if it priced the same total.
+    if (preview && compareDecimals(preview.total, sale.total) === 0)
+      this.adjustment.set(preview.cash_rounding_adjustment);
     this.minPercent.set(settings?.layaway_min_deposit_percent ?? null);
     const pending = this.unresolved.get(sale.id);
     if (installment && pending?.version === sale.version) {
