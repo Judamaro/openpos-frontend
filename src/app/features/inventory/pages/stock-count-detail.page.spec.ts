@@ -125,6 +125,49 @@ describe('StockCountDetailPage', () => {
     expect(page.submitOpen()).toBe(false);
   });
 
+  it('a page left while a record is in flight keeps the entries a newer page saved', async () => {
+    let answer!: () => void;
+    const record = vi.fn().mockReturnValueOnce(
+      new Observable((o) => {
+        answer = () => {
+          o.error(new ApiError({ status: 422, code: 'INVALID_QUANTITY' }));
+        };
+      }),
+    );
+    const fixture = TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideTransloco({ config: { availableLangs: ['es'], defaultLang: 'es', prodMode: true } }),
+        MessageService,
+        { provide: StockCountsApi, useValue: { get: () => of(count()), record } },
+        {
+          provide: AuthStore,
+          useValue: { hasPermission: () => true, user: () => user },
+        },
+        { provide: ConfirmService, useValue: { ask: () => Promise.resolve(true) } },
+        { provide: OverrideService, useValue: { run: (fn: () => Observable<unknown>) => fn() } },
+      ],
+    }).createComponent(StockCountDetailPage);
+    fixture.componentRef.setInput('id', 'k1');
+    fixture.detectChanges();
+    const old = fixture.componentInstance as unknown as View;
+    old.codeText = '7701';
+    old.record();
+    await new Promise((r) => setTimeout(r));
+    fixture.destroy();
+    // The new page of the same count recovers the sent entry and records another one, still unanswered.
+    const next = TestBed.createComponent(StockCountDetailPage);
+    next.componentRef.setInput('id', 'k1');
+    next.detectChanges();
+    const page = next.componentInstance as unknown as View;
+    expect(page.entries().unresolved).toEqual(['7701']);
+    answer();
+    await new Promise((r) => setTimeout(r));
+    const stored = JSON.parse(sessionStorage.getItem('openpos.inventory.count.k1') ?? '{}');
+    expect(stored.unresolved).toEqual(['7701']);
+    expect(stored.notSent).toEqual(['7701']); // refused after the page was left: entered again
+  });
+
   it('does not send a queued entry once another user signed in', async () => {
     let release!: () => void;
     const first = new Promise<void>((r) => (release = r));
@@ -160,7 +203,7 @@ describe('StockCountDetailPage', () => {
     page.record();
     expect(page.codeText).toBe('');
     await page.settled();
-    expect(record).toHaveBeenCalledWith('k1', 'ADD', [{ code: '7701', quantity: '1.000' }]);
+    expect(record).toHaveBeenCalledWith('k1', 'ADD', [{ code: '7701', quantity: '1.000' }], 'u1');
     expect(page.lines.items()[0].counted_quantity).toBe('1.000');
     expect(page.count()?.lines_counted).toBe(1);
   });

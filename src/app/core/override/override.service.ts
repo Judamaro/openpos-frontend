@@ -33,6 +33,11 @@ export interface WithOverrideOptions {
   permission?: string;
   /** Free-form context stored with the override audit record (e.g. `{ sale_id }`). */
   context?: unknown;
+  /**
+   * Whether the action still belongs on screen (its page is open, its user signed in). When it returns false the
+   * supervisor is not asked and nothing is retried: the original error propagates.
+   */
+  active?: () => boolean;
 }
 
 export interface OverridePrompt {
@@ -102,9 +107,12 @@ export class OverrideService {
       catchError((err: unknown) =>
         from(this.permissionToOverride(err, opts)).pipe(
           switchMap((permission) => {
-            if (!permission) return throwError(() => err);
+            const active = opts.active ?? (() => true);
+            if (!permission || !active()) return throwError(() => err);
             return from(this.request(permission, opts.context)).pipe(
-              switchMap((token) => (token ? defer(() => fn(token)) : throwError(() => err))),
+              switchMap((token) =>
+                token && active() ? defer(() => fn(token)) : throwError(() => err),
+              ),
             );
           }),
         ),

@@ -691,7 +691,7 @@ export class StockCountDetailPage implements OnInit {
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => (this.gone = true));
     // Entries a previous page left behind are recovered before anything is recorded.
-    this.setEntries(recoverCountEntries(loadCountEntries(this.id())));
+    this.setEntries(recoverCountEntries(loadCountEntries(this.id()) ?? this.entries()));
     this.lines.reset();
   }
 
@@ -700,8 +700,19 @@ export class StockCountDetailPage implements OnInit {
     saveCountEntries(this.id(), e);
   }
 
+  /**
+   * Applies a change to the stored entries (they are shared with a later page of the same count in this tab, so the
+   * change is made on what is stored, never on this page's copy). A page already left only writes storage.
+   */
   private updateEntries(fn: (e: CountEntries) => CountEntries): void {
-    this.setEntries(fn(this.entries()));
+    const next = fn(loadCountEntries(this.id()) ?? this.entries());
+    saveCountEntries(this.id(), next);
+    if (!this.gone) this.entries.set(next);
+  }
+
+  /** Whether an action started here still belongs on screen: the page is open and its user still signed in. */
+  private activeFor(user: string | undefined): boolean {
+    return !this.gone && this.auth.user()?.id === user;
   }
 
   /** Reads the count; its header is applied unless a later read started meanwhile. */
@@ -814,7 +825,7 @@ export class StockCountDetailPage implements OnInit {
         notSent: [...new Set([...e.notSent, ...(more.notSent ?? [])])],
       }));
     // Entered by someone else, or on a page already left: it is not sent on anybody's behalf.
-    if (this.gone || this.auth.user()?.id !== user) {
+    if (!this.activeFor(user)) {
       settle({ notSent: [label] });
       return;
     }
@@ -823,8 +834,9 @@ export class StockCountDetailPage implements OnInit {
       pending: e.pending.map((p) => (p.id === entryId ? { ...p, sent: true } : p)),
     }));
     try {
-      const updated = await firstValueFrom(this.api.record(countId, mode, [item]));
+      const updated = await firstValueFrom(this.api.record(countId, mode, [item], user));
       settle();
+      if (this.gone) return;
       const stamp = ++this.recordStamp;
       for (const line of updated) this.recordedLines.set(line.id, { line, stamp });
       // Filtered by difference, a recorded line may enter or leave the list: it is read again.
@@ -838,11 +850,14 @@ export class StockCountDetailPage implements OnInit {
         // A lost answer may have recorded it: it is not retried (an ADD would count twice). The table is read again
         // and the entry stays pending until the counter checks it.
         settle({ unresolved: [label] });
+        if (this.gone) return;
         this.entryError.set(this.i18n.translate('inventory.counts.recordUnknown', { item: label }));
         this.reload();
         return;
       }
-      settle();
+      // Refused: nothing was recorded. A page already left has nowhere to show it, so it must be entered again.
+      settle(this.gone ? { notSent: [label] } : {});
+      if (this.gone) return;
       this.entryError.set(apiErrorMessage(this.i18n, e));
       // The entry comes back as it was (product or code, mode and quantity) if nothing else was typed meanwhile.
       if (!this.codeText && !this.target()) {
@@ -924,11 +939,13 @@ export class StockCountDetailPage implements OnInit {
     });
     if (!ok || this.busy()) return;
     const { key } = this.postAttempt.get();
+    const user = this.auth.user()?.id;
     const done = await this.change(
       () =>
-        this.overrides.run((token) => this.api.post(c.id, c.version, key, token), {
+        this.overrides.run((token) => this.api.post(c.id, c.version, key, token, user), {
           permission: 'inventory.count.approve',
-          context: { stock_count_id: c.id },
+          context: { stock_count_id: c.id, code: c.code },
+          active: () => this.activeFor(user),
         }),
       'inventory.counts.posted',
       this.postAttempt,

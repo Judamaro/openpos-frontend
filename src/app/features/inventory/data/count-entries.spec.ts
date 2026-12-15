@@ -6,8 +6,8 @@ describe('count entries', () => {
 
   it('keeps the entries of a count per tab and forgets them when empty', () => {
     saveCountEntries('k1', { pending: [], unresolved: ['7701'], notSent: [] });
-    expect(loadCountEntries('k1').unresolved).toEqual(['7701']);
-    expect(loadCountEntries('k2').unresolved).toEqual([]);
+    expect(loadCountEntries('k1')?.unresolved).toEqual(['7701']);
+    expect(loadCountEntries('k2')?.unresolved).toEqual([]);
     saveCountEntries('k1', { pending: [], unresolved: [], notSent: [] });
     expect(sessionStorage.length).toBe(0);
   });

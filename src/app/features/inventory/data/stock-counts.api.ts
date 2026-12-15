@@ -62,9 +62,18 @@ export class StockCountsApi {
   }
 
   /** SET replaces the counted quantity, ADD sums to it; returns the lines as they are afterwards. */
-  record(id: string, mode: CountMode, items: CountItem[]): Observable<StockCountLine[]> {
+  record(
+    id: string,
+    mode: CountMode,
+    items: CountItem[],
+    asUser?: string,
+  ): Observable<StockCountLine[]> {
     return this.api
-      .put<{ updated: StockCountLine[] }>(`/stock-counts/${id}/lines`, { mode, items }, OPTS)
+      .put<{ updated: StockCountLine[] }>(
+        `/stock-counts/${id}/lines`,
+        { mode, items },
+        { ...OPTS, asUser },
+      )
       .pipe(map((r) => r.updated));
   }
 
@@ -81,11 +90,18 @@ export class StockCountsApi {
   }
 
   /** `key` is kept by the caller while the outcome is unknown and on a supervisor override retry. */
-  post(id: string, version: number, key: string, overrideToken?: string): Observable<StockCount> {
+  post(
+    id: string,
+    version: number,
+    key: string,
+    overrideToken?: string,
+    asUser?: string,
+  ): Observable<StockCount> {
     return this.api.post<StockCount>(`/stock-counts/${id}/post`, null, {
       version,
       idempotencyKey: key,
       overrideToken,
+      asUser,
       ...OPTS,
     });
   }

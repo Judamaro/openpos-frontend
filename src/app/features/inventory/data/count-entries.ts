@@ -26,11 +26,16 @@ const EMPTY: CountEntries = { pending: [], unresolved: [], notSent: [] };
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 
-export function loadCountEntries(countId: string): CountEntries {
+/** The stored entries of a count, or null when storage cannot be used. */
+export function loadCountEntries(countId: string): CountEntries | null {
+  let text: string | null;
   try {
-    const raw = JSON.parse(
-      sessionStorage.getItem(key(countId)) ?? 'null',
-    ) as Partial<CountEntries> | null;
+    text = sessionStorage.getItem(key(countId));
+  } catch {
+    return null;
+  }
+  try {
+    const raw = JSON.parse(text ?? 'null') as Partial<CountEntries> | null;
     if (!raw || typeof raw !== 'object') return EMPTY;
     const pending = Array.isArray(raw.pending)
       ? raw.pending.filter(
