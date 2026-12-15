@@ -852,16 +852,29 @@ export class CheckoutDialogComponent {
   }
 }
 
-/** Preview request that mirrors the cart (explicit prices and discounts) to learn the cash rounding the server will apply. */
+/**
+ * Preview request that mirrors the cart (explicit prices and discounts) to learn the cash rounding the server will apply.
+ * Modifier sub-lines are not lines of their own there: they travel as the `modifiers` of their parent (CAT-05).
+ */
 export function previewRequest(sale: Sale) {
+  const modifiersOf = (id: string): string[] =>
+    sale.lines
+      .filter((m) => m.is_modifier && m.parent_line_id === id && m.modifier_option_id)
+      .map((m) => m.modifier_option_id as string);
   return {
-    lines: sale.lines.map((l) => ({
-      variant_id: l.variant_id,
-      unit_price: l.unit_price,
-      quantity: l.quantity,
-      no_discount: l.no_discount,
-      ...(l.discount ? { discount: { type: l.discount.type, value: l.discount.value } } : {}),
-    })),
+    lines: sale.lines
+      .filter((l) => !l.is_modifier)
+      .map((l) => {
+        const modifiers = modifiersOf(l.id);
+        return {
+          variant_id: l.variant_id,
+          unit_price: l.unit_price,
+          quantity: l.quantity,
+          no_discount: l.no_discount,
+          ...(l.discount ? { discount: { type: l.discount.type, value: l.discount.value } } : {}),
+          ...(modifiers.length ? { modifiers } : {}),
+        };
+      }),
     ...(sale.document_discount
       ? {
           document_discount: {

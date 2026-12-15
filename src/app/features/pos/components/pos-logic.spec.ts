@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { Sale } from '@shared/sales/sale.models';
 import { stepQuantity } from './cart.component';
+import { previewRequest } from './checkout-dialog.component';
 import { quantityProblem } from './line-edit-dialog.component';
 
 describe('cart quantity helpers', () => {
@@ -18,5 +20,52 @@ describe('cart quantity helpers', () => {
     expect(quantityProblem('100000', 'UNIT')).toBe('invalid');
     expect(quantityProblem('abc', 'UNIT')).toBe('invalid');
     expect(quantityProblem('1,5', 'WEIGHT')).toBeNull();
+  });
+});
+
+describe('checkout preview request', () => {
+  it('sends modifier sub-lines as the modifiers of their parent line (CAT-05)', () => {
+    const sale = {
+      document_discount: null,
+      lines: [
+        {
+          id: 'a',
+          variant_id: 'v1',
+          unit_price: '10000.0000',
+          quantity: '2.000',
+          no_discount: false,
+          discount: null,
+        },
+        {
+          id: 'm1',
+          variant_id: 'v1',
+          unit_price: '2000.0000',
+          quantity: '2.000',
+          no_discount: false,
+          discount: null,
+          is_modifier: true,
+          parent_line_id: 'a',
+          modifier_option_id: 'o1',
+        },
+        {
+          id: 'b',
+          variant_id: 'v2',
+          unit_price: '500.0000',
+          quantity: '1.000',
+          no_discount: true,
+          discount: null,
+        },
+      ],
+    } as unknown as Sale;
+    expect(previewRequest(sale).lines).toEqual([
+      {
+        variant_id: 'v1',
+        unit_price: '10000.0000',
+        quantity: '2.000',
+        no_discount: false,
+        modifiers: ['o1'],
+      },
+      { variant_id: 'v2', unit_price: '500.0000', quantity: '1.000', no_discount: true },
+    ]);
   });
 });

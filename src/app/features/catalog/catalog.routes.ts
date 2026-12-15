@@ -25,6 +25,11 @@ export const CATALOG_ROUTES: Routes = [
     loadComponent: () => import('./pages/categories.page').then((m) => m.CategoriesPage),
   },
   {
+    path: 'modifiers',
+    canActivate: [permissionGuard('catalog.read')],
+    loadComponent: () => import('./pages/modifiers.page').then((m) => m.ModifiersPage),
+  },
+  {
     path: 'taxes',
     canActivate: [permissionGuard('settings.taxes.manage')],
     loadComponent: () => import('./pages/taxes.page').then((m) => m.TaxesPage),

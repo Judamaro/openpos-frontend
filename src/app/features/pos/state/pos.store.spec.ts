@@ -139,6 +139,77 @@ describe('PosStore', () => {
     expect(sales['addLine']).not.toHaveBeenCalled();
   });
 
+  describe('modifiers (CAT-05)', () => {
+    const groups = [
+      {
+        id: 'g1',
+        name: 'Término',
+        min_select: 1,
+        max_select: 1,
+        status: 'ACTIVE',
+        version: 1,
+        options: [
+          {
+            id: 'o1',
+            name: 'Medio',
+            price_delta: '0.0000',
+            consumes_variant_id: null,
+            consumes_quantity: null,
+            sort_order: 1,
+            status: 'ACTIVE',
+          },
+        ],
+      },
+    ];
+
+    it('a scanned product with modifier groups asks for them before adding', async () => {
+      pos['lookup'].mockReturnValue(
+        of({
+          variant: { id: 'v3', sell_by: 'UNIT', modifier_groups: groups },
+          embedded_quantity: null,
+          embedded_price: null,
+        }),
+      );
+      const r = await store.addCode('7701');
+      expect(r).toMatchObject({ kind: 'modifiers', code: '7701' });
+      expect(sales['create']).not.toHaveBeenCalled();
+    });
+
+    it('adds the scanned code again with the options picked', async () => {
+      pos['lookup'].mockReturnValue(
+        of({
+          variant: { id: 'v3', sell_by: 'UNIT', modifier_groups: groups },
+          embedded_quantity: null,
+          embedded_price: null,
+        }),
+      );
+      const r = await store.addCode('7701', ['o1']);
+      expect(r.kind).toBe('added');
+      expect(sales['addLine'].mock.calls[0][2]).toEqual({ code: '7701', modifiers: ['o1'] });
+    });
+
+    it('adds a picked variant with its weight and options', async () => {
+      await store.addVariant(variant, '0.5', ['o1']);
+      expect(sales['addLine'].mock.calls[0][2]).toEqual({
+        variant_id: 'v1',
+        quantity: '0.500',
+        modifiers: ['o1'],
+      });
+    });
+
+    it('does not count modifier sub-lines as items', () => {
+      store.sale.set(
+        sale({
+          lines: [
+            { id: 'a', sell_by: 'UNIT', quantity: '2.000' },
+            { id: 'm', sell_by: 'UNIT', quantity: '2.000', is_modifier: true, parent_line_id: 'a' },
+          ] as Sale['lines'],
+        }),
+      );
+      expect(store.itemCount()).toBe(2);
+    });
+  });
+
   it('complete: the supervisor-override retry reuses the SAME Idempotency-Key and If-Match', async () => {
     await store.addVariant(variant);
     sales['complete']

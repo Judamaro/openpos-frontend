@@ -44,9 +44,11 @@ import { ProductSearchComponent } from '../components/product-search.component';
 import { ReceiptDialogComponent } from '../components/receipt-dialog.component';
 import { SplitDialogComponent } from '../components/split-dialog.component';
 import { WeightDialogComponent } from '../components/weight-dialog.component';
+import { ModifierChoice, ModifiersDialogComponent } from '../components/modifiers-dialog.component';
+import { hasModifiers } from '@shared/catalog/modifiers';
 import { PosVariant } from '../data/models';
 import { readPrintFlag } from '../data/print-flag';
-import { PosStore } from '../state/pos.store';
+import { PosStore, ScanResult } from '../state/pos.store';
 import { ScannerService } from '../state/scanner.service';
 
 /**
@@ -85,6 +87,7 @@ import { ScannerService } from '../state/scanner.service';
     ReceiptDialogComponent,
     SplitDialogComponent,
     WeightDialogComponent,
+    ModifiersDialogComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -304,6 +307,11 @@ import { ScannerService } from '../state/scanner.service';
       [variant]="weightVariant()"
       (confirmed)="onWeight($event)"
     />
+    <app-modifiers-dialog
+      [(visible)]="modifiersOpen"
+      [variant]="modifiersVariant()"
+      (confirmed)="onModifiers($event)"
+    />
     <app-park-dialog [(visible)]="parkOpen" />
     <app-parked-sales-dialog [(visible)]="parkedOpen" />
     <app-split-dialog [(visible)]="splitOpen" />
@@ -489,6 +497,7 @@ export class PosPage implements OnInit, OnDestroy {
   protected readonly lineOpen = signal(false);
   protected readonly discountOpen = signal(false);
   protected readonly weightOpen = signal(false);
+  protected readonly modifiersOpen = signal(false);
   protected readonly checkoutOpen = signal(false);
   protected readonly receiptOpen = signal(false);
   protected readonly parkOpen = signal(false);
@@ -507,6 +516,9 @@ export class PosPage implements OnInit, OnDestroy {
   protected readonly activeLine = signal<SaleLine | null>(null);
   protected readonly discountLine = signal<SaleLine | null>(null);
   protected readonly weightVariant = signal<PosVariant | null>(null);
+  /** The product whose modifiers are being picked (CAT-05), with the weight or the scanned code it came with. */
+  protected readonly modifiersVariant = signal<PosVariant | null>(null);
+  private modifiersPending: { quantity?: string; code?: string } = {};
   protected readonly notFound = signal<string | null>(null);
   protected readonly searchSeed = signal('');
   protected readonly autoPrint = signal(false);
@@ -537,6 +549,7 @@ export class PosPage implements OnInit, OnDestroy {
       this.lineOpen() ||
       this.discountOpen() ||
       this.weightOpen() ||
+      this.modifiersOpen() ||
       this.checkoutOpen() ||
       this.receiptOpen() ||
       this.parkOpen() ||
@@ -587,11 +600,17 @@ export class PosPage implements OnInit, OnDestroy {
   protected async onScan(code: string): Promise<void> {
     if (!this.cash.hasOpenSession() || this.unboundSession()) return;
     this.notFound.set(null);
-    const r = await this.store.addCode(code);
+    this.onScanResult(await this.store.addCode(code));
+  }
+
+  private onScanResult(r: ScanResult): void {
     switch (r.kind) {
       case 'prompt':
         this.weightVariant.set(r.variant);
         this.weightOpen.set(true);
+        break;
+      case 'modifiers':
+        this.askModifiers(r.variant, { code: r.code });
         break;
       case 'notFound':
         this.notFound.set(r.code);
@@ -616,12 +635,35 @@ export class PosPage implements OnInit, OnDestroy {
       this.weightOpen.set(true);
       return;
     }
+    if (hasModifiers(v.modifier_groups)) {
+      this.askModifiers(v, {});
+      return;
+    }
     await this.store.addVariant(v);
     this.search()?.focus();
   }
 
   protected async onWeight(e: { variant: PosVariant; quantity: string }): Promise<void> {
+    if (hasModifiers(e.variant.modifier_groups)) {
+      this.askModifiers(e.variant, { quantity: e.quantity });
+      return;
+    }
     await this.store.addVariant(e.variant, e.quantity);
+    this.search()?.focus();
+  }
+
+  private askModifiers(v: PosVariant, pending: { quantity?: string; code?: string }): void {
+    this.modifiersPending = pending;
+    this.modifiersVariant.set(v);
+    this.modifiersOpen.set(true);
+  }
+
+  /** A scanned product goes back by its code (embedded price or weight kept); a picked one by its variant. */
+  protected async onModifiers(e: ModifierChoice): Promise<void> {
+    const { quantity, code } = this.modifiersPending;
+    this.modifiersPending = {};
+    if (code) this.onScanResult(await this.store.addCode(code, e.modifiers));
+    else await this.store.addVariant(e.variant, quantity, e.modifiers);
     this.search()?.focus();
   }
 

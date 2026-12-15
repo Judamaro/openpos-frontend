@@ -51,6 +51,7 @@
     "admin": "Administración",
     "catalogProducts": "Productos",
     "catalogCategories": "Categorías",
+    "catalogModifiers": "Modificadores",
     "catalogTaxes": "Impuestos",
     "catalogImport": "Importar",
     "inventoryStock": "Existencias",
@@ -252,7 +253,13 @@
     "SALE_NOT_PARTIALLY_PAID": "La venta no es un separado en curso.",
     "METHOD_NOT_ALLOWED": "Ese medio de pago no se puede usar en esta operación.",
     "CREDIT_NOT_ALLOWED": "El cliente no puede recibir saldo a favor (no tiene crédito habilitado).",
-    "TERMINAL_REQUIRED": "Esta operación se hace desde una caja de la sucursal (terminal emparejado)."
+    "TERMINAL_REQUIRED": "Esta operación se hace desde una caja de la sucursal (terminal emparejado).",
+    "MODIFIER_GROUP_INACTIVE": "El grupo de modificadores está archivado y no se puede asignar.",
+    "MODIFIER_CONSUMPTION_INVALID": "El ingrediente no es válido: debe existir, controlar inventario y no pertenecer a un producto con modificadores.",
+    "MODIFIERS_INVALID": "Los modificadores elegidos no cumplen las reglas de los grupos del producto.",
+    "LINE_IS_MODIFIER": "Un modificador sigue a su línea: cambia la línea del producto.",
+    "too_few_options": "El mínimo es mayor que el número de opciones.",
+    "invalid_consumption": "El ingrediente no es válido."
   },
   "auth": {
     "fields": {
@@ -1206,6 +1213,65 @@
         "valueDuplicate": "Una opción tiene valores repetidos."
       },
       "staleReopen": "El producto cambió en el servidor y se recargó. Cierra y vuelve a abrir para editar la versión actual."
+    },
+    "modifiers": {
+      "title": "Modificadores",
+      "subtitle": "Grupos de opciones o extras que el cajero elige al vender un producto (término, adiciones, salsas…).",
+      "create": "Nuevo grupo",
+      "edit": "Editar grupo",
+      "name": "Nombre",
+      "namePlaceholder": "Término, Adiciones, Salsas…",
+      "minSelect": "Mínimo a elegir",
+      "maxSelect": "Máximo a elegir",
+      "minHint": "0 si es opcional.",
+      "maxHint": "1 para una sola opción.",
+      "options": "Opciones",
+      "optionName": "Nombre de la opción",
+      "priceDelta": "Precio adicional",
+      "optionsHint": "De 1 a {{n}} opciones. El precio adicional se suma por unidad del producto (0 si no cambia el precio).",
+      "addOption": "Agregar opción",
+      "removeOption": "Quitar opción",
+      "moveUp": "Subir",
+      "moveDown": "Bajar",
+      "consumes": "Descontar inventario",
+      "consumesTitle": "Descuenta inventario de un ingrediente",
+      "pickIngredient": "Busca el producto que consume (SKU o nombre)",
+      "linkedIngredient": "Ingrediente vinculado",
+      "consumesQty": "Cantidad por unidad",
+      "unlink": "Quitar ingrediente",
+      "status": "Estado",
+      "rule": "Regla",
+      "filter": {
+        "active": "Activos",
+        "archived": "Archivados"
+      },
+      "rules": {
+        "exactly": "Elegir {{min}}",
+        "optionalOne": "Opcional, hasta 1",
+        "upTo": "Opcional, hasta {{max}}",
+        "between": "Elegir de {{min}} a {{max}}"
+      },
+      "shape": {
+        "noOptions": "Agrega al menos una opción.",
+        "tooManyOptions": "Máximo {{n}} opciones.",
+        "maxBelowOne": "El máximo debe ser 1 o más.",
+        "minAboveMax": "El mínimo no puede ser mayor que el máximo.",
+        "minAboveOptions": "El mínimo no puede ser mayor que el número de opciones."
+      },
+      "archive": "Archivar",
+      "restore": "Restaurar",
+      "archiveConfirm": "¿Archivar el grupo «{{name}}»? Dejará de pedirse en los productos que lo tienen y en el POS; las ventas hechas conservan sus modificadores.",
+      "empty": "No hay grupos de modificadores",
+      "emptyArchived": "No hay grupos archivados",
+      "emptyHint": "Crea un grupo y asígnalo a los productos desde su ficha.",
+      "cardTitle": "Modificadores",
+      "manage": "Administrar grupos",
+      "cardHint": "El POS pide estos grupos, en este orden, al vender el producto.",
+      "none": "Este producto no tiene modificadores.",
+      "assign": "Agregar grupo…",
+      "noneAvailable": "No hay más grupos activos",
+      "unassign": "Quitar grupo",
+      "limit": "Un producto tiene como máximo {{n}} grupos."
     }
   },
   "shared": {
@@ -1744,6 +1810,12 @@
       "done": "Separado cancelado: se liberó la reserva.",
       "creditUnavailable": "El medio de saldo a favor ya no está disponible: elige de nuevo cómo devolver lo pagado.",
       "unresolved": "No se supo si la cancelación anterior se registró: confirma de nuevo con los mismos datos (no se devolverá dos veces)."
+    },
+    "modifiers": {
+      "min": "{{name}}: elige al menos {{n}}.",
+      "max": "{{name}}: elige como máximo {{n}}.",
+      "unitPrice": "Precio por unidad",
+      "add": "Agregar"
     }
   },
   "receipt": {

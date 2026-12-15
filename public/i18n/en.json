@@ -51,6 +51,7 @@
     "admin": "Administration",
     "catalogProducts": "Products",
     "catalogCategories": "Categories",
+    "catalogModifiers": "Modifiers",
     "catalogTaxes": "Taxes",
     "catalogImport": "Import",
     "inventoryStock": "Stock",
@@ -252,7 +253,13 @@
     "SALE_NOT_PARTIALLY_PAID": "The sale is not a layaway in progress.",
     "METHOD_NOT_ALLOWED": "That payment method cannot be used for this operation.",
     "CREDIT_NOT_ALLOWED": "The customer cannot receive store credit (credit is not enabled).",
-    "TERMINAL_REQUIRED": "This is done from a register of the branch (a paired terminal)."
+    "TERMINAL_REQUIRED": "This is done from a register of the branch (a paired terminal).",
+    "MODIFIER_GROUP_INACTIVE": "The modifier group is archived and cannot be assigned.",
+    "MODIFIER_CONSUMPTION_INVALID": "The ingredient is not valid: it must exist, track stock and not belong to a product with modifiers.",
+    "MODIFIERS_INVALID": "The chosen modifiers do not meet the rules of the product's groups.",
+    "LINE_IS_MODIFIER": "A modifier follows its line: change the product line instead.",
+    "too_few_options": "The minimum is greater than the number of options.",
+    "invalid_consumption": "The ingredient is not valid."
   },
   "auth": {
     "fields": {
@@ -1206,6 +1213,65 @@
         "valueDuplicate": "An option has repeated values."
       },
       "staleReopen": "The product changed on the server and was reloaded. Close and reopen to edit the current version."
+    },
+    "modifiers": {
+      "title": "Modifiers",
+      "subtitle": "Groups of choices or extras the cashier picks when selling a product (doneness, add-ons, sauces…).",
+      "create": "New group",
+      "edit": "Edit group",
+      "name": "Name",
+      "namePlaceholder": "Doneness, Add-ons, Sauces…",
+      "minSelect": "Minimum to pick",
+      "maxSelect": "Maximum to pick",
+      "minHint": "0 when optional.",
+      "maxHint": "1 for a single choice.",
+      "options": "Options",
+      "optionName": "Option name",
+      "priceDelta": "Extra price",
+      "optionsHint": "1 to {{n}} options. The extra price is added per unit of the product (0 when it does not change the price).",
+      "addOption": "Add option",
+      "removeOption": "Remove option",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "consumes": "Deduct stock",
+      "consumesTitle": "Deducts the stock of an ingredient",
+      "pickIngredient": "Search the product it consumes (SKU or name)",
+      "linkedIngredient": "Linked ingredient",
+      "consumesQty": "Quantity per unit",
+      "unlink": "Remove ingredient",
+      "status": "Status",
+      "rule": "Rule",
+      "filter": {
+        "active": "Active",
+        "archived": "Archived"
+      },
+      "rules": {
+        "exactly": "Pick {{min}}",
+        "optionalOne": "Optional, up to 1",
+        "upTo": "Optional, up to {{max}}",
+        "between": "Pick {{min}} to {{max}}"
+      },
+      "shape": {
+        "noOptions": "Add at least one option.",
+        "tooManyOptions": "At most {{n}} options.",
+        "maxBelowOne": "The maximum must be 1 or more.",
+        "minAboveMax": "The minimum cannot be greater than the maximum.",
+        "minAboveOptions": "The minimum cannot be greater than the number of options."
+      },
+      "archive": "Archive",
+      "restore": "Restore",
+      "archiveConfirm": "Archive the group “{{name}}”? Products that have it and the POS will stop asking for it; past sales keep their modifiers.",
+      "empty": "No modifier groups",
+      "emptyArchived": "No archived groups",
+      "emptyHint": "Create a group and assign it to products from their detail page.",
+      "cardTitle": "Modifiers",
+      "manage": "Manage groups",
+      "cardHint": "The POS asks for these groups, in this order, when the product is sold.",
+      "none": "This product has no modifiers.",
+      "assign": "Add group…",
+      "noneAvailable": "No more active groups",
+      "unassign": "Remove group",
+      "limit": "A product has at most {{n}} groups."
     }
   },
   "shared": {
@@ -1744,6 +1810,12 @@
       "done": "Layaway cancelled: the reservation was released.",
       "creditUnavailable": "The store credit method is no longer available: choose again how to refund what was paid.",
       "unresolved": "It is not known whether the previous cancellation was recorded: confirm again with the same data (it will not be refunded twice)."
+    },
+    "modifiers": {
+      "min": "{{name}}: pick at least {{n}}.",
+      "max": "{{name}}: pick at most {{n}}.",
+      "unitPrice": "Unit price",
+      "add": "Add"
     }
   },
   "receipt": {

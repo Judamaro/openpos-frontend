@@ -22,6 +22,7 @@ import { SalesApi } from '@shared/sales/sales.api';
 import { SubmitAttempt, isOutcomeUnknown } from '@shared/util/submit-attempt';
 import { toFixedDecimal } from '@shared/util/decimal';
 import { CustomerSearchResult } from '@shared/customers/customer.models';
+import { hasModifiers } from '@shared/catalog/modifiers';
 import { PosVariant } from '../data/models';
 import { PosApi } from '../data/pos.api';
 
@@ -33,6 +34,8 @@ const SPLIT_KEY = 'openpos.pos.split';
 export type ScanResult =
   | { kind: 'added'; sale: Sale }
   | { kind: 'prompt'; variant: PosVariant }
+  /** The product has modifier groups (CAT-05): add it again by `code` with the options the cashier picks. */
+  | { kind: 'modifiers'; variant: PosVariant; code: string }
   | { kind: 'notFound'; code: string }
   | { kind: 'ambiguous'; code: string }
   | { kind: 'failed' };
@@ -127,8 +130,11 @@ export class PosStore {
 
   readonly busy = computed(() => this.pending() > 0);
   readonly lines = computed(() => this.sale()?.lines ?? []);
+  /** Modifier sub-lines (CAT-05) are not items: they follow their parent line. */
   readonly itemCount = computed(() =>
-    this.lines().reduce((n, l) => n + (l.sell_by === 'UNIT' ? Number(l.quantity) : 1), 0),
+    this.lines()
+      .filter((l) => !l.is_modifier)
+      .reduce((n, l) => n + (l.sell_by === 'UNIT' ? Number(l.quantity) : 1), 0),
   );
   readonly selectedLine = computed<SaleLine | null>(
     () => this.lines().find((l) => l.id === this.selectedLineId()) ?? null,
@@ -319,18 +325,24 @@ export class PosStore {
 
   private selectAdded(sale: Sale | null, variantId: string): void {
     if (!sale) return;
-    const line = [...sale.lines].reverse().find((l) => l.variant_id === variantId);
+    const line = [...sale.lines]
+      .reverse()
+      .find((l) => !l.is_modifier && l.variant_id === variantId);
     if (line) this.selectedLineId.set(line.id);
   }
 
-  /** Adds a variant picked from the grid (quantity for WEIGHT products comes from the prompt). */
-  async addVariant(variant: PosVariant, quantity?: string): Promise<boolean> {
+  /**
+   * Adds a variant picked from the grid (quantity for WEIGHT products comes from the prompt, modifiers from the
+   * modifier picker).
+   */
+  async addVariant(variant: PosVariant, quantity?: string, modifiers?: string[]): Promise<boolean> {
     const sale = await this.mutate(
       (s) =>
         firstValueFrom(
           this.sales.addLine(s.id, s.version, {
             variant_id: variant.id,
             ...(quantity ? { quantity: toFixedDecimal(quantity, 3) ?? quantity } : {}),
+            ...(modifiers?.length ? { modifiers } : {}),
           }),
         ),
       { create: true },
@@ -342,9 +354,10 @@ export class PosStore {
   /**
    * Scanned code: `GET /pos/lookup` first (a draft is not created for an unknown code), then the line is added by
    * `code`, so the backend resolves the variant and applies an embedded weight/price. Scanning the same product again
-   * adds to the existing line (the backend merges lines with the same variant and price).
+   * adds to the existing line (the backend merges lines with the same variant and price). A product with modifier
+   * groups asks for them first (`modifiers`), unless they come with the call.
    */
-  async addCode(code: string): Promise<ScanResult> {
+  async addCode(code: string, modifiers?: string[]): Promise<ScanResult> {
     const same = this.onScreen();
     return this.enqueue<ScanResult>(async () => {
       if (!same()) return { kind: 'failed' };
@@ -354,8 +367,16 @@ export class PosStore {
         if (found.variant.sell_by === 'WEIGHT' && !embedded) {
           return { kind: 'prompt', variant: found.variant };
         }
+        if (!modifiers && hasModifiers(found.variant.modifier_groups)) {
+          return { kind: 'modifiers', variant: found.variant, code };
+        }
         const base = await this.ensureSale();
-        const next = await firstValueFrom(this.sales.addLine(base.id, base.version, { code }));
+        const next = await firstValueFrom(
+          this.sales.addLine(base.id, base.version, {
+            code,
+            ...(modifiers?.length ? { modifiers } : {}),
+          }),
+        );
         this.setSale(next);
         this.selectAdded(next, found.variant.id);
         return { kind: 'added', sale: next };

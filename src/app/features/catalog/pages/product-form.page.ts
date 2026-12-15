@@ -51,6 +51,7 @@ import { uuid7 } from '@shared/util/uuid7';
 import { EffectiveTaxCardComponent } from '../components/effective-tax-card.component';
 import { ProductPriceCardComponent } from '../components/product-price-card.component';
 import { ProductVariantsCardComponent } from '../components/product-variants-card.component';
+import { ProductModifiersCardComponent } from '../components/product-modifiers-card.component';
 import { CategoriesApi } from '../data/categories.api';
 import { Product, SellBy, TaxProfile, Variant, WEIGHT_UOMS } from '../data/models';
 import {
@@ -105,6 +106,7 @@ function barcodeValidator(c: AbstractControl): ValidationErrors | null {
     PageHeaderComponent,
     ProductPriceCardComponent,
     ProductVariantsCardComponent,
+    ProductModifiersCardComponent,
     StatusTagComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -401,6 +403,11 @@ function barcodeValidator(c: AbstractControl): ValidationErrors | null {
               (productChanged)="refreshVariants($event)"
               (variantChanged)="reloadVariants()"
               (stale)="reload()"
+            />
+            <app-product-modifiers-card
+              [product]="p"
+              [canUpdate]="canUpdate()"
+              (productChanged)="onModifiersChanged($event)"
             />
           }
         </div>
@@ -862,6 +869,13 @@ export class ProductFormPage implements OnInit {
     } catch (e) {
       this.failVariantsSync(e);
     }
+  }
+
+  /** The modifiers card saved: only the product snapshot (version, groups) changes; the form keeps its edits. */
+  protected onModifiersChanged(p: Product): void {
+    // A pending variant read-back keeps its turn; otherwise older reads must not bring the old groups back.
+    if (this.variantsSync() === 'ok') this.productRead++;
+    this.product.set(p);
   }
 
   protected async toggleArchive(): Promise<void> {

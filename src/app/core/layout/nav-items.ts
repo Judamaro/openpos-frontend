@@ -16,6 +16,7 @@ import {
   lucideKeyRound,
   lucideLayoutDashboard,
   lucideLayoutGrid,
+  lucideListPlus,
   lucideLock,
   lucideNetwork,
   lucidePackage,
@@ -69,6 +70,7 @@ export const NAV_ICONS = {
   lucideKeyRound,
   lucideLayoutDashboard,
   lucideLayoutGrid,
+  lucideListPlus,
   lucideLock,
   lucideNetwork,
   lucidePackage,
@@ -131,6 +133,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
         key: 'nav.catalogCategories',
         icon: 'lucideFolderTree',
         route: '/catalog/categories',
+        permission: 'catalog.read',
+      },
+      {
+        key: 'nav.catalogModifiers',
+        icon: 'lucideListPlus',
+        route: '/catalog/modifiers',
         permission: 'catalog.read',
       },
       {

@@ -90,22 +90,31 @@ import { ReceiptDocument } from '../sale.models';
       }
       <hr />
       @for (l of r.lines; track $index) {
-        <div class="rcpt__line">
-          <div>{{ l.name }}</div>
-          <div class="rcpt__row rcpt__muted">
-            <span>{{ qty(l.quantity) }} {{ l.uom ?? '' }} x {{ money(l.unit_price) }}</span>
-            <span>{{ money(l.total) }}</span>
+        @if (l.is_modifier) {
+          <div class="rcpt__row rcpt__muted rcpt__mod">
+            <span>+ {{ l.name }}</span>
+            @if (isPositive(l.total)) {
+              <span>{{ money(l.total) }}</span>
+            }
           </div>
-          @if (isPositive(l.discount_amount)) {
+        } @else {
+          <div class="rcpt__line">
+            <div>{{ l.name }}</div>
             <div class="rcpt__row rcpt__muted">
-              <span>{{ 'receipt.discount' | transloco }}</span>
-              <span>-{{ money(l.discount_amount) }}</span>
+              <span>{{ qty(l.quantity) }} {{ l.uom ?? '' }} x {{ money(l.unit_price) }}</span>
+              <span>{{ money(l.total) }}</span>
             </div>
-          }
-          @if (l.note) {
-            <div class="rcpt__muted">{{ l.note }}</div>
-          }
-        </div>
+            @if (isPositive(l.discount_amount)) {
+              <div class="rcpt__row rcpt__muted">
+                <span>{{ 'receipt.discount' | transloco }}</span>
+                <span>-{{ money(l.discount_amount) }}</span>
+              </div>
+            }
+            @if (l.note) {
+              <div class="rcpt__muted">{{ l.note }}</div>
+            }
+          </div>
+        }
       }
       <hr />
       <div class="rcpt__row">
@@ -206,6 +215,9 @@ import { ReceiptDocument } from '../sale.models';
     }
     .rcpt__muted {
       color: #333;
+    }
+    .rcpt__mod {
+      padding-left: 1ch;
     }
     .rcpt__total {
       font-size: 1.15em;
