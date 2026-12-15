@@ -363,9 +363,15 @@ export class PosStore {
    * Scanned code: `GET /pos/lookup` first (a draft is not created for an unknown code), then the line is added by
    * `code`, so the backend resolves the variant and applies an embedded weight/price. Scanning the same product again
    * adds to the existing line (the backend merges lines with the same variant and price). A product with modifier
-   * groups asks for them first (`modifiers`), unless they come with the call.
+   * groups asks for them first (`modifiers`), unless they come with the call. `expected` is the variant the cashier
+   * picked the modifiers for: if the code now resolves to another one, nothing is added.
    */
-  async addCode(code: string, modifiers?: string[], screen?: () => boolean): Promise<ScanResult> {
+  async addCode(
+    code: string,
+    modifiers?: string[],
+    screen?: () => boolean,
+    expected?: string,
+  ): Promise<ScanResult> {
     const same = screen ?? this.onScreen();
     return this.enqueue<ScanResult>(async () => {
       if (!same()) return { kind: 'failed' };
@@ -374,6 +380,14 @@ export class PosStore {
         const embedded = found.embedded_quantity || found.embedded_price;
         if (found.variant.sell_by === 'WEIGHT' && !embedded) {
           return { kind: 'prompt', variant: found.variant };
+        }
+        if (expected && found.variant.id !== expected) {
+          this.toast.add({
+            severity: 'warn',
+            summary: this.i18n.translate('pos.modifiers.productChanged', { code }),
+            life: 6000,
+          });
+          return { kind: 'failed' };
         }
         if (!modifiers && hasModifiers(found.variant.modifier_groups)) {
           return { kind: 'modifiers', variant: found.variant, code };

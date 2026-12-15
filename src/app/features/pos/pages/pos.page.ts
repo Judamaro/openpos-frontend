@@ -684,7 +684,8 @@ export class PosPage implements OnInit, OnDestroy {
   protected async onModifiers(e: ModifierChoice): Promise<void> {
     const req = this.modifierQueue[0];
     if (!req) return;
-    if (req.code) this.onScanResult(await this.store.addCode(req.code, e.modifiers, req.same));
+    if (req.code)
+      this.onScanResult(await this.store.addCode(req.code, e.modifiers, req.same, req.variant.id));
     else await this.store.addVariant(e.variant, req.quantity, e.modifiers, req.same);
     this.search()?.focus();
   }

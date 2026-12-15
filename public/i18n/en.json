@@ -1815,7 +1815,8 @@
       "min": "{{name}}: pick at least {{n}}.",
       "max": "{{name}}: pick at most {{n}}.",
       "unitPrice": "Unit price",
-      "add": "Add"
+      "add": "Add",
+      "productChanged": "Code {{code}} now belongs to another product: it was not added. Scan it again."
     }
   },
   "receipt": {

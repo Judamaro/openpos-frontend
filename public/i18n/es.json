@@ -1815,7 +1815,8 @@
       "min": "{{name}}: elige al menos {{n}}.",
       "max": "{{name}}: elige como máximo {{n}}.",
       "unitPrice": "Precio por unidad",
-      "add": "Agregar"
+      "add": "Agregar",
+      "productChanged": "El código {{code}} ahora corresponde a otro producto: no se agregó. Escanéalo de nuevo."
     }
   },
   "receipt": {

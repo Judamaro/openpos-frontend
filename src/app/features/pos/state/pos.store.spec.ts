@@ -188,6 +188,19 @@ describe('PosStore', () => {
       expect(sales['addLine'].mock.calls[0][2]).toEqual({ code: '7701', modifiers: ['o1'] });
     });
 
+    it('does not add a scanned code that now resolves to another product', async () => {
+      pos['lookup'].mockReturnValue(
+        of({
+          variant: { id: 'other', sell_by: 'UNIT' },
+          embedded_quantity: null,
+          embedded_price: null,
+        }),
+      );
+      const r = await store.addCode('7701', [], undefined, 'v3');
+      expect(r.kind).toBe('failed');
+      expect(sales['addLine']).not.toHaveBeenCalled();
+    });
+
     it('adds a picked variant with its weight and options', async () => {
       await store.addVariant(variant, '0.5', ['o1']);
       expect(sales['addLine'].mock.calls[0][2]).toEqual({

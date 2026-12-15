@@ -724,7 +724,8 @@ export class ProductFormPage implements OnInit {
 
   protected removeBarcode(i: number): void {
     this.barcodes.removeAt(i);
-    this.form.markAsDirty();
+    // removeAt leaves the array pristine: mark it (and the form) dirty so a refresh does not bring the row back.
+    this.barcodes.markAsDirty();
   }
 
   protected onSellByChange(value: SellBy): void {
