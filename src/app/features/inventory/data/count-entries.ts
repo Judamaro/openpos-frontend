@@ -52,13 +52,15 @@ export function loadCountEntries(countId: string): CountEntries | null {
   }
 }
 
-export function saveCountEntries(countId: string, e: CountEntries): void {
+/** Stores the entries; false when storage cannot be written (they then live only in the page). */
+export function saveCountEntries(countId: string, e: CountEntries): boolean {
   try {
     if (!e.pending.length && !e.unresolved.length && !e.notSent.length)
       sessionStorage.removeItem(key(countId));
     else sessionStorage.setItem(key(countId), JSON.stringify(e));
+    return true;
   } catch {
-    /* storage unavailable: the entries live only while the page is open */
+    return false;
   }
 }
 

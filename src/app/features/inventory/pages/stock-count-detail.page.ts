@@ -639,6 +639,8 @@ export class StockCountDetailPage implements OnInit {
   );
   /** Queued entries are dropped (as not sent) once the page is left or another user signs in. */
   private gone = false;
+  /** Whether the entries could be stored; when not, this page's copy is the only record. */
+  private storageOk = true;
   /** The version whose progress the submit dialog showed; a change asks the counter to confirm again. */
   private reviewedVersion: number | null = null;
   protected readonly reviewChanged = signal(false);
@@ -697,17 +699,35 @@ export class StockCountDetailPage implements OnInit {
 
   private setEntries(e: CountEntries): void {
     this.entries.set(e);
-    saveCountEntries(this.id(), e);
+    this.storageOk = saveCountEntries(this.id(), e);
+  }
+
+  /** The entries as stored (shared with other pages of this count in the tab), or this page's own if storage fails. */
+  private storedEntries(): CountEntries {
+    return (this.storageOk && loadCountEntries(this.id())) || this.entries();
   }
 
   /**
    * Applies a change to the stored entries (they are shared with a later page of the same count in this tab, so the
-   * change is made on what is stored, never on this page's copy). A page already left only writes storage.
+   * change is made on what is stored, never on this page's copy). A page already left only writes storage. If storage
+   * cannot be written, this page's copy stays the reference, so no warning is lost.
    */
   private updateEntries(fn: (e: CountEntries) => CountEntries): void {
-    const next = fn(loadCountEntries(this.id()) ?? this.entries());
-    saveCountEntries(this.id(), next);
+    const next = fn(this.storedEntries());
+    this.storageOk = saveCountEntries(this.id(), next) && this.storageOk;
     if (!this.gone) this.entries.set(next);
+  }
+
+  /** Shows what other pages of this count stored meanwhile (an earlier page settles its requests there). */
+  private syncEntries(): boolean {
+    const stored = this.storedEntries();
+    const shown = this.entries();
+    const same = (a: string[], b: string[]) =>
+      a.length === b.length && a.every((x, i) => x === b[i]);
+    const changed =
+      !same(stored.unresolved, shown.unresolved) || !same(stored.notSent, shown.notSent);
+    this.entries.set(stored);
+    return changed;
   }
 
   /** Whether an action started here still belongs on screen: the page is open and its user still signed in. */
@@ -881,12 +901,20 @@ export class StockCountDetailPage implements OnInit {
   /** The counter checked the entries whose answer was lost against the table. */
   protected resolveUnknown(): void {
     if (this.lines.loading() || this.recording()) return;
-    this.updateEntries((e) => ({ ...e, unresolved: [], notSent: [] }));
+    // Something changed since the warning was shown (an earlier page settled a request): it is shown first.
+    if (this.syncEntries()) return;
+    const { unresolved, notSent } = this.entries();
+    this.updateEntries((e) => ({
+      ...e,
+      unresolved: e.unresolved.filter((x) => !unresolved.includes(x)),
+      notSent: e.notSent.filter((x) => !notSent.includes(x)),
+    }));
     this.entryError.set(null);
   }
 
   /** The dialog shows the progress after every pending record, and the submit is bound to that version. */
   protected async openSubmit(): Promise<void> {
+    this.syncEntries();
     if (this.needsCheck()) return;
     await this.settled();
     this.policy.set('IGNORE');
@@ -896,10 +924,12 @@ export class StockCountDetailPage implements OnInit {
   }
 
   protected async submit(): Promise<void> {
+    const user = this.auth.user()?.id;
+    this.syncEntries();
     if (!this.count() || this.needsCheck()) return;
     await this.settled();
     const c = this.count();
-    if (!c) return;
+    if (!c || !this.activeFor(user)) return;
     if (c.version !== this.reviewedVersion) {
       // The count changed after the dialog showed it: the updated progress is shown and confirmed again.
       this.reviewedVersion = c.version;
@@ -907,39 +937,43 @@ export class StockCountDetailPage implements OnInit {
       return;
     }
     const ok = await this.change(
-      () => this.api.submit(c.id, this.policy(), c.version),
+      () => this.api.submit(c.id, this.policy(), c.version, user),
       'inventory.counts.submitted',
     );
     if (ok) this.submitOpen.set(false);
   }
 
   protected async reopen(c: StockCount): Promise<void> {
-    await this.change(() => this.api.reopen(c.id, c.version), 'inventory.counts.reopened');
+    const user = this.auth.user()?.id;
+    await this.change(() => this.api.reopen(c.id, c.version, user), 'inventory.counts.reopened');
   }
 
   protected async cancel(c: StockCount): Promise<void> {
+    const user = this.auth.user()?.id;
     const ok = await this.confirm.ask({
       message: this.i18n.translate('inventory.counts.cancelConfirm', { code: c.code }),
       danger: true,
     });
-    if (!ok) return;
+    // A confirmation answered after the page was left or the user changed does not act.
+    if (!ok || !this.activeFor(user)) return;
     await this.settled();
+    if (!this.activeFor(user)) return;
     await this.change(
-      () => this.api.cancel(c.id, this.count()?.version ?? c.version),
+      () => this.api.cancel(c.id, this.count()?.version ?? c.version, user),
       'inventory.counts.cancelled',
     );
   }
 
   protected async post(c: StockCount): Promise<void> {
+    const user = this.auth.user()?.id;
     const ok = await this.confirm.ask({
       message: this.i18n.translate('inventory.counts.postConfirm', {
         code: c.code,
         lines: c.lines_with_difference ?? 0,
       }),
     });
-    if (!ok || this.busy()) return;
+    if (!ok || this.busy() || !this.activeFor(user)) return;
     const { key } = this.postAttempt.get();
-    const user = this.auth.user()?.id;
     const done = await this.change(
       () =>
         this.overrides.run((token) => this.api.post(c.id, c.version, key, token, user), {

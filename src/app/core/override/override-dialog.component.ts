@@ -121,6 +121,10 @@ export class OverrideDialogComponent {
 
   protected submit(): void {
     if (this.form.invalid || this.busy()) return;
+    if (this.service.dropInactive()) {
+      this.reset();
+      return;
+    }
     this.busy.set(true);
     this.error.set(null);
     const { username, pin } = this.form.getRawValue();

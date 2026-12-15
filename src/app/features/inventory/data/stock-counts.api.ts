@@ -77,16 +77,25 @@ export class StockCountsApi {
       .pipe(map((r) => r.updated));
   }
 
-  submit(id: string, uncounted: UncountedPolicy, version: number): Observable<StockCount> {
+  submit(
+    id: string,
+    uncounted: UncountedPolicy,
+    version: number,
+    asUser?: string,
+  ): Observable<StockCount> {
     return this.api.post<StockCount>(
       `/stock-counts/${id}/submit`,
       { uncounted },
-      { version, ...OPTS },
+      { version, asUser, ...OPTS },
     );
   }
 
-  reopen(id: string, version: number): Observable<StockCount> {
-    return this.api.post<StockCount>(`/stock-counts/${id}/reopen`, null, { version, ...OPTS });
+  reopen(id: string, version: number, asUser?: string): Observable<StockCount> {
+    return this.api.post<StockCount>(`/stock-counts/${id}/reopen`, null, {
+      version,
+      asUser,
+      ...OPTS,
+    });
   }
 
   /** `key` is kept by the caller while the outcome is unknown and on a supervisor override retry. */
@@ -106,7 +115,11 @@ export class StockCountsApi {
     });
   }
 
-  cancel(id: string, version: number): Observable<StockCount> {
-    return this.api.post<StockCount>(`/stock-counts/${id}/cancel`, null, { version, ...OPTS });
+  cancel(id: string, version: number, asUser?: string): Observable<StockCount> {
+    return this.api.post<StockCount>(`/stock-counts/${id}/cancel`, null, {
+      version,
+      asUser,
+      ...OPTS,
+    });
   }
 }

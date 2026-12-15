@@ -43,8 +43,12 @@ export interface WithOverrideOptions {
 export interface OverridePrompt {
   permission: string;
   context?: unknown;
+  /** See `WithOverrideOptions.active`: an inactive prompt is never shown nor authorized. */
+  active?: () => boolean;
   resolve: (token: string | null) => void;
 }
+
+const isActive = (p: OverridePrompt) => !p.active || p.active();
 
 interface OverrideTokenResponse {
   override_token: string;
@@ -65,12 +69,32 @@ export class OverrideService {
   private readonly waiting: OverridePrompt[] = [];
 
   /** Opens the dialog; resolves the override token, or `null` when the user cancels. */
-  request(permission: string, context?: unknown): Promise<string | null> {
+  request(permission: string, context?: unknown, active?: () => boolean): Promise<string | null> {
     return new Promise<string | null>((resolve) => {
-      const p: OverridePrompt = { permission, context, resolve };
+      const p: OverridePrompt = { permission, context, active, resolve };
       if (this.prompt()) this.waiting.push(p);
-      else this.prompt.set(p);
+      else this.show(p);
     });
+  }
+
+  /** Shows `p`, or the next waiting prompt still active; inactive ones resolve null (their caller gives up). */
+  private show(p: OverridePrompt | null): void {
+    while (p && !isActive(p)) {
+      p.resolve(null);
+      p = this.waiting.shift() ?? null;
+    }
+    this.prompt.set(p);
+  }
+
+  /**
+   * Called by the dialog before authorizing: if the prompt on screen no longer belongs (its page was left, its user
+   * signed out), it is closed with null and true is returned, so no supervisor credentials are sent for it.
+   */
+  dropInactive(): boolean {
+    const p = this.prompt();
+    if (!p || isActive(p)) return false;
+    this.complete(null);
+    return true;
   }
 
   /** Called by the dialog: `POST /auth/override`. Errors (OVERRIDE_INVALID...) are shown inline by the dialog. */
@@ -94,7 +118,7 @@ export class OverrideService {
   /** Closes the dialog with a token, or null (cancel). */
   complete(token: string | null): void {
     const p = this.prompt();
-    this.prompt.set(this.waiting.shift() ?? null);
+    this.show(this.waiting.shift() ?? null);
     p?.resolve(token);
   }
 
@@ -109,7 +133,11 @@ export class OverrideService {
           switchMap((permission) => {
             const active = opts.active ?? (() => true);
             if (!permission || !active()) return throwError(() => err);
-            return from(this.request(permission, opts.context)).pipe(
+            return from(
+              opts.active
+                ? this.request(permission, opts.context, opts.active)
+                : this.request(permission, opts.context),
+            ).pipe(
               switchMap((token) =>
                 token && active() ? defer(() => fn(token)) : throwError(() => err),
               ),

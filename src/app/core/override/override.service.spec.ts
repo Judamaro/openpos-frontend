@@ -27,6 +27,29 @@ describe('withOverride', () => {
   const run = <T>(fn: (t?: string) => Observable<T>, opts = {}) =>
     TestBed.runInInjectionContext(() => withOverride(fn, opts));
 
+  it('skips queued prompts that are no longer active and never authorizes them', async () => {
+    let alive = true;
+    const first = service.request('a.b');
+    const stale = service.request('c.d', undefined, () => alive);
+    const third = service.request('e.f');
+    alive = false;
+    service.complete(null); // closes the first; the stale one is skipped
+    expect(await first).toBeNull();
+    expect(await stale).toBeNull();
+    expect(service.prompt()?.permission).toBe('e.f');
+    service.complete('t');
+    expect(await third).toBe('t');
+  });
+
+  it('closes an inactive prompt instead of sending credentials for it', async () => {
+    let alive = true;
+    const p = service.request('a.b', undefined, () => alive);
+    alive = false;
+    expect(service.dropInactive()).toBe(true);
+    expect(await p).toBeNull();
+    expect(service.prompt()).toBeNull();
+  });
+
   it('passes through a successful call without asking for an override', async () => {
     const spy = vi.spyOn(service, 'request');
     const fn = vi.fn().mockReturnValue(of('ok'));

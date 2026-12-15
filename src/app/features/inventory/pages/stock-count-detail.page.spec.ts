@@ -127,13 +127,16 @@ describe('StockCountDetailPage', () => {
 
   it('a page left while a record is in flight keeps the entries a newer page saved', async () => {
     let answer!: () => void;
-    const record = vi.fn().mockReturnValueOnce(
-      new Observable((o) => {
-        answer = () => {
-          o.error(new ApiError({ status: 422, code: 'INVALID_QUANTITY' }));
-        };
-      }),
-    );
+    const record = vi
+      .fn()
+      .mockReturnValueOnce(
+        new Observable((o) => {
+          answer = () => {
+            o.error(new ApiError({ status: 422, code: 'INVALID_QUANTITY' }));
+          };
+        }),
+      )
+      .mockReturnValue(new Observable()); // the new page's entry stays unanswered
     const fixture = TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -161,11 +164,19 @@ describe('StockCountDetailPage', () => {
     next.detectChanges();
     const page = next.componentInstance as unknown as View;
     expect(page.entries().unresolved).toEqual(['7701']);
+    page.codeText = '7702';
+    page.record();
+    await new Promise((r) => setTimeout(r));
     answer();
     await new Promise((r) => setTimeout(r));
     const stored = JSON.parse(sessionStorage.getItem('openpos.inventory.count.k1') ?? '{}');
+    expect(stored.pending.map((p: { label: string }) => p.label)).toEqual(['7702']);
     expect(stored.unresolved).toEqual(['7701']);
     expect(stored.notSent).toEqual(['7701']); // refused after the page was left: entered again
+    // The warning on screen predates that refusal: the page shows it before letting the count go to review.
+    await page.openSubmit();
+    expect(page.submitOpen()).toBe(false);
+    expect(page.entries().notSent).toEqual(['7701']);
   });
 
   it('does not send a queued entry once another user signed in', async () => {
@@ -253,7 +264,7 @@ describe('StockCountDetailPage', () => {
     expect(submit).not.toHaveBeenCalled();
     expect(page.reviewChanged()).toBe(true);
     await page.submit();
-    expect(submit).toHaveBeenCalledWith('k1', 'IGNORE', 3);
+    expect(submit).toHaveBeenCalledWith('k1', 'IGNORE', 3, 'u1');
   });
 
   it('rejects a quantity that is not valid without calling the API', () => {
