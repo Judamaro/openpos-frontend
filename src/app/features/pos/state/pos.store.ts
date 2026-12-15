@@ -22,6 +22,7 @@ import { SalesApi } from '@shared/sales/sales.api';
 import { SubmitAttempt, isOutcomeUnknown } from '@shared/util/submit-attempt';
 import { toFixedDecimal } from '@shared/util/decimal';
 import { CustomerSearchResult } from '@shared/customers/customer.models';
+import { hasModifiers } from '@shared/catalog/modifiers';
 import { PosVariant } from '../data/models';
 import { PosApi } from '../data/pos.api';
 
@@ -33,6 +34,8 @@ const SPLIT_KEY = 'openpos.pos.split';
 export type ScanResult =
   | { kind: 'added'; sale: Sale }
   | { kind: 'prompt'; variant: PosVariant }
+  /** The product has modifier groups (CAT-05): add it again by `code` with the options the cashier picks. */
+  | { kind: 'modifiers'; variant: PosVariant; code: string; embedded: boolean }
   | { kind: 'notFound'; code: string }
   | { kind: 'ambiguous'; code: string }
   | { kind: 'failed' };
@@ -127,8 +130,11 @@ export class PosStore {
 
   readonly busy = computed(() => this.pending() > 0);
   readonly lines = computed(() => this.sale()?.lines ?? []);
+  /** Modifier sub-lines (CAT-05) are not items: they follow their parent line. */
   readonly itemCount = computed(() =>
-    this.lines().reduce((n, l) => n + (l.sell_by === 'UNIT' ? Number(l.quantity) : 1), 0),
+    this.lines()
+      .filter((l) => !l.is_modifier)
+      .reduce((n, l) => n + (l.sell_by === 'UNIT' ? Number(l.quantity) : 1), 0),
   );
   readonly selectedLine = computed<SaleLine | null>(
     () => this.lines().find((l) => l.id === this.selectedLineId()) ?? null,
@@ -193,8 +199,11 @@ export class PosStore {
     this.setSale(s);
   }
 
-  /** Captures the sale on screen when the cashier acts; the returned check fails if another one took its place. */
-  private onScreen(): () => boolean {
+  /**
+   * Captures the sale on screen when the cashier acts; the returned check fails (with a notice) if another one took its
+   * place. A step that asks something first (the modifier picker) captures it when it opens and hands it to the add.
+   */
+  onScreen(): () => boolean {
     const screen = this.screen;
     return () => {
       if (screen === this.screen) return true;
@@ -257,10 +266,10 @@ export class PosStore {
   /** Runs one cart mutation: creates the draft when needed, applies the returned sale, reports errors. */
   private async mutate(
     op: (sale: Sale) => Promise<Sale>,
-    opts: { create?: boolean; inline?: boolean } = {},
+    opts: { create?: boolean; inline?: boolean; same?: () => boolean } = {},
   ): Promise<Sale | null> {
     this.lastError.set(null);
-    const same = this.onScreen();
+    const same = opts.same ?? this.onScreen();
     return this.enqueue(async () => {
       if (!same()) return null;
       try {
@@ -319,21 +328,32 @@ export class PosStore {
 
   private selectAdded(sale: Sale | null, variantId: string): void {
     if (!sale) return;
-    const line = [...sale.lines].reverse().find((l) => l.variant_id === variantId);
+    const line = [...sale.lines]
+      .reverse()
+      .find((l) => !l.is_modifier && l.variant_id === variantId);
     if (line) this.selectedLineId.set(line.id);
   }
 
-  /** Adds a variant picked from the grid (quantity for WEIGHT products comes from the prompt). */
-  async addVariant(variant: PosVariant, quantity?: string): Promise<boolean> {
+  /**
+   * Adds a variant picked from the grid (quantity for WEIGHT products comes from the prompt, modifiers from the
+   * modifier picker). `same` is the screen captured when the cashier picked it, if earlier than this call.
+   */
+  async addVariant(
+    variant: PosVariant,
+    quantity?: string,
+    modifiers?: string[],
+    same?: () => boolean,
+  ): Promise<boolean> {
     const sale = await this.mutate(
       (s) =>
         firstValueFrom(
           this.sales.addLine(s.id, s.version, {
             variant_id: variant.id,
             ...(quantity ? { quantity: toFixedDecimal(quantity, 3) ?? quantity } : {}),
+            ...(modifiers?.length ? { modifiers } : {}),
           }),
         ),
-      { create: true },
+      { create: true, same },
     );
     this.selectAdded(sale, variant.id);
     return !!sale;
@@ -342,20 +362,54 @@ export class PosStore {
   /**
    * Scanned code: `GET /pos/lookup` first (a draft is not created for an unknown code), then the line is added by
    * `code`, so the backend resolves the variant and applies an embedded weight/price. Scanning the same product again
-   * adds to the existing line (the backend merges lines with the same variant and price).
+   * adds to the existing line (the backend merges lines with the same variant and price). A product with modifier
+   * groups asks for them first (`modifiers`), unless they come with the call. `expected` is the variant the cashier
+   * picked the modifiers for: if the code now resolves to another one, nothing is added.
    */
-  async addCode(code: string): Promise<ScanResult> {
-    const same = this.onScreen();
+  async addCode(
+    code: string,
+    modifiers?: string[],
+    screen?: () => boolean,
+    expected?: string,
+  ): Promise<ScanResult> {
+    const same = screen ?? this.onScreen();
     return this.enqueue<ScanResult>(async () => {
       if (!same()) return { kind: 'failed' };
       try {
         const found = await firstValueFrom(this.pos.lookup(code));
-        const embedded = found.embedded_quantity || found.embedded_price;
+        // Checked first: a code reassigned while the picker was open never leads to another prompt or add.
+        if (expected && found.variant.id !== expected) {
+          this.toast.add({
+            severity: 'warn',
+            summary: this.i18n.translate('pos.modifiers.productChanged', { code }),
+            life: 6000,
+          });
+          return { kind: 'failed' };
+        }
+        const embedded = !!(found.embedded_quantity || found.embedded_price);
         if (found.variant.sell_by === 'WEIGHT' && !embedded) {
+          // Confirming modifiers: the product now asks for a weight it did not before. Another prompt would lose the
+          // sale this add is bound to, so the cashier scans it again.
+          if (expected) {
+            this.toast.add({
+              severity: 'warn',
+              summary: this.i18n.translate('pos.modifiers.productChanged', { code }),
+              life: 6000,
+            });
+            return { kind: 'failed' };
+          }
           return { kind: 'prompt', variant: found.variant };
         }
+        if (!modifiers && hasModifiers(found.variant.modifier_groups)) {
+          return { kind: 'modifiers', variant: found.variant, code, embedded };
+        }
         const base = await this.ensureSale();
-        const next = await firstValueFrom(this.sales.addLine(base.id, base.version, { code }));
+        const next = await firstValueFrom(
+          this.sales.addLine(base.id, base.version, {
+            code,
+            ...(modifiers?.length ? { modifiers } : {}),
+          }),
+        );
         this.setSale(next);
         this.selectAdded(next, found.variant.id);
         return { kind: 'added', sale: next };

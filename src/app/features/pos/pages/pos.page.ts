@@ -24,6 +24,7 @@ import { BusinessSettingsStore } from '@core/settings/business-settings.store';
 import { TerminalStore } from '@core/terminal/terminal.store';
 import { ThemeToggleComponent } from '@core/theme/theme-toggle.component';
 import { CurrentCashSessionStore } from '@shared/cash/current-cash-session.store';
+import { hasModifiers } from '@shared/catalog/modifiers';
 import { MoneyPipe, formatMoney } from '@shared/pipes/money.pipe';
 import { Sale, SaleLine } from '@shared/sales/sale.models';
 import { SalesApi } from '@shared/sales/sales.api';
@@ -44,9 +45,10 @@ import { ProductSearchComponent } from '../components/product-search.component';
 import { ReceiptDialogComponent } from '../components/receipt-dialog.component';
 import { SplitDialogComponent } from '../components/split-dialog.component';
 import { WeightDialogComponent } from '../components/weight-dialog.component';
+import { ModifierChoice, ModifiersDialogComponent } from '../components/modifiers-dialog.component';
 import { PosVariant } from '../data/models';
 import { readPrintFlag } from '../data/print-flag';
-import { PosStore } from '../state/pos.store';
+import { PosStore, ScanResult } from '../state/pos.store';
 import { ScannerService } from '../state/scanner.service';
 
 /**
@@ -85,6 +87,7 @@ import { ScannerService } from '../state/scanner.service';
     ReceiptDialogComponent,
     SplitDialogComponent,
     WeightDialogComponent,
+    ModifiersDialogComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -304,6 +307,13 @@ import { ScannerService } from '../state/scanner.service';
       [variant]="weightVariant()"
       (confirmed)="onWeight($event)"
     />
+    <app-modifiers-dialog
+      [visible]="modifiersOpen()"
+      (visibleChange)="onModifiersVisible($event)"
+      [variant]="modifiersVariant()"
+      [extrasOnly]="modifiersExtrasOnly()"
+      (confirmed)="onModifiers($event)"
+    />
     <app-park-dialog [(visible)]="parkOpen" />
     <app-parked-sales-dialog [(visible)]="parkedOpen" />
     <app-split-dialog [(visible)]="splitOpen" />
@@ -489,6 +499,7 @@ export class PosPage implements OnInit, OnDestroy {
   protected readonly lineOpen = signal(false);
   protected readonly discountOpen = signal(false);
   protected readonly weightOpen = signal(false);
+  protected readonly modifiersOpen = signal(false);
   protected readonly checkoutOpen = signal(false);
   protected readonly receiptOpen = signal(false);
   protected readonly parkOpen = signal(false);
@@ -507,6 +518,14 @@ export class PosPage implements OnInit, OnDestroy {
   protected readonly activeLine = signal<SaleLine | null>(null);
   protected readonly discountLine = signal<SaleLine | null>(null);
   protected readonly weightVariant = signal<PosVariant | null>(null);
+  /**
+   * Products waiting for their modifiers (CAT-05), in the order they came (two quick scans each get their turn); the
+   * first one is in the picker. Each keeps its weight or scanned code and the sale on screen when it was asked for.
+   */
+  private modifierQueue: ModifierRequest[] = [];
+  protected readonly modifiersVariant = signal<PosVariant | null>(null);
+  /** The scanned code carries its own price or weight: the picker shows only what the extras add. */
+  protected readonly modifiersExtrasOnly = signal(false);
   protected readonly notFound = signal<string | null>(null);
   protected readonly searchSeed = signal('');
   protected readonly autoPrint = signal(false);
@@ -537,6 +556,7 @@ export class PosPage implements OnInit, OnDestroy {
       this.lineOpen() ||
       this.discountOpen() ||
       this.weightOpen() ||
+      this.modifiersOpen() ||
       this.checkoutOpen() ||
       this.receiptOpen() ||
       this.parkOpen() ||
@@ -587,11 +607,17 @@ export class PosPage implements OnInit, OnDestroy {
   protected async onScan(code: string): Promise<void> {
     if (!this.cash.hasOpenSession() || this.unboundSession()) return;
     this.notFound.set(null);
-    const r = await this.store.addCode(code);
+    this.onScanResult(await this.store.addCode(code));
+  }
+
+  private onScanResult(r: ScanResult): void {
     switch (r.kind) {
       case 'prompt':
         this.weightVariant.set(r.variant);
         this.weightOpen.set(true);
+        break;
+      case 'modifiers':
+        this.askModifiers(r.variant, { code: r.code, embedded: r.embedded });
         break;
       case 'notFound':
         this.notFound.set(r.code);
@@ -616,12 +642,58 @@ export class PosPage implements OnInit, OnDestroy {
       this.weightOpen.set(true);
       return;
     }
+    if (hasModifiers(v.modifier_groups)) {
+      this.askModifiers(v, {});
+      return;
+    }
     await this.store.addVariant(v);
     this.search()?.focus();
   }
 
   protected async onWeight(e: { variant: PosVariant; quantity: string }): Promise<void> {
+    if (hasModifiers(e.variant.modifier_groups)) {
+      this.askModifiers(e.variant, { quantity: e.quantity });
+      return;
+    }
     await this.store.addVariant(e.variant, e.quantity);
+    this.search()?.focus();
+  }
+
+  private askModifiers(
+    variant: PosVariant,
+    from: { quantity?: string; code?: string; embedded?: boolean },
+  ): void {
+    this.modifierQueue.push({ variant, ...from, same: this.store.onScreen() });
+    if (this.modifierQueue.length === 1) this.showNextModifiers();
+  }
+
+  private showNextModifiers(): void {
+    const next = this.modifierQueue[0];
+    if (!next) return;
+    this.modifiersVariant.set(next.variant);
+    this.modifiersExtrasOnly.set(!!next.embedded);
+    this.modifiersOpen.set(true);
+  }
+
+  /** The picker closed (confirmed or cancelled): the next product in line, if any, gets its turn. */
+  protected onModifiersVisible(open: boolean): void {
+    this.modifiersOpen.set(open);
+    if (open) return;
+    this.modifierQueue.shift();
+    // After the dialog finished closing, so it opens again for the next product.
+    if (this.modifierQueue.length) setTimeout(() => this.showNextModifiers());
+  }
+
+  /**
+   * A scanned product goes back by its code (embedded price or weight kept); a picked one by its variant. Either goes
+   * to the sale that was on screen when the picker opened, or nowhere (with a notice) if another one replaced it.
+   */
+  protected async onModifiers(e: ModifierChoice): Promise<void> {
+    const req = this.modifierQueue[0];
+    if (!req) return;
+    if (req.code)
+      this.onScanResult(await this.store.addCode(req.code, e.modifiers, req.same, req.variant.id));
+    else await this.store.addVariant(e.variant, req.quantity, e.modifiers, req.same);
     this.search()?.focus();
   }
 
@@ -794,6 +866,16 @@ export class PosPage implements OnInit, OnDestroy {
         return;
     }
   }
+}
+
+interface ModifierRequest {
+  variant: PosVariant;
+  quantity?: string;
+  code?: string;
+  /** The scanned code embeds a price or a weight. */
+  embedded?: boolean;
+  /** The sale on screen when the picker was asked for. */
+  same: () => boolean;
 }
 
 function isTyping(target: EventTarget | null): boolean {

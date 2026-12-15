@@ -66,6 +66,8 @@ export interface SaleLine {
   /** A modifier sub-line (CAT-05) follows its parent line and is never split or changed on its own. */
   is_modifier?: boolean;
   parent_line_id?: string | null;
+  /** The catalog option a modifier sub-line was created from. */
+  modifier_option_id?: string | null;
 }
 
 export interface TaxBreakdownEntry {
@@ -182,6 +184,8 @@ export interface AddLineRequest {
   code?: string;
   quantity?: string;
   unit_price?: string;
+  /** Ids of the modifier options picked (CAT-05); each becomes a sub-line that follows the line's quantity. */
+  modifiers?: string[];
 }
 
 export interface UpdateLineRequest {
@@ -263,6 +267,8 @@ export interface ReceiptLine {
   tax_amount: string;
   total: string;
   note: string | null;
+  /** A modifier sub-line, printed under its parent (CAT-05). */
+  is_modifier?: boolean;
 }
 
 export interface ReceiptTax {
@@ -348,6 +354,8 @@ export interface PricingPreviewRequest {
     quantity: string;
     no_discount?: boolean;
     discount?: { type: DiscountKind; value: string };
+    /** Modifier options of the line (CAT-05): the server prices each as a sub-line. */
+    modifiers?: string[];
   }[];
   document_discount?: { type: DiscountKind; value: string };
 }

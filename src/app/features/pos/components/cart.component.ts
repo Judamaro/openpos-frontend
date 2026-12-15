@@ -5,6 +5,7 @@ import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
 import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { QtyPipe } from '@shared/pipes/qty.pipe';
+import { groupModifierLines } from '@shared/sales/modifier-lines';
 import { SaleLine } from '@shared/sales/sale.models';
 import { fromBig, isZero, toBig } from '@shared/util/decimal';
 import { PosStore } from '../state/pos.store';
@@ -32,7 +33,7 @@ export function stepQuantity(line: Pick<SaleLine, 'quantity' | 'sell_by'>, dir: 
         <p class="empty" data-testid="cart-empty">{{ 'pos.cart.empty' | transloco }}</p>
       } @else {
         <ul class="lines" data-testid="cart-lines">
-          @for (l of store.lines(); track l.id) {
+          @for (l of parents(); track l.id) {
             <li
               class="line"
               [class.selected]="l.id === store.selectedLineId()"
@@ -63,6 +64,18 @@ export function stepQuantity(line: Pick<SaleLine, 'quantity' | 'sell_by'>, dir: 
                   />
                 }
               </div>
+              @if (modifiers().get(l.id); as mods) {
+                <ul class="mods" data-testid="line-modifiers">
+                  @for (m of mods; track m.id) {
+                    <li class="mod">
+                      <span>+ {{ m.name }}</span>
+                      @if (!zero(m.total)) {
+                        <span class="muted">{{ m.total | money }}</span>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
               <div class="line__actions">
                 <div class="qty" role="group" [attr.aria-label]="'pos.cart.quantity' | transloco">
                   <p-button
@@ -254,6 +267,18 @@ export function stepQuantity(line: Pick<SaleLine, 'quantity' | 'sell_by'>, dir: 
       font-size: 0.85rem;
       flex-wrap: wrap;
     }
+    .mods {
+      list-style: none;
+      margin: 0;
+      padding: 0 0 0 0.75rem;
+      font-size: 0.85rem;
+    }
+    .mod {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-variant-numeric: tabular-nums;
+    }
     .muted {
       color: var(--p-text-muted-color);
     }
@@ -303,6 +328,15 @@ export class CartComponent {
   readonly discountLine = output<SaleLine>();
   readonly discountDoc = output<void>();
   readonly customer = output<void>();
+
+  private readonly grouped = computed(() => groupModifierLines(this.store.lines()));
+  /** The lines with their own controls; modifier sub-lines (CAT-05) are listed under them. */
+  protected readonly parents = computed(() => this.grouped().parents);
+  protected readonly modifiers = computed(() => this.grouped().modifiers);
+
+  protected zero(v: string): boolean {
+    return isZero(v);
+  }
 
   protected readonly hasDiscount = computed(() => {
     const s = this.store.sale();

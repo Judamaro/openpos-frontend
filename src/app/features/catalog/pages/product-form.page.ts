@@ -51,6 +51,7 @@ import { uuid7 } from '@shared/util/uuid7';
 import { EffectiveTaxCardComponent } from '../components/effective-tax-card.component';
 import { ProductPriceCardComponent } from '../components/product-price-card.component';
 import { ProductVariantsCardComponent } from '../components/product-variants-card.component';
+import { ProductModifiersCardComponent } from '../components/product-modifiers-card.component';
 import { CategoriesApi } from '../data/categories.api';
 import { Product, SellBy, TaxProfile, Variant, WEIGHT_UOMS } from '../data/models';
 import {
@@ -105,6 +106,7 @@ function barcodeValidator(c: AbstractControl): ValidationErrors | null {
     PageHeaderComponent,
     ProductPriceCardComponent,
     ProductVariantsCardComponent,
+    ProductModifiersCardComponent,
     StatusTagComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -372,6 +374,7 @@ function barcodeValidator(c: AbstractControl): ValidationErrors | null {
                       type="submit"
                       [label]="'common.save' | transloco"
                       [loading]="busy()"
+                      [disabled]="modifiersBusy()"
                       data-testid="product-save"
                     />
                   </div>
@@ -401,6 +404,13 @@ function barcodeValidator(c: AbstractControl): ValidationErrors | null {
               (productChanged)="refreshVariants($event)"
               (variantChanged)="reloadVariants()"
               (stale)="reload()"
+            />
+            <app-product-modifiers-card
+              [product]="p"
+              [canUpdate]="canUpdate()"
+              [locked]="busy()"
+              (busyChange)="modifiersBusy.set($event)"
+              (productChanged)="onModifiersChanged($event)"
             />
           }
         </div>
@@ -532,6 +542,8 @@ export class ProductFormPage implements OnInit {
   protected readonly loadError = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** A modifier assignment is in flight: the form does not save until it settles (and vice versa). */
+  protected readonly modifiersBusy = signal(false);
 
   protected readonly isNew = computed(() => !this.id());
   protected readonly canUpdate = computed(() =>
@@ -556,6 +568,8 @@ export class ProductFormPage implements OnInit {
    * nor a snapshot installed from a write response (installing one advances the counter too).
    */
   private productRead = 0;
+  /** The default variant the barcode rows belong to: a draft is never sent for another one. */
+  private formVariantId: string | null = null;
   protected readonly selectedVariant = computed(() => {
     const p = this.product();
     if (!p) return null;
@@ -686,6 +700,7 @@ export class ProductFormPage implements OnInit {
   private applyProduct(p: Product): void {
     this.product.set(p);
     this.markVariantsSynced();
+    this.formVariantId = p.variant.id;
     const v = toFormValue(p);
     this.barcodes.clear();
     v.barcodes.forEach((b) => this.addBarcode(b.code, b.symbology, true));
@@ -717,11 +732,17 @@ export class ProductFormPage implements OnInit {
 
   protected removeBarcode(i: number): void {
     this.barcodes.removeAt(i);
-    this.form.markAsDirty();
+    // removeAt leaves the array pristine: mark it (and the form) dirty so a refresh does not bring the row back.
+    this.barcodes.markAsDirty();
   }
 
   protected onSellByChange(value: SellBy): void {
-    this.form.controls.uom.setValue(effectiveUom(value, this.form.controls.uom.value));
+    const uom = this.form.controls.uom;
+    const next = effectiveUom(value, uom.value);
+    if (next === uom.value) return;
+    uom.setValue(next);
+    // Changed for the user, so it counts as their edit: a refresh must not set it back apart from `sell_by`.
+    uom.markAsDirty();
   }
 
   /** Client-side format/check-digit errors and the server errors pinned to a barcode row. */
@@ -765,7 +786,7 @@ export class ProductFormPage implements OnInit {
 
   protected async submit(): Promise<void> {
     this.form.markAllAsTouched();
-    if (this.form.invalid || this.busy() || this.readOnly()) return;
+    if (this.form.invalid || this.busy() || this.modifiersBusy() || this.readOnly()) return;
     const value = this.form.getRawValue() as ProductFormValue;
     this.busy.set(true);
     this.error.set(null);
@@ -839,8 +860,8 @@ export class ProductFormPage implements OnInit {
     this.product.set(p);
     this.markVariantsSynced();
     const v = toFormValue(p);
-    this.barcodes.clear();
-    v.barcodes.forEach((b) => this.addBarcode(b.code, b.symbology, true));
+    // The product fields the user did not touch follow the new snapshot too (its version is the one the next save sends).
+    this.hydratePristine(p);
     this.form.patchValue({
       sku: v.sku,
       name_suffix: v.name_suffix,
@@ -861,6 +882,39 @@ export class ProductFormPage implements OnInit {
       if (p) this.refreshVariants(p);
     } catch (e) {
       this.failVariantsSync(e);
+    }
+  }
+
+  /**
+   * The modifiers card saved and returned the product, with a new version. Fields the user did not touch take the
+   * server's values, so a later save does not send stale values as changes under that version; edited fields stay.
+   */
+  protected onModifiersChanged(p: Product): void {
+    this.product.set(p);
+    this.hydratePristine(p);
+    // Any read started before this answer is older: it must not bring the old groups back. A variant read-back that
+    // was pending is started again, so the variant rows do not stay locked.
+    if (this.variantsSync() === 'ok') this.productRead++;
+    else void this.reloadVariants();
+  }
+
+  /**
+   * Fields the user did not touch take the values of `p`; edited ones stay. The barcodes are one list on the wire, so
+   * they are rebuilt only when none was edited, added or removed.
+   */
+  private hydratePristine(p: Product): void {
+    const { barcodes, ...rest } = toFormValue(p);
+    for (const [key, value] of Object.entries(rest)) {
+      const c = this.form.get(key);
+      if (c && c.pristine) c.setValue(value as never, { emitEvent: false });
+    }
+    // Another variant became the default: the rows edited for the previous one do not apply to it.
+    const otherVariant = p.variant.id !== this.formVariantId;
+    this.formVariantId = p.variant.id;
+    if (this.barcodes.pristine || otherVariant) {
+      this.barcodes.clear();
+      barcodes.forEach((b) => this.addBarcode(b.code, b.symbology, true));
+      this.barcodes.markAsPristine();
     }
   }
 

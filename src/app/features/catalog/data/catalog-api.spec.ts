@@ -6,6 +6,7 @@ import { ifMatchInterceptor } from '@core/http/if-match.interceptor';
 import { overrideInterceptor } from '@core/http/override.interceptor';
 import { CategoriesApi } from './categories.api';
 import { IMPORT_MAX_BYTES, ImportsApi, validateImportFile } from './imports.api';
+import { ModifiersApi } from './modifiers.api';
 import { ProductsApi } from './products.api';
 import { TaxesApi } from './taxes.api';
 
@@ -49,6 +50,26 @@ describe('catalog api services', () => {
     const all = http.expectOne((x) => x.url === '/imports/j1/rows');
     expect(all.request.params.has('status')).toBe(false);
     all.flush({ data: [], next_cursor: null });
+  });
+
+  it('modifier groups: list filters by status, PATCH sends If-Match, products take ordered ids', () => {
+    const api = TestBed.inject(ModifiersApi);
+    api.list('archived').subscribe();
+    const l = http.expectOne((x) => x.url === '/modifier-groups');
+    expect(l.request.params.get('filter[status]')).toBe('archived');
+    l.flush({ data: [], next_cursor: null });
+
+    api.update('g1', { max_select: 2 }, 5).subscribe();
+    const u = http.expectOne('/modifier-groups/g1');
+    expect(u.request.method).toBe('PATCH');
+    expect(u.request.headers.get('If-Match')).toBe('"5"');
+    u.flush({});
+
+    api.setProductGroups('p1', ['g2', 'g1']).subscribe();
+    const p = http.expectOne('/products/p1/modifier-groups');
+    expect(p.request.method).toBe('PUT');
+    expect(p.request.body).toEqual({ group_ids: ['g2', 'g1'] });
+    p.flush({});
   });
 
   it('products: PATCH uses the product version in If-Match', () => {

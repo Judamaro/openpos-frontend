@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { BarcodeSymbology } from '@shared/util/barcode';
+import { ModifierGroup } from '@shared/catalog/modifiers';
 
 export type { Category } from '@shared/catalog/category-tree';
+export type { ModifierGroup, ModifierOption } from '@shared/catalog/modifiers';
 
 export type ItemStatus = 'ACTIVE' | 'ARCHIVED';
 export type TaxStatus = 'ACTIVE' | 'INACTIVE';
@@ -212,6 +214,8 @@ export interface Product {
   options?: ProductOption[];
   /** Every variant, archived ones included (list rows carry them too). */
   variants?: Variant[];
+  /** The active modifier groups assigned, in presentation order, with their active options (CAT-05). */
+  modifier_groups?: ModifierGroup[];
   updated_at: string;
   version: number;
 }
@@ -290,6 +294,35 @@ export interface ProductListQuery {
   limit?: number;
   /** `?sort=` (name, sku, price, created_at, updated_at; `-` = descending). */
   sort?: string | null;
+}
+
+/* ---------- modifier groups (CAT-05) ---------- */
+
+/** An option in the create and patch bodies: with `id` it updates an existing one, without it creates one. */
+export interface ModifierOptionRequest {
+  id?: string;
+  name: string;
+  price_delta: string;
+  consumes_variant_id?: string | null;
+  consumes_quantity?: string | null;
+  sort_order?: number;
+}
+
+/** `POST /modifier-groups`. */
+export interface CreateModifierGroupRequest {
+  id?: string;
+  name: string;
+  min_select: number;
+  max_select: number;
+  options: ModifierOptionRequest[];
+}
+
+/** `PATCH /modifier-groups/{id}`: absent leaves a field; `options` replaces them all (absent ones are archived). */
+export interface UpdateModifierGroupRequest {
+  name?: string;
+  min_select?: number;
+  max_select?: number;
+  options?: ModifierOptionRequest[];
 }
 
 /* ---------- imports ---------- */

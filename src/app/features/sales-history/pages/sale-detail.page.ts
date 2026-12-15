@@ -211,9 +211,13 @@ import { VoidDialogComponent } from '../components/void-dialog.component';
                 </thead>
                 <tbody>
                   @for (l of s.lines; track l.id) {
-                    <tr [attr.data-testid]="'sale-line-' + l.sku">
+                    <tr [attr.data-testid]="'sale-line-' + l.sku" [class.modifier]="l.is_modifier">
                       <td>
-                        {{ l.name }}<br /><small class="field-hint">{{ l.sku }}</small>
+                        @if (l.is_modifier) {
+                          + {{ l.name }}
+                        } @else {
+                          {{ l.name }}<br /><small class="field-hint">{{ l.sku }}</small>
+                        }
                         @for (t of l.taxes; track t.tax_rate_id) {
                           <small class="field-hint tax">
                             {{ t.name }} {{ t.amount | money }}
@@ -366,6 +370,13 @@ import { VoidDialogComponent } from '../components/void-dialog.component';
     }
     .scroll {
       overflow-x: auto;
+    }
+    .lines tr.modifier td {
+      font-size: 0.9em;
+      color: var(--p-text-muted-color);
+    }
+    .lines tr.modifier td:first-child {
+      padding-left: 1.5rem;
     }
     .lines {
       width: 100%;

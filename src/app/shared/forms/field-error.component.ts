@@ -51,6 +51,8 @@ export class FieldErrorComponent {
       const t = this.i18n.translate(key);
       return t !== key ? t : String(e['server']);
     }
+    // Text typed in a numeric field that is not a number: it must not read as an empty, required field.
+    if (e['invalidNumber']) return this.i18n.translate('forms.errors.invalid');
     if (e['required']) return this.i18n.translate('forms.errors.required');
     if (e['minlength'])
       return this.i18n.translate('forms.errors.minlength', { n: e['minlength'].requiredLength });

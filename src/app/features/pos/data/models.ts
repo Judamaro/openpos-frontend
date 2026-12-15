@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { ModifierGroup } from '@shared/catalog/modifiers';
 import { PaymentKind, SellBy } from '@shared/sales/sale.models';
 
 /** `PosVariantDto` of `GET /pos/search` and `GET /pos/lookup`. */
@@ -19,6 +20,8 @@ export interface PosVariant {
   image_url: string | null;
   /** Available units in the branch; null when stock is not tracked. */
   stock_available: string | null;
+  /** Active modifier groups of the product with their active options, in presentation order (CAT-05). */
+  modifier_groups?: ModifierGroup[];
 }
 
 export type CodeMatch = 'BARCODE' | 'SKU' | 'SCALE';
