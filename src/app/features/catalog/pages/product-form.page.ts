@@ -871,11 +871,27 @@ export class ProductFormPage implements OnInit {
     }
   }
 
-  /** The modifiers card saved: only the product snapshot (version, groups) changes; the form keeps its edits. */
+  /**
+   * The modifiers card saved and returned the product, with a new version. Fields the user did not touch take the
+   * server's values, so a later save does not send stale values as changes under that version; edited fields stay.
+   */
   protected onModifiersChanged(p: Product): void {
-    // A pending variant read-back keeps its turn; otherwise older reads must not bring the old groups back.
-    if (this.variantsSync() === 'ok') this.productRead++;
     this.product.set(p);
+    const v = toFormValue(p);
+    const { barcodes, ...rest } = v;
+    for (const [key, value] of Object.entries(rest)) {
+      const c = this.form.get(key);
+      if (c && c.pristine) c.setValue(value as never, { emitEvent: false });
+    }
+    if (this.barcodes.pristine) {
+      this.barcodes.clear();
+      barcodes.forEach((b) => this.addBarcode(b.code, b.symbology, true));
+      this.barcodes.markAsPristine();
+    }
+    // Any read started before this answer is older: it must not bring the old groups back. A variant read-back that
+    // was pending is started again, so the variant rows do not stay locked.
+    if (this.variantsSync() === 'ok') this.productRead++;
+    else void this.reloadVariants();
   }
 
   protected async toggleArchive(): Promise<void> {

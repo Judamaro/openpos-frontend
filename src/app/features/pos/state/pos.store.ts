@@ -199,8 +199,11 @@ export class PosStore {
     this.setSale(s);
   }
 
-  /** Captures the sale on screen when the cashier acts; the returned check fails if another one took its place. */
-  private onScreen(): () => boolean {
+  /**
+   * Captures the sale on screen when the cashier acts; the returned check fails (with a notice) if another one took its
+   * place. A step that asks something first (the modifier picker) captures it when it opens and hands it to the add.
+   */
+  onScreen(): () => boolean {
     const screen = this.screen;
     return () => {
       if (screen === this.screen) return true;
@@ -263,10 +266,10 @@ export class PosStore {
   /** Runs one cart mutation: creates the draft when needed, applies the returned sale, reports errors. */
   private async mutate(
     op: (sale: Sale) => Promise<Sale>,
-    opts: { create?: boolean; inline?: boolean } = {},
+    opts: { create?: boolean; inline?: boolean; same?: () => boolean } = {},
   ): Promise<Sale | null> {
     this.lastError.set(null);
-    const same = this.onScreen();
+    const same = opts.same ?? this.onScreen();
     return this.enqueue(async () => {
       if (!same()) return null;
       try {
@@ -333,9 +336,14 @@ export class PosStore {
 
   /**
    * Adds a variant picked from the grid (quantity for WEIGHT products comes from the prompt, modifiers from the
-   * modifier picker).
+   * modifier picker). `same` is the screen captured when the cashier picked it, if earlier than this call.
    */
-  async addVariant(variant: PosVariant, quantity?: string, modifiers?: string[]): Promise<boolean> {
+  async addVariant(
+    variant: PosVariant,
+    quantity?: string,
+    modifiers?: string[],
+    same?: () => boolean,
+  ): Promise<boolean> {
     const sale = await this.mutate(
       (s) =>
         firstValueFrom(
@@ -345,7 +353,7 @@ export class PosStore {
             ...(modifiers?.length ? { modifiers } : {}),
           }),
         ),
-      { create: true },
+      { create: true, same },
     );
     this.selectAdded(sale, variant.id);
     return !!sale;
@@ -357,8 +365,8 @@ export class PosStore {
    * adds to the existing line (the backend merges lines with the same variant and price). A product with modifier
    * groups asks for them first (`modifiers`), unless they come with the call.
    */
-  async addCode(code: string, modifiers?: string[]): Promise<ScanResult> {
-    const same = this.onScreen();
+  async addCode(code: string, modifiers?: string[], screen?: () => boolean): Promise<ScanResult> {
+    const same = screen ?? this.onScreen();
     return this.enqueue<ScanResult>(async () => {
       if (!same()) return { kind: 'failed' };
       try {

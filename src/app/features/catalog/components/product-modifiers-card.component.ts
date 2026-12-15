@@ -51,6 +51,19 @@ import { ModifiersApi } from '../data/modifiers.api';
       @if (error()) {
         <p-message severity="error" data-testid="modifiers-card-error">{{ error() }}</p-message>
       }
+      @if (loadError(); as le) {
+        <p-message severity="warn" data-testid="modifiers-load-error">
+          <span>{{ le }}</span>
+          <p-button
+            [label]="'catalog.variants.retry' | transloco"
+            [text]="true"
+            size="small"
+            [disabled]="loading()"
+            data-testid="modifiers-load-retry"
+            (onClick)="loadGroups()"
+          />
+        </p-message>
+      }
       @if (assigned().length) {
         <ol class="groups" data-testid="modifiers-assigned">
           @for (g of assigned(); track g.id; let i = $index; let last = $last) {
@@ -117,7 +130,7 @@ import { ModifiersApi } from '../data/modifiers.api';
               optionValue="id"
               [filter]="available().length > 8"
               filterBy="name"
-              [ngModel]="null"
+              [ngModel]="selection()"
               (ngModelChange)="add($event)"
               [placeholder]="'catalog.modifiers.assign' | transloco"
               [ariaLabel]="'catalog.modifiers.assign' | transloco"
@@ -194,6 +207,10 @@ export class ProductModifiersCardComponent implements OnInit {
   protected readonly busy = signal(false);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** Why the assignable groups could not be read (offered with a retry). */
+  protected readonly loadError = signal<string | null>(null);
+  /** The group just picked in the select; cleared once its assignment settles, so it can be picked again. */
+  protected readonly selection = signal<string | null>(null);
   /** Active groups that can be assigned; loaded the first time the card can edit. */
   private readonly all = signal<ModifierGroup[] | null>(null);
 
@@ -207,12 +224,13 @@ export class ProductModifiersCardComponent implements OnInit {
     if (this.canUpdate()) void this.loadGroups();
   }
 
-  private async loadGroups(): Promise<void> {
+  protected async loadGroups(): Promise<void> {
     this.loading.set(true);
     try {
       this.all.set(await firstValueFrom(this.api.list('active')));
+      this.loadError.set(null);
     } catch (e) {
-      this.error.set(apiErrorMessage(this.i18n, e));
+      this.loadError.set(apiErrorMessage(this.i18n, e));
     } finally {
       this.loading.set(false);
     }
@@ -233,8 +251,14 @@ export class ProductModifiersCardComponent implements OnInit {
     });
   }
 
-  protected add(id: string | null): void {
-    if (id) void this.save([...this.ids(), id]);
+  protected async add(id: string | null): Promise<void> {
+    this.selection.set(id);
+    if (!id) return;
+    try {
+      await this.save([...this.ids(), id]);
+    } finally {
+      this.selection.set(null);
+    }
   }
 
   protected remove(id: string): void {

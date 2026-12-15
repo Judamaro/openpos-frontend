@@ -70,7 +70,9 @@ type OptionForm = FormGroup<{
     <p-dialog
       [(visible)]="visible"
       [modal]="true"
-      [header]="(group() ? 'catalog.modifiers.edit' : 'catalog.modifiers.create') | transloco"
+      [header]="(base() ? 'catalog.modifiers.edit' : 'catalog.modifiers.create') | transloco"
+      [closable]="!busy()"
+      [closeOnEscape]="!busy()"
       [style]="{ width: '46rem' }"
       [breakpoints]="breakpoints"
       data-testid="modifier-group-dialog"
@@ -272,6 +274,7 @@ type OptionForm = FormGroup<{
               severity="secondary"
               [outlined]="true"
               [label]="'common.cancel' | transloco"
+              [disabled]="busy()"
               (onClick)="visible.set(false)"
             />
             <p-button
@@ -365,6 +368,11 @@ export class ModifierGroupDialogComponent {
   protected readonly error = signal<string | null>(null);
   /** The option row whose ingredient picker is open. */
   protected readonly linking = signal<OptionForm | null>(null);
+  /**
+   * The group being edited: the input when the dialog opens, replaced by the server's copy after a version conflict so
+   * the next save carries the current version.
+   */
+  protected readonly base = signal<ModifierGroup | null>(null);
   /** Names of the variants linked in this session (the API gives only their id). */
   protected readonly labels = signal<Record<string, string>>({});
 
@@ -391,17 +399,26 @@ export class ModifierGroupDialogComponent {
     effect(() => {
       if (!this.visible()) return;
       const g = this.group();
-      untracked(() => this.reset(toGroupForm(g)));
+      untracked(() => {
+        this.base.set(g);
+        this.reset(toGroupForm(g));
+      });
     });
   }
 
   private reset(v: GroupFormValue): void {
     this.error.set(null);
     this.linking.set(null);
+    // The group is reset before the rows are added: resetting it afterwards would reset the rows too (ids and prices
+    // back to null), and the save would then archive the options and create new ones.
     this.options.clear({ emitEvent: false });
+    this.form.reset(
+      { name: v.name, min_select: v.min_select, max_select: v.max_select },
+      { emitEvent: false },
+    );
     v.options.forEach((o) => this.options.push(this.row(o), { emitEvent: false }));
     if (!v.options.length) this.options.push(this.row(null), { emitEvent: false });
-    this.form.reset({ name: v.name, min_select: v.min_select, max_select: v.max_select });
+    this.form.updateValueAndValidity();
   }
 
   private row(o: OptionRow | null): OptionForm {
@@ -455,11 +472,25 @@ export class ModifierGroupDialogComponent {
     this.syncQuantityValidator(row);
   }
 
+  /**
+   * Someone else saved the group meanwhile: the form shows the server's copy (the draft is dropped rather than sent with
+   * the new version over changes it never saw). If it cannot be read, the dialog closes and the list reloads.
+   */
+  private async reloadAfterConflict(id: string): Promise<void> {
+    try {
+      const fresh = await firstValueFrom(this.api.get(id));
+      this.base.set(fresh);
+      this.reset(toGroupForm(fresh));
+    } catch {
+      this.visible.set(false);
+    }
+  }
+
   protected async submit(): Promise<void> {
     this.form.markAllAsTouched();
     const v = this.form.getRawValue() as GroupFormValue;
     if (this.form.invalid || groupShapeProblem(v) || this.busy()) return;
-    const existing = this.group();
+    const existing = this.base();
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -483,6 +514,7 @@ export class ModifierGroupDialogComponent {
       this.visible.set(false);
     } catch (e) {
       const r = mapSaveError(this.form, e, this.i18n);
+      if (r.stale && existing) await this.reloadAfterConflict(existing.id);
       this.error.set(r.banner);
       if (r.stale) this.stale.emit();
     } finally {

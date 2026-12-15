@@ -197,6 +197,12 @@ describe('PosStore', () => {
       });
     });
 
+    it('does not add the choice when the sale on screen changed while the picker was open', async () => {
+      await store.addVariant(variant, undefined, ['o1'], () => false);
+      expect(sales['addLine']).not.toHaveBeenCalled();
+      expect(sales['create']).not.toHaveBeenCalled();
+    });
+
     it('does not count modifier sub-lines as items', () => {
       store.sale.set(
         sale({

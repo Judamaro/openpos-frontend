@@ -7,7 +7,14 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import {
+  AbstractControl,
+  ControlValueAccessor,
+  NG_VALIDATORS,
+  NG_VALUE_ACCESSOR,
+  ValidationErrors,
+  Validator,
+} from '@angular/forms';
 import Big from 'big.js';
 import { InputTextModule } from 'primeng/inputtext';
 import { BusinessSettingsStore } from '@core/settings/business-settings.store';
@@ -15,6 +22,8 @@ import { parseDecimal, fromBig } from '@shared/util/decimal';
 
 /**
  * Money field whose model value is a decimal STRING (never a number): `"11900.0000"`, or `null` when empty.
+ * Text that is not a number (`"2000x"`) also gives `null`, but the control gets an `invalidNumber` error, so it is never
+ * taken for an empty field.
  * Accepts `,` or `.` as decimal separator. `decimals` defaults to the backend money scale (4).
  */
 @Component({
@@ -23,6 +32,7 @@ import { parseDecimal, fromBig } from '@shared/util/decimal';
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     { provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => MoneyInputComponent), multi: true },
+    { provide: NG_VALIDATORS, useExisting: forwardRef(() => MoneyInputComponent), multi: true },
   ],
   template: `
     <input
@@ -51,7 +61,7 @@ import { parseDecimal, fromBig } from '@shared/util/decimal';
     }
   `,
 })
-export class MoneyInputComponent implements ControlValueAccessor {
+export class MoneyInputComponent implements ControlValueAccessor, Validator {
   private readonly settings = inject(BusinessSettingsStore);
 
   readonly decimals = input(4);
@@ -77,6 +87,10 @@ export class MoneyInputComponent implements ControlValueAccessor {
   }
   setDisabledState(d: boolean): void {
     this.disabled.set(d);
+  }
+  validate(_c: AbstractControl): ValidationErrors | null {
+    const raw = this.text().trim();
+    return raw && !parseDecimal(raw) ? { invalidNumber: true } : null;
   }
 
   protected onInput(raw: string): void {
