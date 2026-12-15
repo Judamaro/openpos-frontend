@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { CursorPage } from '@core/api/pagination';
 /** Decimals travel as strings: quantities with 3 decimals, money with 4. */
 
 export interface StockLevel {
@@ -166,4 +167,70 @@ export interface InsufficientStockItem {
   sku: string;
   requested: string;
   available: string;
+}
+
+// --- physical counts (INV-04) ----------------------------------------------------------------------------------
+
+export type CountScope = 'FULL' | 'PARTIAL';
+export type CountStatus = 'OPEN' | 'SUBMITTED' | 'POSTED' | 'CANCELLED';
+export type CountMode = 'SET' | 'ADD';
+export type UncountedPolicy = 'IGNORE' | 'ZERO';
+
+/**
+ * One line of a count. While the count is OPEN, `expected_quantity` and `difference` are null for callers without
+ * `inventory.count.approve` (blind count).
+ */
+export interface StockCountLine {
+  id: string;
+  line_no: number;
+  variant_id: string;
+  sku: string;
+  display_name: string;
+  expected_quantity: string | null;
+  counted_quantity: string | null;
+  counted_at: string | null;
+  counted_by: string | null;
+  difference: string | null;
+  unit_cost_at_post: string | null;
+  movement_id: string | null;
+}
+
+/** A physical count; the detail carries one page of its lines, lists leave `lines` null. */
+export interface StockCount {
+  id: string;
+  branch_id: string;
+  number: number;
+  code: string;
+  scope: CountScope;
+  status: CountStatus;
+  note: string | null;
+  uncounted_policy: UncountedPolicy | null;
+  created_by: string | null;
+  created_at: string;
+  submitted_by: string | null;
+  submitted_at: string | null;
+  posted_by: string | null;
+  posted_at: string | null;
+  approved_by: string | null;
+  cancelled_at: string | null;
+  lines_total: number;
+  lines_counted: number;
+  /** Null while the count is blind for the caller. */
+  lines_with_difference: number | null;
+  version: number;
+  lines: CursorPage<StockCountLine> | null;
+}
+
+export interface CreateStockCountRequest {
+  branch_id: string | null;
+  scope: CountScope;
+  variant_ids?: string[];
+  note: string | null;
+}
+
+/** One item of `PUT /stock-counts/{id}/lines`: exactly one of `variant_id` or `code`. */
+export interface CountItem {
+  variant_id?: string;
+  code?: string;
+  quantity: string;
 }

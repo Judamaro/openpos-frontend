@@ -11,6 +11,7 @@ const SEVERITY: Record<string, Severity> = {
   POSTED: 'success',
   PRINTED: 'success',
   VALIDATED: 'info',
+  SUBMITTED: 'info',
   DRAFT: 'secondary',
   PENDING: 'secondary',
   UPLOADED: 'secondary',

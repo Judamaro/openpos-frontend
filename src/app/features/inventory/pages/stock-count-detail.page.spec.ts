@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideTransloco } from '@jsverse/transloco';
+import { MessageService } from 'primeng/api';
+import { Observable, of, throwError } from 'rxjs';
+import { ApiError } from '@core/api/problem';
+import { AuthStore } from '@core/auth/auth.store';
+import { OverrideService } from '@core/override/override.service';
+import { ConfirmService } from '@shared/ui/confirm.service';
+import { StockCount, StockCountLine } from '../data/models';
+import { StockCountsApi } from '../data/stock-counts.api';
+import { StockCountDetailPage } from './stock-count-detail.page';
+
+const line = (o: Partial<StockCountLine> = {}): StockCountLine => ({
+  id: 'l1',
+  line_no: 1,
+  variant_id: 'v1',
+  sku: 'A',
+  display_name: 'Item A',
+  expected_quantity: null,
+  counted_quantity: null,
+  counted_at: null,
+  counted_by: null,
+  difference: null,
+  unit_cost_at_post: null,
+  movement_id: null,
+  ...o,
+});
+
+const count = (o: Partial<StockCount> = {}): StockCount => ({
+  id: 'k1',
+  branch_id: 'b1',
+  number: 1,
+  code: 'CNT-000001',
+  scope: 'FULL',
+  status: 'OPEN',
+  note: null,
+  uncounted_policy: null,
+  created_by: null,
+  created_at: '2026-12-15T10:00:00Z',
+  submitted_by: null,
+  submitted_at: null,
+  posted_by: null,
+  posted_at: null,
+  approved_by: null,
+  cancelled_at: null,
+  lines_total: 1,
+  lines_counted: 0,
+  lines_with_difference: null,
+  version: 2,
+  lines: { data: [line()], next_cursor: null },
+  ...o,
+});
+
+interface View {
+  codeText: string;
+  quantityText: string;
+  record: () => void;
+  settled: () => Promise<void>;
+  post: (c: StockCount) => Promise<void>;
+  count: () => StockCount | null;
+  error: () => string | null;
+  entryError: () => string | null;
+  blind: () => boolean;
+  lines: { items: () => StockCountLine[] };
+}
+
+function setup(api: Partial<Record<keyof StockCountsApi, unknown>>, canApprove = false) {
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      provideTransloco({ config: { availableLangs: ['es'], defaultLang: 'es', prodMode: true } }),
+      MessageService,
+      { provide: StockCountsApi, useValue: { get: () => of(count()), ...api } },
+      {
+        provide: AuthStore,
+        useValue: { hasPermission: (p: string) => p !== 'inventory.count.approve' || canApprove },
+      },
+      { provide: ConfirmService, useValue: { ask: () => Promise.resolve(true) } },
+      { provide: OverrideService, useValue: { run: (fn: () => Observable<unknown>) => fn() } },
+    ],
+  });
+  const fixture = TestBed.createComponent(StockCountDetailPage);
+  fixture.componentRef.setInput('id', 'k1');
+  fixture.detectChanges();
+  return fixture.componentInstance as unknown as View;
+}
+
+describe('StockCountDetailPage', () => {
+  it('records a scanned code with ADD 1 and shows the counted line', async () => {
+    const record = vi.fn().mockReturnValue(of([line({ counted_quantity: '1.000' })]));
+    const get = vi.fn().mockReturnValue(of(count({ lines_counted: 1 })));
+    const page = setup({ record, get });
+    page.codeText = ' 7701 ';
+    page.record();
+    expect(page.codeText).toBe('');
+    await page.settled();
+    expect(record).toHaveBeenCalledWith('k1', 'ADD', [{ code: '7701', quantity: '1.000' }]);
+    expect(page.lines.items()[0].counted_quantity).toBe('1.000');
+    expect(page.count()?.lines_counted).toBe(1);
+  });
+
+  it('keeps the code and warns when the outcome of a record is unknown', async () => {
+    const record = vi.fn().mockReturnValue(throwError(() => new ApiError({ status: 0 })));
+    const page = setup({ record });
+    page.codeText = '7701';
+    page.record();
+    await page.settled();
+    expect(page.codeText).toBe('7701');
+    expect(page.entryError()).toBeTruthy();
+  });
+
+  it('rejects a quantity that is not valid without calling the API', () => {
+    const record = vi.fn();
+    const page = setup({ record });
+    page.codeText = '7701';
+    page.quantityText = '0';
+    page.record();
+    expect(record).not.toHaveBeenCalled();
+    expect(page.entryError()).toBeTruthy();
+  });
+
+  it('hides expected quantities while OPEN unless the user can approve', () => {
+    expect(setup({}).blind()).toBe(true);
+    TestBed.resetTestingModule();
+    expect(setup({}, true).blind()).toBe(false);
+  });
+
+  it('posts with the count version and keeps the key while the outcome is unknown', async () => {
+    const submitted = count({ status: 'SUBMITTED', version: 4 });
+    const post = vi
+      .fn()
+      .mockReturnValueOnce(throwError(() => new ApiError({ status: 0 })))
+      .mockReturnValueOnce(of(count({ status: 'POSTED', version: 5 })));
+    const page = setup({ post, get: () => of(submitted) });
+    await page.post(submitted);
+    await page.post(submitted);
+    const [first, second] = post.mock.calls;
+    expect(first.slice(0, 2)).toEqual(['k1', 4]);
+    expect(second[2]).toBe(first[2]);
+  });
+
+  it('explains when the differences need a supervisor', async () => {
+    const submitted = count({ status: 'SUBMITTED', version: 4 });
+    const err = new ApiError({
+      status: 403,
+      code: 'COUNT_APPROVAL_REQUIRED',
+      value: '900.0000',
+      threshold: '500.0000',
+    });
+    const page = setup({ post: () => throwError(() => err), get: () => of(submitted) });
+    await page.post(submitted);
+    expect(page.error()).toBe('inventory.counts.approvalRequired');
+  });
+});

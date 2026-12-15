@@ -10,6 +10,7 @@ export const OVERRIDE_ERROR_CODES: ReadonlySet<string> = new Set([
   'FORBIDDEN',
   'DISCOUNT_LIMIT_EXCEEDED',
   'ADJUSTMENT_APPROVAL_REQUIRED',
+  'COUNT_APPROVAL_REQUIRED',
   'VOID_AMOUNT_ABOVE_LIMIT',
   'CASH_MOVEMENT_APPROVAL_REQUIRED',
   'DIFFERENCE_APPROVAL_REQUIRED',
@@ -20,6 +21,7 @@ export const OVERRIDE_ERROR_CODES: ReadonlySet<string> = new Set([
 const CODE_PERMISSION: Record<string, string> = {
   DISCOUNT_LIMIT_EXCEEDED: 'sales.discount.apply_above_limit',
   ADJUSTMENT_APPROVAL_REQUIRED: 'inventory.adjust.approve',
+  COUNT_APPROVAL_REQUIRED: 'inventory.count.approve',
   VOID_AMOUNT_ABOVE_LIMIT: 'sales.void',
   CASH_MOVEMENT_APPROVAL_REQUIRED: 'cash.movement.approve',
   DIFFERENCE_APPROVAL_REQUIRED: 'cash.difference.approve',
