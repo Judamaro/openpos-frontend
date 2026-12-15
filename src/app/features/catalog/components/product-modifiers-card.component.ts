@@ -90,7 +90,7 @@ import { ModifiersApi } from '../data/modifiers.api';
                     [text]="true"
                     severity="secondary"
                     size="small"
-                    [disabled]="busy() || i === 0"
+                    [disabled]="busy() || locked() || i === 0"
                     [ariaLabel]="'catalog.modifiers.moveUp' | transloco"
                     (onClick)="move(i, -1)"
                   />
@@ -99,7 +99,7 @@ import { ModifiersApi } from '../data/modifiers.api';
                     [text]="true"
                     severity="secondary"
                     size="small"
-                    [disabled]="busy() || last"
+                    [disabled]="busy() || locked() || last"
                     [ariaLabel]="'catalog.modifiers.moveDown' | transloco"
                     (onClick)="move(i, 1)"
                   />
@@ -108,7 +108,7 @@ import { ModifiersApi } from '../data/modifiers.api';
                     [text]="true"
                     severity="danger"
                     size="small"
-                    [disabled]="busy()"
+                    [disabled]="busy() || locked()"
                     [ariaLabel]="'catalog.modifiers.unassign' | transloco"
                     data-testid="modifiers-unassign"
                     (onClick)="remove(g.id)"
@@ -134,7 +134,7 @@ import { ModifiersApi } from '../data/modifiers.api';
               (ngModelChange)="add($event)"
               [placeholder]="'catalog.modifiers.assign' | transloco"
               [ariaLabel]="'catalog.modifiers.assign' | transloco"
-              [disabled]="busy() || !available().length"
+              [disabled]="busy() || locked() || !available().length"
               [loading]="loading()"
               [emptyMessage]="'catalog.modifiers.noneAvailable' | transloco"
               appendTo="body"
@@ -201,7 +201,11 @@ export class ProductModifiersCardComponent implements OnInit {
 
   readonly product = input.required<Product>();
   readonly canUpdate = input(false);
+  /** The product form is saving: assignments wait, so its answer and theirs cannot overwrite each other. */
+  readonly locked = input(false);
   readonly productChanged = output<Product>();
+  /** Whether an assignment is in flight (the product form does not save meanwhile). */
+  readonly busyChange = output<boolean>();
 
   protected readonly limit = MODIFIER_LIMITS.groupsPerProduct;
   protected readonly busy = signal(false);
@@ -276,8 +280,9 @@ export class ProductModifiersCardComponent implements OnInit {
   }
 
   private async save(ids: string[]): Promise<void> {
-    if (this.busy()) return;
+    if (this.busy() || this.locked()) return;
     this.busy.set(true);
+    this.busyChange.emit(true);
     this.error.set(null);
     try {
       this.productChanged.emit(
@@ -289,6 +294,7 @@ export class ProductModifiersCardComponent implements OnInit {
       void this.loadGroups();
     } finally {
       this.busy.set(false);
+      this.busyChange.emit(false);
     }
   }
 }

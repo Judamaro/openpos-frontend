@@ -311,6 +311,7 @@ import { ScannerService } from '../state/scanner.service';
       [visible]="modifiersOpen()"
       (visibleChange)="onModifiersVisible($event)"
       [variant]="modifiersVariant()"
+      [extrasOnly]="modifiersExtrasOnly()"
       (confirmed)="onModifiers($event)"
     />
     <app-park-dialog [(visible)]="parkOpen" />
@@ -523,6 +524,8 @@ export class PosPage implements OnInit, OnDestroy {
    */
   private modifierQueue: ModifierRequest[] = [];
   protected readonly modifiersVariant = signal<PosVariant | null>(null);
+  /** The scanned code carries its own price or weight: the picker shows only what the extras add. */
+  protected readonly modifiersExtrasOnly = signal(false);
   protected readonly notFound = signal<string | null>(null);
   protected readonly searchSeed = signal('');
   protected readonly autoPrint = signal(false);
@@ -614,7 +617,7 @@ export class PosPage implements OnInit, OnDestroy {
         this.weightOpen.set(true);
         break;
       case 'modifiers':
-        this.askModifiers(r.variant, { code: r.code });
+        this.askModifiers(r.variant, { code: r.code, embedded: r.embedded });
         break;
       case 'notFound':
         this.notFound.set(r.code);
@@ -656,7 +659,10 @@ export class PosPage implements OnInit, OnDestroy {
     this.search()?.focus();
   }
 
-  private askModifiers(variant: PosVariant, from: { quantity?: string; code?: string }): void {
+  private askModifiers(
+    variant: PosVariant,
+    from: { quantity?: string; code?: string; embedded?: boolean },
+  ): void {
     this.modifierQueue.push({ variant, ...from, same: this.store.onScreen() });
     if (this.modifierQueue.length === 1) this.showNextModifiers();
   }
@@ -665,6 +671,7 @@ export class PosPage implements OnInit, OnDestroy {
     const next = this.modifierQueue[0];
     if (!next) return;
     this.modifiersVariant.set(next.variant);
+    this.modifiersExtrasOnly.set(!!next.embedded);
     this.modifiersOpen.set(true);
   }
 
@@ -865,6 +872,8 @@ interface ModifierRequest {
   variant: PosVariant;
   quantity?: string;
   code?: string;
+  /** The scanned code embeds a price or a weight. */
+  embedded?: boolean;
   /** The sale on screen when the picker was asked for. */
   same: () => boolean;
 }

@@ -201,6 +201,18 @@ describe('PosStore', () => {
       expect(sales['addLine']).not.toHaveBeenCalled();
     });
 
+    it('rejects a reassigned code before asking for a weight', async () => {
+      pos['lookup'].mockReturnValue(
+        of({
+          variant: { id: 'other', sell_by: 'WEIGHT' },
+          embedded_quantity: null,
+          embedded_price: null,
+        }),
+      );
+      const r = await store.addCode('7701', [], undefined, 'v3');
+      expect(r.kind).toBe('failed');
+    });
+
     it('adds a picked variant with its weight and options', async () => {
       await store.addVariant(variant, '0.5', ['o1']);
       expect(sales['addLine'].mock.calls[0][2]).toEqual({

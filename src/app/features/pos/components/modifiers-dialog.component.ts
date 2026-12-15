@@ -88,8 +88,13 @@ export interface ModifierChoice {
           </fieldset>
         }
         <div class="summary">
-          <span>{{ 'pos.modifiers.unitPrice' | transloco }}</span>
-          <strong data-testid="modifiers-unit-price">{{ unitPrice() | money }}</strong>
+          @if (extrasOnly()) {
+            <span>{{ 'pos.modifiers.extrasPrice' | transloco }}</span>
+            <strong data-testid="modifiers-unit-price">+{{ extras() | money }}</strong>
+          } @else {
+            <span>{{ 'pos.modifiers.unitPrice' | transloco }}</span>
+            <strong data-testid="modifiers-unit-price">{{ unitPrice() | money }}</strong>
+          }
         </div>
         <div class="actions">
           <p-button
@@ -184,6 +189,8 @@ export class ModifiersDialogComponent {
 
   readonly visible = model(false);
   readonly variant = input<PosVariant | null>(null);
+  /** The price comes from the scanned label (price or weight embedded): only the extras per unit are shown. */
+  readonly extrasOnly = input(false);
   readonly confirmed = output<ModifierChoice>();
 
   protected readonly breakpoints = DIALOG_BREAKPOINTS;
@@ -194,8 +201,9 @@ export class ModifiersDialogComponent {
   protected readonly groups = computed(() =>
     (this.variant()?.modifier_groups ?? []).filter((g) => activeOptions(g).length > 0),
   );
+  protected readonly extras = computed(() => selectionDelta(this.groups(), this.picked()));
   protected readonly unitPrice = computed(() =>
-    addDecimals(this.variant()?.price ?? '0', selectionDelta(this.groups(), this.picked())),
+    addDecimals(this.variant()?.price ?? '0', this.extras()),
   );
 
   constructor() {

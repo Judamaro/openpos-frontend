@@ -35,7 +35,7 @@ export type ScanResult =
   | { kind: 'added'; sale: Sale }
   | { kind: 'prompt'; variant: PosVariant }
   /** The product has modifier groups (CAT-05): add it again by `code` with the options the cashier picks. */
-  | { kind: 'modifiers'; variant: PosVariant; code: string }
+  | { kind: 'modifiers'; variant: PosVariant; code: string; embedded: boolean }
   | { kind: 'notFound'; code: string }
   | { kind: 'ambiguous'; code: string }
   | { kind: 'failed' };
@@ -377,10 +377,7 @@ export class PosStore {
       if (!same()) return { kind: 'failed' };
       try {
         const found = await firstValueFrom(this.pos.lookup(code));
-        const embedded = found.embedded_quantity || found.embedded_price;
-        if (found.variant.sell_by === 'WEIGHT' && !embedded) {
-          return { kind: 'prompt', variant: found.variant };
-        }
+        // Checked first: a code reassigned while the picker was open never leads to another prompt or add.
         if (expected && found.variant.id !== expected) {
           this.toast.add({
             severity: 'warn',
@@ -389,8 +386,12 @@ export class PosStore {
           });
           return { kind: 'failed' };
         }
+        const embedded = !!(found.embedded_quantity || found.embedded_price);
+        if (found.variant.sell_by === 'WEIGHT' && !embedded) {
+          return { kind: 'prompt', variant: found.variant };
+        }
         if (!modifiers && hasModifiers(found.variant.modifier_groups)) {
-          return { kind: 'modifiers', variant: found.variant, code };
+          return { kind: 'modifiers', variant: found.variant, code, embedded };
         }
         const base = await this.ensureSale();
         const next = await firstValueFrom(
