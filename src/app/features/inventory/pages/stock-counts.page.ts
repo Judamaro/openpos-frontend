@@ -184,9 +184,8 @@ export class StockCountsPage {
   protected readonly createOpen = signal(false);
   protected readonly canAdjust = computed(() => this.auth.hasPermission('inventory.adjust'));
 
-  private readonly lang = toSignal(this.i18n.langChanges$, {
-    initialValue: this.i18n.getActiveLang(),
-  });
+  /** Emits once the active language's dictionary is loaded (and again on each change), so labels never show keys. */
+  private readonly lang = toSignal(this.i18n.selectTranslation());
   protected readonly statusOptions = computed(() => {
     this.lang();
     return (['', ...COUNT_STATUSES] as const).map((value) => ({

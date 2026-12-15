@@ -165,9 +165,8 @@ export class CountCreateDialogComponent {
   readonly created = output<StockCount>();
 
   protected readonly breakpoints = DIALOG_BREAKPOINTS;
-  private readonly lang = toSignal(this.i18n.langChanges$, {
-    initialValue: this.i18n.getActiveLang(),
-  });
+  /** Emits once the active language's dictionary is loaded (and again on each change), so labels never show keys. */
+  private readonly lang = toSignal(this.i18n.selectTranslation());
   protected readonly scopes = computed(() => {
     this.lang();
     return (['FULL', 'PARTIAL'] as const).map((value) => ({

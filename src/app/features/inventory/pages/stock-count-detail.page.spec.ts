@@ -63,7 +63,7 @@ interface View {
   submitOpen: () => boolean;
   reviewChanged: () => boolean;
   resolveUnknown: () => void;
-  unresolved: () => string[];
+  entries: () => { unresolved: string[]; notSent: string[] };
   edit: (l: StockCountLine) => void;
   mode: () => string;
   target: () => { variantId: string } | null;
@@ -75,6 +75,8 @@ interface View {
   lines: { items: () => StockCountLine[] };
 }
 
+let user: { id: string } | null = { id: 'u1' };
+
 function setup(api: Partial<Record<keyof StockCountsApi, unknown>>, canApprove = false) {
   TestBed.configureTestingModule({
     providers: [
@@ -84,7 +86,10 @@ function setup(api: Partial<Record<keyof StockCountsApi, unknown>>, canApprove =
       { provide: StockCountsApi, useValue: { get: () => of(count()), ...api } },
       {
         provide: AuthStore,
-        useValue: { hasPermission: (p: string) => p !== 'inventory.count.approve' || canApprove },
+        useValue: {
+          hasPermission: (p: string) => p !== 'inventory.count.approve' || canApprove,
+          user: () => user,
+        },
       },
       { provide: ConfirmService, useValue: { ask: () => Promise.resolve(true) } },
       { provide: OverrideService, useValue: { run: (fn: () => Observable<unknown>) => fn() } },
@@ -97,6 +102,56 @@ function setup(api: Partial<Record<keyof StockCountsApi, unknown>>, canApprove =
 }
 
 describe('StockCountDetailPage', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    user = { id: 'u1' };
+  });
+
+  it('recovers the entries a previous page left and holds the review until they are checked', async () => {
+    sessionStorage.setItem(
+      'openpos.inventory.count.k1',
+      JSON.stringify({
+        pending: [
+          { id: 'a', label: '7701', sent: true },
+          { id: 'b', label: '7702', sent: false },
+        ],
+        unresolved: [],
+        notSent: [],
+      }),
+    );
+    const page = setup({});
+    expect(page.entries()).toEqual({ pending: [], unresolved: ['7701'], notSent: ['7702'] });
+    await page.openSubmit();
+    expect(page.submitOpen()).toBe(false);
+  });
+
+  it('does not send a queued entry once another user signed in', async () => {
+    let release!: () => void;
+    const first = new Promise<void>((r) => (release = r));
+    const record = vi
+      .fn()
+      .mockReturnValueOnce(
+        new Observable((o) => {
+          void first.then(() => {
+            o.next([line({ counted_quantity: '1.000' })]);
+            o.complete();
+          });
+        }),
+      )
+      .mockReturnValue(of([line({ counted_quantity: '2.000' })]));
+    const page = setup({ record });
+    page.codeText = '7701';
+    page.record();
+    page.codeText = '7702';
+    page.record();
+    await new Promise((r) => setTimeout(r)); // the first entry is on its way
+    user = { id: 'u2' };
+    release();
+    await page.settled();
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(page.entries().notSent).toEqual(['7702']);
+  });
+
   it('records a scanned code with ADD 1 and shows the counted line', async () => {
     const record = vi.fn().mockReturnValue(of([line({ counted_quantity: '1.000' })]));
     const get = vi.fn().mockReturnValue(of(count({ lines_counted: 1 })));
@@ -118,7 +173,7 @@ describe('StockCountDetailPage', () => {
     page.record();
     await page.settled();
     expect(page.codeText).toBe('');
-    expect(page.unresolved()).toEqual(['7701']);
+    expect(page.entries().unresolved).toEqual(['7701']);
     expect(get).toHaveBeenCalledTimes(2); // the table is read again
     await page.openSubmit();
     expect(page.submitOpen()).toBe(false);

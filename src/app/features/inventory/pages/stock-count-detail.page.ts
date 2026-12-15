@@ -2,6 +2,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   OnInit,
   computed,
@@ -37,6 +38,13 @@ import { StatusTagComponent } from '@shared/ui/status-tag/status-tag.component';
 import { VariantPickerComponent } from '@shared/ui/variant-picker/variant-picker.component';
 import { VariantOption } from '@shared/ui/variant-picker/variant-search';
 import { SubmitAttempt, isOutcomeUnknown } from '@shared/util/submit-attempt';
+import { uuid7 } from '@shared/util/uuid7';
+import {
+  CountEntries,
+  loadCountEntries,
+  recoverCountEntries,
+  saveCountEntries,
+} from '../data/count-entries';
 import { approvalInfo } from '../data/adjustment-errors';
 import { CountItem, CountMode, StockCount, StockCountLine, UncountedPolicy } from '../data/models';
 import { countQuantity, isBlind, mergeCountLines } from '../data/stock-count';
@@ -98,7 +106,7 @@ type EntryTarget = { variantId: string; sku: string; name: string } | null;
           <p-button
             icon="pi pi-send"
             [label]="'inventory.counts.submit' | transloco"
-            [disabled]="busy() || recording() || unresolved().length > 0"
+            [disabled]="busy() || recording() || needsCheck()"
             data-testid="count-submit"
             (onClick)="openSubmit()"
           />
@@ -267,18 +275,29 @@ type EntryTarget = { variantId: string; sku: string; name: string } | null;
             (mode() === 'ADD' ? 'inventory.counts.modeAddHint' : 'inventory.counts.modeSetHint')
               | transloco
           }}</small>
-          @if (unresolved().length) {
+          @if (needsCheck()) {
             <p-message severity="warn" data-testid="count-unresolved">
-              <span>{{
-                'inventory.counts.unresolved' | transloco: { items: unresolved().join(', ') }
-              }}</span>
-              <p-button
-                [label]="'inventory.counts.resolved' | transloco"
-                [text]="true"
-                size="small"
-                data-testid="count-resolved"
-                (onClick)="resolveUnknown()"
-              />
+              <div class="checks">
+                @if (entries().unresolved.length) {
+                  <span>{{
+                    'inventory.counts.unresolved'
+                      | transloco: { items: entries().unresolved.join(', ') }
+                  }}</span>
+                }
+                @if (entries().notSent.length) {
+                  <span data-testid="count-not-sent">{{
+                    'inventory.counts.notSent' | transloco: { items: entries().notSent.join(', ') }
+                  }}</span>
+                }
+                <p-button
+                  [label]="'inventory.counts.resolved' | transloco"
+                  [text]="true"
+                  size="small"
+                  [disabled]="lines.loading() || recording()"
+                  data-testid="count-resolved"
+                  (onClick)="resolveUnknown()"
+                />
+              </div>
             </p-message>
           }
           @if (entryError()) {
@@ -314,7 +333,16 @@ type EntryTarget = { variantId: string; sku: string; name: string } | null;
           }
         </div>
         @if (lines.error()) {
-          <p-message severity="error">{{ 'admin.common.loadError' | transloco }}</p-message>
+          <p-message severity="error" data-testid="count-lines-error">
+            <span>{{ 'admin.common.loadError' | transloco }}</span>
+            <p-button
+              [label]="'inventory.counts.retry' | transloco"
+              [text]="true"
+              size="small"
+              data-testid="count-lines-retry"
+              (onClick)="lines.reset()"
+            />
+          </p-message>
         }
         <p-table
           [value]="lines.items()"
@@ -516,6 +544,12 @@ type EntryTarget = { variantId: string; sku: string; name: string } | null;
       align-items: center;
       min-height: 2.5rem;
     }
+    .checks {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.25rem;
+    }
     .lines-toolbar {
       display: flex;
       justify-content: flex-end;
@@ -561,6 +595,7 @@ export class StockCountDetailPage implements OnInit {
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(MessageService);
   private readonly i18n = inject(TranslocoService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Route param. */
   readonly id = input.required<string>();
@@ -594,10 +629,16 @@ export class StockCountDetailPage implements OnInit {
   protected readonly last = signal<StockCountLine | null>(null);
   private readonly pendingRecords = signal(0);
   /**
-   * Entries whose answer was lost: they may or may not be recorded. The count is not sent to review until the counter
-   * has checked them against the table (which is read again).
+   * Entries the counter must check before review, kept per tab (see `CountEntries`): sent without an answer (they may
+   * or may not be recorded, and are never retried, since an ADD would count twice) or never sent. Only the counter's
+   * acknowledgment clears them; a read of the count does not.
    */
-  protected readonly unresolved = signal<string[]>([]);
+  protected readonly entries = signal<CountEntries>({ pending: [], unresolved: [], notSent: [] });
+  protected readonly needsCheck = computed(
+    () => this.entries().unresolved.length > 0 || this.entries().notSent.length > 0,
+  );
+  /** Queued entries are dropped (as not sent) once the page is left or another user signs in. */
+  private gone = false;
   /** The version whose progress the submit dialog showed; a change asks the counter to confirm again. */
   private reviewedVersion: number | null = null;
   protected readonly reviewChanged = signal(false);
@@ -610,9 +651,8 @@ export class StockCountDetailPage implements OnInit {
   private headerRefresh: Promise<void> = Promise.resolve();
   private readonly codeInput = viewChild<ElementRef<HTMLInputElement>>('code');
 
-  private readonly lang = toSignal(this.i18n.langChanges$, {
-    initialValue: this.i18n.getActiveLang(),
-  });
+  /** Emits once the active language's dictionary is loaded (and again on each change), so labels never show keys. */
+  private readonly lang = toSignal(this.i18n.selectTranslation());
   protected readonly modes = computed(() => {
     this.lang();
     return (['ADD', 'SET'] as const).map((value) => ({
@@ -649,7 +689,19 @@ export class StockCountDetailPage implements OnInit {
   }
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => (this.gone = true));
+    // Entries a previous page left behind are recovered before anything is recorded.
+    this.setEntries(recoverCountEntries(loadCountEntries(this.id())));
     this.lines.reset();
+  }
+
+  private setEntries(e: CountEntries): void {
+    this.entries.set(e);
+    saveCountEntries(this.id(), e);
+  }
+
+  private updateEntries(fn: (e: CountEntries) => CountEntries): void {
+    this.setEntries(fn(this.entries()));
   }
 
   /** Reads the count; its header is applied unless a later read started meanwhile. */
@@ -734,8 +786,11 @@ export class StockCountDetailPage implements OnInit {
       this.mode.set('ADD');
       this.quantityText = '1';
     }
+    const entry = { id: uuid7(), label: target?.sku ?? code, sent: false };
+    this.updateEntries((e) => ({ ...e, pending: [...e.pending, entry] }));
+    const user = this.auth.user()?.id;
     this.pendingRecords.update((n) => n + 1);
-    const run = this.recordTail.then(() => this.send(c.id, mode, item, target));
+    const run = this.recordTail.then(() => this.send(c.id, mode, item, target, entry.id, user));
     this.recordTail = run.catch(() => undefined);
     void run.finally(() => {
       this.pendingRecords.update((n) => n - 1);
@@ -748,9 +803,28 @@ export class StockCountDetailPage implements OnInit {
     mode: CountMode,
     item: CountItem,
     target: EntryTarget,
+    entryId: string,
+    user: string | undefined,
   ): Promise<void> {
+    const label = target?.sku ?? item.code ?? '';
+    const settle = (more: Partial<Pick<CountEntries, 'unresolved' | 'notSent'>> = {}) =>
+      this.updateEntries((e) => ({
+        pending: e.pending.filter((p) => p.id !== entryId),
+        unresolved: [...new Set([...e.unresolved, ...(more.unresolved ?? [])])],
+        notSent: [...new Set([...e.notSent, ...(more.notSent ?? [])])],
+      }));
+    // Entered by someone else, or on a page already left: it is not sent on anybody's behalf.
+    if (this.gone || this.auth.user()?.id !== user) {
+      settle({ notSent: [label] });
+      return;
+    }
+    this.updateEntries((e) => ({
+      ...e,
+      pending: e.pending.map((p) => (p.id === entryId ? { ...p, sent: true } : p)),
+    }));
     try {
       const updated = await firstValueFrom(this.api.record(countId, mode, [item]));
+      settle();
       const stamp = ++this.recordStamp;
       for (const line of updated) this.recordedLines.set(line.id, { line, stamp });
       // Filtered by difference, a recorded line may enter or leave the list: it is read again.
@@ -760,15 +834,15 @@ export class StockCountDetailPage implements OnInit {
       this.headerRefresh = this.refreshHeader();
     } catch (e) {
       this.last.set(null);
-      const label = target?.sku ?? item.code ?? '';
       if (isOutcomeUnknown(e)) {
         // A lost answer may have recorded it: it is not retried (an ADD would count twice). The table is read again
         // and the entry stays pending until the counter checks it.
+        settle({ unresolved: [label] });
         this.entryError.set(this.i18n.translate('inventory.counts.recordUnknown', { item: label }));
-        this.unresolved.update((l) => (l.includes(label) ? l : [...l, label]));
         this.reload();
         return;
       }
+      settle();
       this.entryError.set(apiErrorMessage(this.i18n, e));
       // The entry comes back as it was (product or code, mode and quantity) if nothing else was typed meanwhile.
       if (!this.codeText && !this.target()) {
@@ -791,13 +865,14 @@ export class StockCountDetailPage implements OnInit {
 
   /** The counter checked the entries whose answer was lost against the table. */
   protected resolveUnknown(): void {
-    this.unresolved.set([]);
+    if (this.lines.loading() || this.recording()) return;
+    this.updateEntries((e) => ({ ...e, unresolved: [], notSent: [] }));
     this.entryError.set(null);
   }
 
   /** The dialog shows the progress after every pending record, and the submit is bound to that version. */
   protected async openSubmit(): Promise<void> {
-    if (this.unresolved().length) return;
+    if (this.needsCheck()) return;
     await this.settled();
     this.policy.set('IGNORE');
     this.reviewedVersion = this.count()?.version ?? null;
@@ -806,7 +881,7 @@ export class StockCountDetailPage implements OnInit {
   }
 
   protected async submit(): Promise<void> {
-    if (!this.count() || this.unresolved().length) return;
+    if (!this.count() || this.needsCheck()) return;
     await this.settled();
     const c = this.count();
     if (!c) return;
