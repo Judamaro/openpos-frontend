@@ -10,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -97,7 +98,7 @@ type EntryTarget = { variantId: string; sku: string; name: string } | null;
           <p-button
             icon="pi pi-send"
             [label]="'inventory.counts.submit' | transloco"
-            [disabled]="busy() || recording()"
+            [disabled]="busy() || recording() || unresolved().length > 0"
             data-testid="count-submit"
             (onClick)="openSubmit()"
           />
@@ -266,6 +267,20 @@ type EntryTarget = { variantId: string; sku: string; name: string } | null;
             (mode() === 'ADD' ? 'inventory.counts.modeAddHint' : 'inventory.counts.modeSetHint')
               | transloco
           }}</small>
+          @if (unresolved().length) {
+            <p-message severity="warn" data-testid="count-unresolved">
+              <span>{{
+                'inventory.counts.unresolved' | transloco: { items: unresolved().join(', ') }
+              }}</span>
+              <p-button
+                [label]="'inventory.counts.resolved' | transloco"
+                [text]="true"
+                size="small"
+                data-testid="count-resolved"
+                (onClick)="resolveUnknown()"
+              />
+            </p-message>
+          }
           @if (entryError()) {
             <p-message severity="error" data-testid="count-entry-error">{{
               entryError()
@@ -404,6 +419,11 @@ type EntryTarget = { variantId: string; sku: string; name: string } | null;
       [closable]="!busy()"
     >
       <div class="form-stack">
+        @if (reviewChanged()) {
+          <p-message severity="warn" data-testid="count-review-changed">{{
+            'inventory.counts.reviewChanged' | transloco
+          }}</p-message>
+        }
         <p>
           {{
             'inventory.counts.submitConfirm'
@@ -573,34 +593,60 @@ export class StockCountDetailPage implements OnInit {
   /** The last line recorded, as feedback for the counter. */
   protected readonly last = signal<StockCountLine | null>(null);
   private readonly pendingRecords = signal(0);
+  /**
+   * Entries whose answer was lost: they may or may not be recorded. The count is not sent to review until the counter
+   * has checked them against the table (which is read again).
+   */
+  protected readonly unresolved = signal<string[]>([]);
+  /** The version whose progress the submit dialog showed; a change asks the counter to confirm again. */
+  private reviewedVersion: number | null = null;
+  protected readonly reviewChanged = signal(false);
+  /** Lines recorded after a read started win over that read's (older) copy of them. */
+  private readonly recordedLines = new Map<string, { line: StockCountLine; stamp: number }>();
+  private recordStamp = 0;
   /** Records are sent one after the other, in the order they were scanned. */
   private recordTail: Promise<unknown> = Promise.resolve();
   /** The header read after the last record: a status change waits for it, so it sends the current version. */
   private headerRefresh: Promise<void> = Promise.resolve();
   private readonly codeInput = viewChild<ElementRef<HTMLInputElement>>('code');
 
-  protected readonly modes = computed(() =>
-    (['ADD', 'SET'] as const).map((value) => ({
+  private readonly lang = toSignal(this.i18n.langChanges$, {
+    initialValue: this.i18n.getActiveLang(),
+  });
+  protected readonly modes = computed(() => {
+    this.lang();
+    return (['ADD', 'SET'] as const).map((value) => ({
       value,
       label: this.i18n.translate(`inventory.counts.modes.${value}`),
-    })),
-  );
-  protected readonly policies = computed(() =>
-    (['IGNORE', 'ZERO'] as const).map((value) => ({
+    }));
+  });
+  protected readonly policies = computed(() => {
+    this.lang();
+    return (['IGNORE', 'ZERO'] as const).map((value) => ({
       value,
       label: this.i18n.translate(`inventory.counts.uncountedPolicies.${value}`),
-    })),
-  );
+    }));
+  });
 
   /** Only the latest read of the count applies its header (lines pages carry it too). */
   private read = 0;
   private readonly postAttempt = new SubmitAttempt();
 
-  protected readonly lines = new CursorList<StockCountLine>((cursor) =>
-    this.fetch({ cursor, differences: this.differencesOnly() && !this.blind() }).pipe(
-      map((c) => c.lines ?? { data: [], next_cursor: null }),
-    ),
-  );
+  protected readonly lines = new CursorList<StockCountLine>((cursor) => {
+    const stamp = this.recordStamp;
+    return this.fetch({ cursor, differences: this.differencesOnly() && !this.blind() }).pipe(
+      map((c) => {
+        const page = c.lines ?? { data: [], next_cursor: null };
+        return { ...page, data: page.data.map((l) => this.newer(l, stamp)) };
+      }),
+    );
+  });
+
+  /** The line as recorded after a read that started at `stamp`, if it was; else the line read. */
+  private newer(l: StockCountLine, stamp: number): StockCountLine {
+    const r = this.recordedLines.get(l.id);
+    return r && r.stamp > stamp ? r.line : l;
+  }
 
   ngOnInit(): void {
     this.lines.reset();
@@ -705,22 +751,31 @@ export class StockCountDetailPage implements OnInit {
   ): Promise<void> {
     try {
       const updated = await firstValueFrom(this.api.record(countId, mode, [item]));
-      this.lines.items.update((l) => mergeCountLines(l, updated, !this.lines.hasMore()));
+      const stamp = ++this.recordStamp;
+      for (const line of updated) this.recordedLines.set(line.id, { line, stamp });
+      // Filtered by difference, a recorded line may enter or leave the list: it is read again.
+      if (this.differencesOnly() && !this.blind()) this.lines.reset();
+      else this.lines.items.update((l) => mergeCountLines(l, updated, !this.lines.hasMore()));
       this.last.set(updated[0] ?? null);
       this.headerRefresh = this.refreshHeader();
     } catch (e) {
       this.last.set(null);
-      // A lost answer may have recorded it: adding it again would count it twice.
-      this.entryError.set(
-        isOutcomeUnknown(e)
-          ? this.i18n.translate('inventory.counts.recordUnknown', {
-              item: target?.sku ?? item.code ?? '',
-            })
-          : apiErrorMessage(this.i18n, e),
-      );
+      const label = target?.sku ?? item.code ?? '';
+      if (isOutcomeUnknown(e)) {
+        // A lost answer may have recorded it: it is not retried (an ADD would count twice). The table is read again
+        // and the entry stays pending until the counter checks it.
+        this.entryError.set(this.i18n.translate('inventory.counts.recordUnknown', { item: label }));
+        this.unresolved.update((l) => (l.includes(label) ? l : [...l, label]));
+        this.reload();
+        return;
+      }
+      this.entryError.set(apiErrorMessage(this.i18n, e));
+      // The entry comes back as it was (product or code, mode and quantity) if nothing else was typed meanwhile.
       if (!this.codeText && !this.target()) {
         if (target) this.target.set(target);
         else this.codeText = item.code ?? '';
+        this.mode.set(mode);
+        this.quantityText = item.quantity;
       }
       if (isApiError(e) && e.code === 'COUNT_NOT_EDITABLE') this.reload();
     }
@@ -734,17 +789,35 @@ export class StockCountDetailPage implements OnInit {
     await this.headerRefresh;
   }
 
-  protected openSubmit(): void {
+  /** The counter checked the entries whose answer was lost against the table. */
+  protected resolveUnknown(): void {
+    this.unresolved.set([]);
+    this.entryError.set(null);
+  }
+
+  /** The dialog shows the progress after every pending record, and the submit is bound to that version. */
+  protected async openSubmit(): Promise<void> {
+    if (this.unresolved().length) return;
+    await this.settled();
     this.policy.set('IGNORE');
+    this.reviewedVersion = this.count()?.version ?? null;
+    this.reviewChanged.set(false);
     this.submitOpen.set(true);
   }
 
   protected async submit(): Promise<void> {
+    if (!this.count() || this.unresolved().length) return;
+    await this.settled();
     const c = this.count();
     if (!c) return;
-    await this.settled(); // the quantities scanned before submitting are sent first
+    if (c.version !== this.reviewedVersion) {
+      // The count changed after the dialog showed it: the updated progress is shown and confirmed again.
+      this.reviewedVersion = c.version;
+      this.reviewChanged.set(true);
+      return;
+    }
     const ok = await this.change(
-      () => this.api.submit(c.id, this.policy(), this.count()?.version ?? c.version),
+      () => this.api.submit(c.id, this.policy(), c.version),
       'inventory.counts.submitted',
     );
     if (ok) this.submitOpen.set(false);
@@ -798,7 +871,9 @@ export class StockCountDetailPage implements OnInit {
     this.busy.set(true);
     this.error.set(null);
     try {
-      await firstValueFrom(call());
+      const updated = await firstValueFrom(call());
+      this.read++; // older reads in flight must not bring the previous status back
+      this.setCount(updated);
       this.toast.add({
         severity: 'success',
         summary: this.i18n.translate(successKey),

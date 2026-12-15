@@ -58,6 +58,15 @@ interface View {
   quantityText: string;
   record: () => void;
   settled: () => Promise<void>;
+  openSubmit: () => Promise<void>;
+  submit: () => Promise<void>;
+  submitOpen: () => boolean;
+  reviewChanged: () => boolean;
+  resolveUnknown: () => void;
+  unresolved: () => string[];
+  edit: (l: StockCountLine) => void;
+  mode: () => string;
+  target: () => { variantId: string } | null;
   post: (c: StockCount) => Promise<void>;
   count: () => StockCount | null;
   error: () => string | null;
@@ -101,14 +110,52 @@ describe('StockCountDetailPage', () => {
     expect(page.count()?.lines_counted).toBe(1);
   });
 
-  it('keeps the code and warns when the outcome of a record is unknown', async () => {
+  it('does not retry an entry whose outcome is unknown and holds the review until it is checked', async () => {
     const record = vi.fn().mockReturnValue(throwError(() => new ApiError({ status: 0 })));
-    const page = setup({ record });
+    const get = vi.fn().mockReturnValue(of(count()));
+    const page = setup({ record, get });
     page.codeText = '7701';
     page.record();
     await page.settled();
-    expect(page.codeText).toBe('7701');
-    expect(page.entryError()).toBeTruthy();
+    expect(page.codeText).toBe('');
+    expect(page.unresolved()).toEqual(['7701']);
+    expect(get).toHaveBeenCalledTimes(2); // the table is read again
+    await page.openSubmit();
+    expect(page.submitOpen()).toBe(false);
+    page.resolveUnknown();
+    await page.openSubmit();
+    expect(page.submitOpen()).toBe(true);
+  });
+
+  it('puts a refused correction back as it was', async () => {
+    const err = new ApiError({ status: 422, code: 'INVALID_QUANTITY' });
+    const page = setup({ record: () => throwError(() => err) });
+    page.edit(line({ counted_quantity: '4.000' }));
+    page.quantityText = '2.5';
+    page.record();
+    expect(page.mode()).toBe('ADD');
+    await page.settled();
+    expect(page.mode()).toBe('SET');
+    expect(page.quantityText).toBe('2.500');
+    expect(page.target()?.variantId).toBe('v1');
+  });
+
+  it('asks again when the count changed after the submit dialog showed it', async () => {
+    const submit = vi.fn().mockReturnValue(of(count({ status: 'SUBMITTED', version: 4 })));
+    const get = vi
+      .fn()
+      .mockReturnValueOnce(of(count()))
+      .mockReturnValue(of(count({ version: 3, lines_counted: 1 })));
+    const record = vi.fn().mockReturnValue(of([line({ counted_quantity: '1.000' })]));
+    const page = setup({ submit, get, record });
+    await page.openSubmit();
+    page.codeText = '7701';
+    page.record();
+    await page.submit();
+    expect(submit).not.toHaveBeenCalled();
+    expect(page.reviewChanged()).toBe(true);
+    await page.submit();
+    expect(submit).toHaveBeenCalledWith('k1', 'IGNORE', 3);
   });
 
   it('rejects a quantity that is not valid without calling the API', () => {

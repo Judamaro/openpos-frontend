@@ -8,6 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -183,14 +184,18 @@ export class StockCountsPage {
   protected readonly createOpen = signal(false);
   protected readonly canAdjust = computed(() => this.auth.hasPermission('inventory.adjust'));
 
-  protected readonly statusOptions = computed(() =>
-    (['', ...COUNT_STATUSES] as const).map((value) => ({
+  private readonly lang = toSignal(this.i18n.langChanges$, {
+    initialValue: this.i18n.getActiveLang(),
+  });
+  protected readonly statusOptions = computed(() => {
+    this.lang();
+    return (['', ...COUNT_STATUSES] as const).map((value) => ({
       value,
       label: this.i18n.translate(
         value ? `inventory.counts.status.${value}` : 'inventory.counts.allStatuses',
       ),
-    })),
-  );
+    }));
+  });
 
   protected readonly list = new CursorList<StockCount>((cursor) =>
     this.api.list(this.scope.branchId(), this.status(), cursor, this.sort.param()),

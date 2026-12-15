@@ -1539,7 +1539,10 @@
       "approvalRequired": "The differences are worth {{value}}, above the approval threshold ({{threshold}}). A supervisor must authorize it.",
       "changed": "The count changed while you were viewing it and was reloaded. Check it and try again.",
       "invalidQuantity": "Invalid quantity: 0 or more, at most 3 decimals (above 0 when adding).",
-      "recordUnknown": "Could not confirm the record of {{item}}. Check its quantity in the table before scanning it again, so it is not counted twice."
+      "recordUnknown": "Could not confirm the record of {{item}}; it was not retried, so it is not counted twice.",
+      "unresolved": "Unconfirmed: {{items}}. The table was read again; check those quantities (correct them with Replace if needed) before sending to review.",
+      "resolved": "I checked them",
+      "reviewChanged": "The count changed since you opened this dialog. Check the updated progress and confirm again."
     }
   },
   "cash": {

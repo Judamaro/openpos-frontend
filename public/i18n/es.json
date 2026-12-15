@@ -1539,7 +1539,10 @@
       "approvalRequired": "Las diferencias valen {{value}} y superan el umbral de aprobación ({{threshold}}). Requiere autorización de un supervisor.",
       "changed": "El conteo cambió mientras lo veías; se recargó. Revisa y vuelve a intentarlo.",
       "invalidQuantity": "Cantidad no válida: debe ser 0 o más, con máximo 3 decimales (mayor que 0 al sumar).",
-      "recordUnknown": "No se pudo confirmar el registro de {{item}}. Revisa su cantidad en la tabla antes de volver a escanearlo, para no contarlo dos veces."
+      "recordUnknown": "No se pudo confirmar el registro de {{item}}; no se reintentó para no contarlo dos veces.",
+      "unresolved": "Sin confirmar: {{items}}. La tabla se volvió a leer; revisa esas cantidades (corrígelas con Reemplazar si hace falta) antes de enviar a revisión.",
+      "resolved": "Ya los revisé",
+      "reviewChanged": "El conteo cambió desde que abriste este diálogo. Revisa el avance actualizado y confirma de nuevo."
     }
   },
   "cash": {

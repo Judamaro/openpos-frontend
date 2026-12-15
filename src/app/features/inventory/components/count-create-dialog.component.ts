@@ -9,6 +9,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ButtonModule } from 'primeng/button';
@@ -164,12 +165,16 @@ export class CountCreateDialogComponent {
   readonly created = output<StockCount>();
 
   protected readonly breakpoints = DIALOG_BREAKPOINTS;
-  protected readonly scopes = computed(() =>
-    (['FULL', 'PARTIAL'] as const).map((value) => ({
+  private readonly lang = toSignal(this.i18n.langChanges$, {
+    initialValue: this.i18n.getActiveLang(),
+  });
+  protected readonly scopes = computed(() => {
+    this.lang();
+    return (['FULL', 'PARTIAL'] as const).map((value) => ({
       value,
       label: this.i18n.translate(`inventory.counts.scopes.${value}`),
-    })),
-  );
+    }));
+  });
   protected readonly scope = signal<CountScope>('FULL');
   protected readonly picked = signal<VariantOption[]>([]);
   protected readonly busy = signal(false);
