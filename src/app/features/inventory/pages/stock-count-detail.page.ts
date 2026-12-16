@@ -41,9 +41,11 @@ import { SubmitAttempt, isOutcomeUnknown } from '@shared/util/submit-attempt';
 import { uuid7 } from '@shared/util/uuid7';
 import {
   CountEntries,
+  EntryWarning,
   loadCountEntries,
   recoverCountEntries,
   saveCountEntries,
+  warningLabels,
 } from '../data/count-entries';
 import { approvalInfo } from '../data/adjustment-errors';
 import { CountItem, CountMode, StockCount, StockCountLine, UncountedPolicy } from '../data/models';
@@ -281,12 +283,12 @@ type EntryTarget = { variantId: string; sku: string; name: string } | null;
                 @if (entries().unresolved.length) {
                   <span>{{
                     'inventory.counts.unresolved'
-                      | transloco: { items: entries().unresolved.join(', ') }
+                      | transloco: { items: labels(entries().unresolved) }
                   }}</span>
                 }
                 @if (entries().notSent.length) {
                   <span data-testid="count-not-sent">{{
-                    'inventory.counts.notSent' | transloco: { items: entries().notSent.join(', ') }
+                    'inventory.counts.notSent' | transloco: { items: labels(entries().notSent) }
                   }}</span>
                 }
                 <p-button
@@ -642,8 +644,8 @@ export class StockCountDetailPage implements OnInit {
   /** Whether the entries could be stored; when not, this page's copy is the only record. */
   private storageOk = true;
   /**
-   * What this page removed (settled entries, checked warnings) while storage could not be written: storage still
-   * holds them, so they are not brought back when it is merged with this page's copy.
+   * The ids of what this page removed (settled entries, checked warnings) while storage could not be written: storage
+   * still holds them, so they are not brought back when it is merged with this page's copy.
    */
   private unsavedRemovals = {
     pending: new Set<string>(),
@@ -718,8 +720,10 @@ export class StockCountDetailPage implements OnInit {
     if (this.storageOk) return stored;
     const page = this.entries();
     const removed = this.unsavedRemovals;
-    const merge = (a: string[], b: string[], gone: Set<string>) =>
-      [...new Set([...a, ...b])].filter((x) => b.includes(x) || !gone.has(x));
+    const merge = (a: EntryWarning[], b: EntryWarning[], gone: Set<string>) => [
+      ...b,
+      ...a.filter((x) => !gone.has(x.id) && !b.some((y) => y.id === x.id)),
+    ];
     const pending = [...page.pending];
     for (const s of stored.pending) {
       const i = pending.findIndex((p) => p.id === s.id);
@@ -746,12 +750,11 @@ export class StockCountDetailPage implements OnInit {
     if (this.storageOk) {
       for (const s of Object.values(this.unsavedRemovals)) s.clear();
     } else {
-      const track = (gone: Set<string>, before: string[], after: string[]) => {
-        for (const x of before) if (!after.includes(x)) gone.add(x);
-        for (const x of after) gone.delete(x);
+      const track = (gone: Set<string>, before: { id: string }[], after: { id: string }[]) => {
+        for (const x of before) if (!after.some((y) => y.id === x.id)) gone.add(x.id);
+        for (const x of after) gone.delete(x.id);
       };
-      const ids = (e: CountEntries) => e.pending.map((p) => p.id);
-      track(this.unsavedRemovals.pending, ids(base), ids(next));
+      track(this.unsavedRemovals.pending, base.pending, next.pending);
       track(this.unsavedRemovals.unresolved, base.unresolved, next.unresolved);
       track(this.unsavedRemovals.notSent, base.notSent, next.notSent);
     }
@@ -762,8 +765,8 @@ export class StockCountDetailPage implements OnInit {
   private syncEntries(): boolean {
     const stored = this.storedEntries();
     const shown = this.entries();
-    const same = (a: string[], b: string[]) =>
-      a.length === b.length && a.every((x, i) => x === b[i]);
+    const same = (a: EntryWarning[], b: EntryWarning[]) =>
+      a.length === b.length && a.every((x, i) => x.id === b[i].id);
     const changed =
       !same(stored.unresolved, shown.unresolved) || !same(stored.notSent, shown.notSent);
     this.entries.set(stored);
@@ -808,6 +811,10 @@ export class StockCountDetailPage implements OnInit {
   protected onDifferences(v: boolean): void {
     this.differencesOnly.set(v);
     this.lines.reset();
+  }
+
+  protected labels(w: EntryWarning[]): string {
+    return warningLabels(w);
   }
 
   protected isPositive(d: string | null): boolean {
@@ -877,16 +884,22 @@ export class StockCountDetailPage implements OnInit {
     entryId: string,
     user: string | undefined,
   ): Promise<void> {
-    const label = target?.sku ?? item.code ?? '';
-    const settle = (more: Partial<Pick<CountEntries, 'unresolved' | 'notSent'>> = {}) =>
-      this.updateEntries((e) => ({
-        pending: e.pending.filter((p) => p.id !== entryId),
-        unresolved: [...new Set([...e.unresolved, ...(more.unresolved ?? [])])],
-        notSent: [...new Set([...e.notSent, ...(more.notSent ?? [])])],
-      }));
+    const warning = { id: entryId, label: target?.sku ?? item.code ?? '' };
+    const label = warning.label;
+    // The outcome of this entry is now known: it replaces whatever a later page of the count assumed about it (a
+    // page that recovered it while its answer was on the way), and leaves other warnings alone.
+    const settle = (as: 'ok' | 'unresolved' | 'notSent' = 'ok') =>
+      this.updateEntries((e) => {
+        const others = (w: EntryWarning[]) => w.filter((x) => x.id !== entryId);
+        return {
+          pending: e.pending.filter((p) => p.id !== entryId),
+          unresolved: [...others(e.unresolved), ...(as === 'unresolved' ? [warning] : [])],
+          notSent: [...others(e.notSent), ...(as === 'notSent' ? [warning] : [])],
+        };
+      });
     // Entered by someone else, or on a page already left: it is not sent on anybody's behalf.
     if (!this.activeFor(user)) {
-      settle({ notSent: [label] });
+      settle('notSent');
       return;
     }
     this.updateEntries((e) => ({
@@ -909,7 +922,7 @@ export class StockCountDetailPage implements OnInit {
       if (isOutcomeUnknown(e)) {
         // A lost answer may have recorded it: it is not retried (an ADD would count twice). The table is read again
         // and the entry stays pending until the counter checks it.
-        settle({ unresolved: [label] });
+        settle('unresolved');
         if (this.gone) return;
         this.entryError.set(this.i18n.translate('inventory.counts.recordUnknown', { item: label }));
         this.reload();
@@ -918,7 +931,7 @@ export class StockCountDetailPage implements OnInit {
       // Refused: nothing was recorded. The entry comes back to the form if it is free; otherwise (the page was left,
       // or the next item is being entered) it is kept as not sent, so review waits until it is entered again.
       const restore = !this.gone && !this.codeText && !this.target();
-      settle(restore ? {} : { notSent: [label] });
+      settle(restore ? 'ok' : 'notSent');
       if (this.gone) return;
       this.entryError.set(apiErrorMessage(this.i18n, e));
       // The entry comes back as it was (product or code, mode and quantity).
@@ -945,11 +958,14 @@ export class StockCountDetailPage implements OnInit {
     if (this.lines.loading() || this.recording()) return;
     // Something changed since the warning was shown (an earlier page settled a request): it is shown first.
     if (this.syncEntries()) return;
-    const { unresolved, notSent } = this.entries();
+    // Only the occurrences shown are acknowledged: a later one with the same label stays.
+    const shown = new Set(
+      [...this.entries().unresolved, ...this.entries().notSent].map((x) => x.id),
+    );
     this.updateEntries((e) => ({
       ...e,
-      unresolved: e.unresolved.filter((x) => !unresolved.includes(x)),
-      notSent: e.notSent.filter((x) => !notSent.includes(x)),
+      unresolved: e.unresolved.filter((x) => !shown.has(x.id)),
+      notSent: e.notSent.filter((x) => !shown.has(x.id)),
     }));
     this.entryError.set(null);
   }

@@ -10,21 +10,43 @@ export interface PendingEntry {
 }
 
 /**
+ * A warning about one entry. It keeps the entry's id, so the page that sent it can settle it once the outcome is known,
+ * and acknowledging one occurrence leaves a later one with the same label in place.
+ */
+export interface EntryWarning {
+  id: string;
+  label: string;
+}
+
+/**
  * Entries of a count whose outcome the counter must check, kept per tab so a reload or a visit to another page does
  * not lose them: `unresolved` were sent without an answer (they may be applied), `notSent` never left the browser
  * (they are not applied and must be entered again).
  */
 export interface CountEntries {
   pending: PendingEntry[];
-  unresolved: string[];
-  notSent: string[];
+  unresolved: EntryWarning[];
+  notSent: EntryWarning[];
 }
 
 const key = (countId: string) => `openpos.inventory.count.${countId}`;
 const EMPTY: CountEntries = { pending: [], unresolved: [], notSent: [] };
 
-const strings = (v: unknown): string[] =>
-  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+/** Stored warnings; a bare label (stored by an earlier version) gets an id of its own. */
+const warnings = (v: unknown): EntryWarning[] =>
+  Array.isArray(v)
+    ? v.flatMap((x: unknown, i): EntryWarning[] => {
+        if (typeof x === 'string') return [{ id: `legacy-${i}-${x}`, label: x }];
+        const w = x as Partial<EntryWarning> | null;
+        return w && typeof w.id === 'string' && typeof w.label === 'string'
+          ? [{ id: w.id, label: w.label }]
+          : [];
+      })
+    : [];
+
+/** The labels of some warnings, as shown to the counter. */
+export const warningLabels = (w: EntryWarning[]): string =>
+  [...new Set(w.map((x) => x.label))].join(', ');
 
 /** The stored entries of a count, or null when storage cannot be used. */
 export function loadCountEntries(countId: string): CountEntries | null {
@@ -46,7 +68,7 @@ export function loadCountEntries(countId: string): CountEntries | null {
             typeof p.sent === 'boolean',
         )
       : [];
-    return { pending, unresolved: strings(raw.unresolved), notSent: strings(raw.notSent) };
+    return { pending, unresolved: warnings(raw.unresolved), notSent: warnings(raw.notSent) };
   } catch {
     return EMPTY;
   }
@@ -69,16 +91,11 @@ export function saveCountEntries(countId: string, e: CountEntries): boolean {
  * waiting in its queue were never sent.
  */
 export function recoverCountEntries(e: CountEntries): CountEntries {
-  const add = (list: string[], labels: string[]) => [...new Set([...list, ...labels])];
+  const warn = (sent: boolean) =>
+    e.pending.filter((p) => p.sent === sent).map(({ id, label }) => ({ id, label }));
   return {
     pending: [],
-    unresolved: add(
-      e.unresolved,
-      e.pending.filter((p) => p.sent).map((p) => p.label),
-    ),
-    notSent: add(
-      e.notSent,
-      e.pending.filter((p) => !p.sent).map((p) => p.label),
-    ),
+    unresolved: [...e.unresolved, ...warn(true)],
+    notSent: [...e.notSent, ...warn(false)],
   };
 }

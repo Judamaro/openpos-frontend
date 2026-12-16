@@ -64,7 +64,10 @@ interface View {
   submitOpen: () => boolean;
   reviewChanged: () => boolean;
   resolveUnknown: () => void;
-  entries: () => { unresolved: string[]; notSent: string[] };
+  entries: () => {
+    unresolved: { id: string; label: string }[];
+    notSent: { id: string; label: string }[];
+  };
   edit: (l: StockCountLine) => void;
   mode: () => string;
   target: () => { variantId: string } | null;
@@ -77,6 +80,7 @@ interface View {
 }
 
 let user: { id: string } | null = { id: 'u1' };
+const labels = (w: { label: string }[]) => w.map((x) => x.label);
 
 function setup(api: Partial<Record<keyof StockCountsApi, unknown>>, canApprove = false) {
   TestBed.configureTestingModule({
@@ -121,7 +125,11 @@ describe('StockCountDetailPage', () => {
       }),
     );
     const page = setup({});
-    expect(page.entries()).toEqual({ pending: [], unresolved: ['7701'], notSent: ['7702'] });
+    expect(page.entries()).toEqual({
+      pending: [],
+      unresolved: [{ id: 'a', label: '7701' }],
+      notSent: [{ id: 'b', label: '7702' }],
+    });
     await page.openSubmit();
     expect(page.submitOpen()).toBe(false);
   });
@@ -164,7 +172,7 @@ describe('StockCountDetailPage', () => {
     next.componentRef.setInput('id', 'k1');
     next.detectChanges();
     const page = next.componentInstance as unknown as View;
-    expect(page.entries().unresolved).toEqual(['7701']);
+    expect(labels(page.entries().unresolved)).toEqual(['7701']);
     page.codeText = '7702';
     page.record();
     await new Promise((r) => setTimeout(r));
@@ -172,12 +180,53 @@ describe('StockCountDetailPage', () => {
     await new Promise((r) => setTimeout(r));
     const stored = JSON.parse(sessionStorage.getItem('openpos.inventory.count.k1') ?? '{}');
     expect(stored.pending.map((p: { label: string }) => p.label)).toEqual(['7702']);
-    expect(stored.unresolved).toEqual(['7701']);
-    expect(stored.notSent).toEqual(['7701']); // refused after the page was left: entered again
+    // The old page learned the outcome (refused after it was left): the warning the new page assumed is replaced.
+    expect(labels(stored.unresolved)).toEqual([]);
+    expect(labels(stored.notSent)).toEqual(['7701']);
     // The warning on screen predates that refusal: the page shows it before letting the count go to review.
     await page.openSubmit();
     expect(page.submitOpen()).toBe(false);
-    expect(page.entries().notSent).toEqual(['7701']);
+    expect(labels(page.entries().notSent)).toEqual(['7701']);
+  });
+
+  it('clears the warning a newer page assumed once the old page learns the entry was recorded', async () => {
+    let fail = false;
+    const realSet = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, v) {
+      if (fail) throw new Error('quota');
+      realSet.call(this, k, v);
+    });
+    const answer = new Subject<StockCountLine[]>();
+    const old = TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideTransloco({ config: { availableLangs: ['es'], defaultLang: 'es', prodMode: true } }),
+        MessageService,
+        { provide: StockCountsApi, useValue: { get: () => of(count()), record: () => answer } },
+        { provide: AuthStore, useValue: { hasPermission: () => true, user: () => user } },
+        { provide: ConfirmService, useValue: { ask: () => Promise.resolve(true) } },
+        { provide: OverrideService, useValue: { run: (fn: () => Observable<unknown>) => fn() } },
+      ],
+    }).createComponent(StockCountDetailPage);
+    old.componentRef.setInput('id', 'k1');
+    old.detectChanges();
+    const first = old.componentInstance as unknown as View;
+    first.codeText = '7701';
+    first.record();
+    fail = true;
+    await new Promise((r) => setTimeout(r)); // sent, but the sent marker is not stored
+    fail = false;
+    old.destroy();
+    const next = TestBed.createComponent(StockCountDetailPage);
+    next.componentRef.setInput('id', 'k1');
+    next.detectChanges();
+    const page = next.componentInstance as unknown as View;
+    expect(labels(page.entries().notSent)).toEqual(['7701']); // what storage said
+    answer.next([line({ counted_quantity: '1.000' })]);
+    answer.complete();
+    await new Promise((r) => setTimeout(r));
+    expect(loadCountEntries('k1')?.notSent).toEqual([]); // recorded: no rescan asked
+    vi.restoreAllMocks();
   });
 
   it('does not send a queued entry once another user signed in', async () => {
@@ -204,7 +253,7 @@ describe('StockCountDetailPage', () => {
     release();
     await page.settled();
     expect(record).toHaveBeenCalledTimes(1);
-    expect(page.entries().notSent).toEqual(['7702']);
+    expect(labels(page.entries().notSent)).toEqual(['7702']);
   });
 
   it('records a scanned code with ADD 1 and shows the counted line', async () => {
@@ -228,7 +277,7 @@ describe('StockCountDetailPage', () => {
     page.record();
     await page.settled();
     expect(page.codeText).toBe('');
-    expect(page.entries().unresolved).toEqual(['7701']);
+    expect(labels(page.entries().unresolved)).toEqual(['7701']);
     expect(get).toHaveBeenCalledTimes(2); // the table is read again
     await page.openSubmit();
     expect(page.submitOpen()).toBe(false);
@@ -258,7 +307,7 @@ describe('StockCountDetailPage', () => {
     page.codeText = '7702'; // the next scan is being typed
     await page.settled();
     expect(page.codeText).toBe('7702');
-    expect(page.entries().notSent).toEqual(['7701']);
+    expect(labels(page.entries().notSent)).toEqual(['7701']);
     await page.openSubmit();
     expect(page.submitOpen()).toBe(false);
   });
@@ -272,7 +321,7 @@ describe('StockCountDetailPage', () => {
     page.record();
     await page.submit();
     expect(submit).not.toHaveBeenCalled();
-    expect(page.entries().unresolved).toEqual(['7701']);
+    expect(labels(page.entries().unresolved)).toEqual(['7701']);
     expect(page.submitOpen()).toBe(false);
   });
 
