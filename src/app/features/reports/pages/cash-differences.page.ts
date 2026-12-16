@@ -25,6 +25,7 @@ import { DateTzPipe } from '@shared/pipes/date-tz.pipe';
 import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { BranchScope } from '@shared/state/branch-scope';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
+import { CollapsiblePanelComponent } from '@shared/ui/collapsible-panel/collapsible-panel.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
 import { StatusTagComponent } from '@shared/ui/status-tag/status-tag.component';
 import { compareDecimals } from '@shared/util/decimal';
@@ -62,6 +63,7 @@ type View = 'sessions' | 'cashier';
     DateTzPipe,
     EmptyStateComponent,
     MoneyPipe,
+    CollapsiblePanelComponent,
     PageHeaderComponent,
     ReportExportBarComponent,
     StatusTagComponent,
@@ -73,66 +75,74 @@ type View = 'sessions' | 'cashier';
       [subtitle]="'reports.cashDifferences.subtitle' | transloco"
     />
 
-    <form
-      class="panel filters"
-      [formGroup]="form"
-      (ngSubmit)="run()"
-      novalidate
-      data-testid="cash-filters"
+    <app-collapsible-panel
+      [title]="'reports.filters.title' | transloco"
+      icon="pi-filter"
+      [summary]="filtersSummary()"
+      testId="cash-filters"
+      [(open)]="filtersOpen"
     >
-      <div class="form-field">
-        <label for="cd-from">{{ 'reports.filters.from' | transloco }}</label>
-        <input
-          id="cd-from"
-          type="date"
-          pInputText
-          formControlName="from"
-          data-testid="report-from"
-        />
-      </div>
-      <div class="form-field">
-        <label for="cd-to">{{ 'reports.filters.to' | transloco }}</label>
-        <input id="cd-to" type="date" pInputText formControlName="to" data-testid="report-to" />
-      </div>
-      @if (scope.canChoose()) {
+      <form
+        class="filters"
+        [formGroup]="form"
+        (ngSubmit)="submit()"
+        novalidate
+        data-testid="cash-filters"
+      >
         <div class="form-field">
-          <label for="cd-branch">{{ 'reports.filters.branch' | transloco }}</label>
-          <p-select
-            inputId="cd-branch"
-            formControlName="branchId"
-            [options]="branchOptions()"
-            optionLabel="label"
-            optionValue="value"
-            appendTo="body"
-            data-testid="report-branch"
+          <label for="cd-from">{{ 'reports.filters.from' | transloco }}</label>
+          <input
+            id="cd-from"
+            type="date"
+            pInputText
+            formControlName="from"
+            data-testid="report-from"
           />
         </div>
-      }
-      <div class="form-field check">
-        <p-checkbox
-          inputId="cd-only"
-          formControlName="onlyOutOfTolerance"
-          [binary]="true"
-          data-testid="cash-only-out"
-        />
-        <label for="cd-only">{{ 'reports.cashDifferences.onlyOut' | transloco }}</label>
-      </div>
-      <div class="actions">
-        <p-button
-          type="submit"
-          icon="pi pi-search"
-          [label]="'reports.filters.run' | transloco"
-          [loading]="loading()"
-          [disabled]="!!rangeError()"
-          data-testid="report-run"
-        />
-      </div>
-      @if (rangeError(); as key) {
-        <small class="err wide" role="alert" data-testid="report-form-error">{{
-          'reports.errors.' + key | transloco
-        }}</small>
-      }
-    </form>
+        <div class="form-field">
+          <label for="cd-to">{{ 'reports.filters.to' | transloco }}</label>
+          <input id="cd-to" type="date" pInputText formControlName="to" data-testid="report-to" />
+        </div>
+        @if (scope.canChoose()) {
+          <div class="form-field">
+            <label for="cd-branch">{{ 'reports.filters.branch' | transloco }}</label>
+            <p-select
+              inputId="cd-branch"
+              formControlName="branchId"
+              [options]="branchOptions()"
+              optionLabel="label"
+              optionValue="value"
+              appendTo="body"
+              data-testid="report-branch"
+            />
+          </div>
+        }
+        <div class="form-field check">
+          <p-checkbox
+            inputId="cd-only"
+            formControlName="onlyOutOfTolerance"
+            [binary]="true"
+            data-testid="cash-only-out"
+          />
+          <label for="cd-only">{{ 'reports.cashDifferences.onlyOut' | transloco }}</label>
+        </div>
+        <div class="actions">
+          <p-button
+            type="submit"
+            icon="pi pi-search"
+            [label]="'reports.filters.run' | transloco"
+            [loading]="loading()"
+            [disabled]="!!rangeError()"
+            data-testid="report-run"
+          />
+        </div>
+        @if (rangeError(); as key) {
+          <small class="err wide" role="alert" data-testid="report-form-error">{{
+            'reports.errors.' + key | transloco
+          }}</small>
+        }
+      </form>
+    </app-collapsible-panel>
 
     <p-selectbutton
       class="views"
@@ -325,7 +335,6 @@ type View = 'sessions' | 'cashier';
       display: grid;
       grid-template-columns: 1fr;
       gap: 0.75rem 1rem;
-      margin-bottom: 1rem;
       @media (min-width: 768px) {
         grid-template-columns: repeat(3, 1fr);
       }
@@ -442,6 +451,18 @@ export class CashDifferencesPage implements OnInit, OnDestroy {
     const a = this.applied();
     const have = v === 'sessions' ? this.sessions() : this.byCashier();
     if (a && !have) this.load(a);
+  }
+
+  /** Filters start collapsed (they take most of a phone screen); running them collapses them again. */
+  protected readonly filtersOpen = signal(false);
+  protected readonly filtersSummary = computed(() => {
+    const a = this.applied();
+    return a ? `${a.from} → ${a.to}` : '';
+  });
+
+  protected submit(): void {
+    this.run();
+    if (this.loading()) this.filtersOpen.set(false);
   }
 
   protected run(): void {

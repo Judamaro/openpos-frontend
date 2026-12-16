@@ -2171,6 +2171,7 @@
       "subtitle": "Lo cobrado por método de pago, neto de ventas anuladas."
     },
     "filters": {
+      "title": "Filtros",
       "from": "Desde",
       "to": "Hasta",
       "groupBy": "Agrupar por",

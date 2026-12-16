@@ -81,6 +81,7 @@ test.describe('dashboard and reports', () => {
     await expect(page.getByTestId('report-totals')).toBeVisible();
 
     // A range over 366 days is rejected client-side: the run button is disabled, so it is not clicked.
+    await page.getByTestId('report-filters-toggle').click(); // the filters start collapsed
     await page.getByTestId('report-from').fill('2020-01-01');
     await expect(page.getByTestId('report-form-error')).toBeVisible();
     await expect(page.getByTestId('report-run').locator('button')).toBeDisabled();
