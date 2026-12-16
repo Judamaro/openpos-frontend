@@ -180,16 +180,16 @@ describe('StockCountDetailPage', () => {
     await new Promise((r) => setTimeout(r));
     const stored = loadCountEntries('k1')!;
     expect(stored.pending.map((p: { label: string }) => p.label)).toEqual(['7702']);
-    // The old page learned the outcome (refused after it was left): the warning the new page assumed is replaced.
-    expect(labels(stored.unresolved)).toEqual([]);
-    expect(labels(stored.notSent)).toEqual(['7701']);
-    // The warning on screen predates that refusal: the page shows it before letting the count go to review.
+    // Refused after the page was left, but the new page already told the counter to check it: that stays.
+    expect(labels(stored.unresolved)).toEqual(['7701']);
+    expect(labels(stored.notSent)).toEqual([]);
+    // The count does not go to review until the counter checks it.
     await page.openSubmit();
     expect(page.submitOpen()).toBe(false);
-    expect(labels(page.entries().notSent)).toEqual(['7701']);
+    expect(labels(page.entries().unresolved)).toEqual(['7701']);
   });
 
-  it('clears the warning a newer page assumed once the old page learns the entry was recorded', async () => {
+  it('turns the rescan a newer page assumed into a check once the old page learns it was recorded', async () => {
     let fail = false;
     const realSet = Storage.prototype.setItem;
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, v) {
@@ -226,6 +226,7 @@ describe('StockCountDetailPage', () => {
     answer.complete();
     await new Promise((r) => setTimeout(r));
     expect(loadCountEntries('k1')?.notSent).toEqual([]); // recorded: no rescan asked
+    expect(labels(loadCountEntries('k1')!.unresolved)).toEqual(['7701']); // the counter checks the table
     vi.restoreAllMocks();
   });
 

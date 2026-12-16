@@ -888,15 +888,30 @@ export class StockCountDetailPage implements OnInit {
   ): Promise<void> {
     const warning = { id: entryId, label: target?.sku ?? item.code ?? '' };
     const label = warning.label;
-    // The outcome of this entry is now known: it replaces whatever a later page of the count assumed about it (a
-    // page that recovered it while its answer was on the way), and leaves other warnings alone.
+    // A later page of the count may have recovered this entry while its answer was on the way and warned about it;
+    // the counter may have acted on that warning (replaced the quantity, entered it again). Knowing the outcome here
+    // does not tell what they did, so such a warning is never cleared: it becomes "check the table" (unresolved),
+    // unless both agree it was not applied.
     const settle = (as: 'ok' | 'unresolved' | 'notSent' = 'ok') =>
       this.updateEntries((e) => {
         const others = (w: EntryWarning[]) => w.filter((x) => x.id !== entryId);
+        const assumed = e.unresolved.some((x) => x.id === entryId)
+          ? 'unresolved'
+          : e.notSent.some((x) => x.id === entryId)
+            ? 'notSent'
+            : null;
+        const outcome =
+          as === 'notSent'
+            ? assumed === 'unresolved'
+              ? 'unresolved'
+              : 'notSent'
+            : as === 'unresolved' || assumed
+              ? 'unresolved'
+              : null;
         return {
           pending: e.pending.filter((p) => p.id !== entryId),
-          unresolved: [...others(e.unresolved), ...(as === 'unresolved' ? [warning] : [])],
-          notSent: [...others(e.notSent), ...(as === 'notSent' ? [warning] : [])],
+          unresolved: [...others(e.unresolved), ...(outcome === 'unresolved' ? [warning] : [])],
+          notSent: [...others(e.notSent), ...(outcome === 'notSent' ? [warning] : [])],
         };
       });
     // Entered by someone else, or on a page already left: it is not sent on anybody's behalf.

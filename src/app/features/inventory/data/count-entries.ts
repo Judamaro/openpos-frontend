@@ -37,11 +37,13 @@ export interface CountEntries {
 const key = (countId: string) => `openpos.inventory.count.${countId}`;
 const EMPTY: CountEntries = { pending: [], unresolved: [], notSent: [] };
 
-/** Stored warnings; a bare label (stored by an earlier version) gets an id of its own. */
-const warnings = (v: unknown): EntryWarning[] =>
+type WarningKind = 'unresolved' | 'notSent';
+
+/** Stored warnings; a bare label (stored by an earlier version) gets an id of its own, distinct per kind. */
+const warnings = (v: unknown, kind: WarningKind): EntryWarning[] =>
   Array.isArray(v)
     ? v.flatMap((x: unknown, i): EntryWarning[] => {
-        if (typeof x === 'string') return [{ id: `legacy-${i}-${x}`, label: x }];
+        if (typeof x === 'string') return [{ id: `legacy-${kind}-${i}-${x}`, label: x }];
         const w = x as Partial<EntryWarning> | null;
         return w && typeof w.id === 'string' && typeof w.label === 'string'
           ? [{ id: w.id, label: w.label }]
@@ -54,20 +56,20 @@ export const warningLabels = (w: EntryWarning[]): string =>
   [...new Set(w.map((x) => x.label))].join(', ');
 
 /**
- * One outcome per entry: an entry that may have been applied (unresolved, or sent and still waiting) is never also
- * reported as not sent, since entering it again could count it twice. Duplicated ids are kept once.
+ * One outcome per entry: an entry that may have been applied (unresolved, or sent and still waiting) is never reported
+ * as not sent, since entering it again could count it twice; such a warning is kept as unresolved (check the table)
+ * rather than dropped. Duplicated ids are kept once.
  */
 export function normalizeCountEntries(e: CountEntries): CountEntries {
   const once = (w: EntryWarning[]) => w.filter((x, i) => w.findIndex((y) => y.id === x.id) === i);
-  const unresolved = once(e.unresolved);
-  const mayApply = new Set([
-    ...unresolved.map((x) => x.id),
-    ...e.pending.filter((p) => p.sent).map((p) => p.id),
-  ]);
+  const sent = new Set(e.pending.filter((p) => p.sent).map((p) => p.id));
+  const notSent = once(e.notSent);
+  const unresolved = once([...e.unresolved, ...notSent.filter((x) => sent.has(x.id))]);
+  const mayApply = new Set(unresolved.map((x) => x.id));
   return {
     pending: e.pending.filter((p, i) => e.pending.findIndex((q) => q.id === p.id) === i),
     unresolved,
-    notSent: once(e.notSent).filter((x) => !mayApply.has(x.id)),
+    notSent: notSent.filter((x) => !mayApply.has(x.id)),
   };
 }
 
@@ -80,9 +82,9 @@ interface StoredEntries {
 }
 
 /** The warnings with their ids if they match the labels stored next to them; else the labels as warnings. */
-function storedWarnings(labels: unknown, withIds: unknown): EntryWarning[] {
-  const plain = warnings(labels);
-  const ided = warnings(withIds);
+function storedWarnings(labels: unknown, withIds: unknown, kind: WarningKind): EntryWarning[] {
+  const plain = warnings(labels, kind);
+  const ided = warnings(withIds, kind);
   const same = ided.length === plain.length && ided.every((w, i) => w.label === plain[i].label);
   return same ? ided : plain;
 }
@@ -109,8 +111,8 @@ export function loadCountEntries(countId: string): CountEntries | null {
       : [];
     return normalizeCountEntries({
       pending,
-      unresolved: storedWarnings(raw.unresolved, raw.ids?.unresolved),
-      notSent: storedWarnings(raw.notSent, raw.ids?.notSent),
+      unresolved: storedWarnings(raw.unresolved, raw.ids?.unresolved, 'unresolved'),
+      notSent: storedWarnings(raw.notSent, raw.ids?.notSent, 'notSent'),
     });
   } catch {
     return EMPTY;

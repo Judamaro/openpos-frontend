@@ -41,15 +41,25 @@ describe('count entries', () => {
     expect(loadCountEntries('k1')?.unresolved.map((w) => w.label)).toEqual(['7701']);
   });
 
-  it('never reports an entry that may be applied as not sent', () => {
+  it('never reports an entry that may be applied as not sent: it is checked instead', () => {
     const w = { id: 'a', label: '7701' };
-    expect(
-      normalizeCountEntries({
-        pending: [{ id: 'b', label: '7702', sent: true }],
-        unresolved: [w],
-        notSent: [w, { id: 'b', label: '7702' }, { id: 'c', label: '7703' }],
-      }).notSent,
-    ).toEqual([{ id: 'c', label: '7703' }]);
+    const e = normalizeCountEntries({
+      pending: [{ id: 'b', label: '7702', sent: true }],
+      unresolved: [w],
+      notSent: [w, { id: 'b', label: '7702' }, { id: 'c', label: '7703' }],
+    });
+    expect(e.unresolved).toEqual([w, { id: 'b', label: '7702' }]);
+    expect(e.notSent).toEqual([{ id: 'c', label: '7703' }]);
+  });
+
+  it('keeps the same label in both lists of an earlier version as two warnings', () => {
+    sessionStorage.setItem(
+      'openpos.inventory.count.k1',
+      JSON.stringify({ pending: [], unresolved: ['7701'], notSent: ['7701'] }),
+    );
+    const e = loadCountEntries('k1')!;
+    expect(e.unresolved.map((w) => w.label)).toEqual(['7701']);
+    expect(e.notSent.map((w) => w.label)).toEqual(['7701']);
   });
 
   it('stores labels an earlier version reads, and takes its changes as the reference', () => {
