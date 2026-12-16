@@ -178,7 +178,7 @@ describe('StockCountDetailPage', () => {
     await new Promise((r) => setTimeout(r));
     answer();
     await new Promise((r) => setTimeout(r));
-    const stored = JSON.parse(sessionStorage.getItem('openpos.inventory.count.k1') ?? '{}');
+    const stored = loadCountEntries('k1')!;
     expect(stored.pending.map((p: { label: string }) => p.label)).toEqual(['7702']);
     // The old page learned the outcome (refused after it was left): the warning the new page assumed is replaced.
     expect(labels(stored.unresolved)).toEqual([]);

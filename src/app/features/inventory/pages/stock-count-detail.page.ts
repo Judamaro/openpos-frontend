@@ -43,6 +43,7 @@ import {
   CountEntries,
   EntryWarning,
   loadCountEntries,
+  normalizeCountEntries,
   recoverCountEntries,
   saveCountEntries,
   warningLabels,
@@ -730,11 +731,12 @@ export class StockCountDetailPage implements OnInit {
       if (i >= 0) pending[i] = { ...pending[i], sent: pending[i].sent || s.sent };
       else if (!removed.pending.has(s.id)) pending.push(s);
     }
-    return {
+    // An outcome this page knows (may be applied) wins over a "not sent" a newer page assumed from stale storage.
+    return normalizeCountEntries({
       pending,
       unresolved: merge(stored.unresolved, page.unresolved, removed.unresolved),
       notSent: merge(stored.notSent, page.notSent, removed.notSent),
-    };
+    });
   }
 
   /**
