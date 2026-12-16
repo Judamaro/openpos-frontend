@@ -25,6 +25,7 @@ import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { QtyPipe } from '@shared/pipes/qty.pipe';
 import { BranchScope } from '@shared/state/branch-scope';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
+import { CollapsiblePanelComponent } from '@shared/ui/collapsible-panel/collapsible-panel.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
 import { ReportExportBarComponent } from '../components/report-export-bar.component';
 import { dimensionLabel } from '../data/report-format';
@@ -63,6 +64,7 @@ import { ReportsApi } from '../data/reports.api';
     TableModule,
     EmptyStateComponent,
     MoneyPipe,
+    CollapsiblePanelComponent,
     PageHeaderComponent,
     QtyPipe,
     ReportExportBarComponent,
@@ -74,98 +76,106 @@ import { ReportsApi } from '../data/reports.api';
       [subtitle]="'reports.' + kind + '.subtitle' | transloco"
     />
 
-    <form
-      class="panel filters"
-      [formGroup]="form"
-      (ngSubmit)="run()"
-      novalidate
-      data-testid="report-filters"
+    <app-collapsible-panel
+      [title]="'reports.filters.title' | transloco"
+      icon="pi-filter"
+      [summary]="filtersSummary()"
+      testId="report-filters"
+      [(open)]="filtersOpen"
     >
-      <div class="form-field">
-        <label for="rp-from">{{ 'reports.filters.from' | transloco }}</label>
-        <input
-          id="rp-from"
-          type="date"
-          pInputText
-          formControlName="from"
-          data-testid="report-from"
-        />
-      </div>
-      <div class="form-field">
-        <label for="rp-to">{{ 'reports.filters.to' | transloco }}</label>
-        <input id="rp-to" type="date" pInputText formControlName="to" data-testid="report-to" />
-      </div>
-      <div class="form-field">
-        <label for="rp-group">{{ 'reports.filters.groupBy' | transloco }}</label>
-        <p-multiselect
-          inputId="rp-group"
-          formControlName="groupBy"
-          [options]="dimensionOptions()"
-          optionLabel="label"
-          optionValue="value"
-          [selectionLimit]="maxDimensions"
-          [showToggleAll]="false"
-          display="comma"
-          appendTo="body"
-          data-testid="report-group-by"
-        />
-        <small class="field-hint">{{ 'reports.filters.groupByHint' | transloco }}</small>
-      </div>
-      <div class="form-field">
-        <label for="rp-metrics">{{ 'reports.filters.metrics' | transloco }}</label>
-        <p-multiselect
-          inputId="rp-metrics"
-          formControlName="metrics"
-          [options]="metricOptions()"
-          optionLabel="label"
-          optionValue="value"
-          display="comma"
-          appendTo="body"
-          data-testid="report-metrics"
-        />
-      </div>
-      <div class="form-field">
-        <label for="rp-basis">{{ 'reports.filters.basis' | transloco }}</label>
-        <p-select
-          inputId="rp-basis"
-          formControlName="basis"
-          [options]="basisOptions()"
-          optionLabel="label"
-          optionValue="value"
-          appendTo="body"
-          data-testid="report-basis"
-        />
-      </div>
-      @if (scope.canChoose()) {
+      <form
+        class="filters"
+        [formGroup]="form"
+        (ngSubmit)="submit()"
+        novalidate
+        data-testid="report-filters"
+      >
         <div class="form-field">
-          <label for="rp-branch">{{ 'reports.filters.branch' | transloco }}</label>
+          <label for="rp-from">{{ 'reports.filters.from' | transloco }}</label>
+          <input
+            id="rp-from"
+            type="date"
+            pInputText
+            formControlName="from"
+            data-testid="report-from"
+          />
+        </div>
+        <div class="form-field">
+          <label for="rp-to">{{ 'reports.filters.to' | transloco }}</label>
+          <input id="rp-to" type="date" pInputText formControlName="to" data-testid="report-to" />
+        </div>
+        <div class="form-field">
+          <label for="rp-group">{{ 'reports.filters.groupBy' | transloco }}</label>
+          <p-multiselect
+            inputId="rp-group"
+            formControlName="groupBy"
+            [options]="dimensionOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [selectionLimit]="maxDimensions"
+            [showToggleAll]="false"
+            display="comma"
+            appendTo="body"
+            data-testid="report-group-by"
+          />
+          <small class="field-hint">{{ 'reports.filters.groupByHint' | transloco }}</small>
+        </div>
+        <div class="form-field">
+          <label for="rp-metrics">{{ 'reports.filters.metrics' | transloco }}</label>
+          <p-multiselect
+            inputId="rp-metrics"
+            formControlName="metrics"
+            [options]="metricOptions()"
+            optionLabel="label"
+            optionValue="value"
+            display="comma"
+            appendTo="body"
+            data-testid="report-metrics"
+          />
+        </div>
+        <div class="form-field">
+          <label for="rp-basis">{{ 'reports.filters.basis' | transloco }}</label>
           <p-select
-            inputId="rp-branch"
-            formControlName="branchId"
-            [options]="branchOptions()"
+            inputId="rp-basis"
+            formControlName="basis"
+            [options]="basisOptions()"
             optionLabel="label"
             optionValue="value"
             appendTo="body"
-            data-testid="report-branch"
+            data-testid="report-basis"
           />
         </div>
-      }
-      <div class="actions">
-        <p-button
-          type="submit"
-          icon="pi pi-search"
-          [label]="'reports.filters.run' | transloco"
-          [loading]="loading()"
-          [disabled]="!!formError()"
-          data-testid="report-run"
-        />
-      </div>
-      @if (formError(); as key) {
-        <small class="err wide" role="alert" data-testid="report-form-error">{{
-          'reports.errors.' + key | transloco
-        }}</small>
-      }
-    </form>
+        @if (scope.canChoose()) {
+          <div class="form-field">
+            <label for="rp-branch">{{ 'reports.filters.branch' | transloco }}</label>
+            <p-select
+              inputId="rp-branch"
+              formControlName="branchId"
+              [options]="branchOptions()"
+              optionLabel="label"
+              optionValue="value"
+              appendTo="body"
+              data-testid="report-branch"
+            />
+          </div>
+        }
+        <div class="actions">
+          <p-button
+            type="submit"
+            icon="pi pi-search"
+            [label]="'reports.filters.run' | transloco"
+            [loading]="loading()"
+            [disabled]="!!formError()"
+            data-testid="report-run"
+          />
+        </div>
+        @if (formError(); as key) {
+          <small class="err wide" role="alert" data-testid="report-form-error">{{
+            'reports.errors.' + key | transloco
+          }}</small>
+        }
+      </form>
+    </app-collapsible-panel>
 
     @if (error()) {
       <p-message severity="error" data-testid="report-error">{{ error() }}</p-message>
@@ -250,7 +260,6 @@ import { ReportsApi } from '../data/reports.api';
       display: grid;
       grid-template-columns: 1fr;
       gap: 0.75rem 1rem;
-      margin-bottom: 1rem;
       @media (min-width: 768px) {
         grid-template-columns: repeat(3, 1fr);
       }
@@ -375,6 +384,18 @@ export class ReportPage implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.sub?.unsubscribe();
+  }
+
+  /** Filters start collapsed (they take most of a phone screen); running them collapses them again. */
+  protected readonly filtersOpen = signal(false);
+  protected readonly filtersSummary = computed(() => {
+    const a = this.applied();
+    return a ? `${a.from} → ${a.to}` : '';
+  });
+
+  protected submit(): void {
+    this.run();
+    if (this.loading()) this.filtersOpen.set(false);
   }
 
   protected run(): void {
