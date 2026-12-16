@@ -38,6 +38,11 @@ export interface WithOverrideOptions {
    * supervisor is not asked and nothing is retried: the original error propagates.
    */
   active?: () => boolean;
+  /**
+   * The user the action is made for: the supervisor exchange is bound to them, so after a 401 it is never replayed
+   * (credentials and context) under another user's session.
+   */
+  asUser?: string;
 }
 
 export interface OverridePrompt {
@@ -45,6 +50,8 @@ export interface OverridePrompt {
   context?: unknown;
   /** See `WithOverrideOptions.active`: an inactive prompt is never shown nor authorized. */
   active?: () => boolean;
+  /** See `WithOverrideOptions.asUser`. */
+  asUser?: string;
   resolve: (token: string | null) => void;
 }
 
@@ -69,9 +76,14 @@ export class OverrideService {
   private readonly waiting: OverridePrompt[] = [];
 
   /** Opens the dialog; resolves the override token, or `null` when the user cancels. */
-  request(permission: string, context?: unknown, active?: () => boolean): Promise<string | null> {
+  request(
+    permission: string,
+    context?: unknown,
+    active?: () => boolean,
+    asUser?: string,
+  ): Promise<string | null> {
     return new Promise<string | null>((resolve) => {
-      const p: OverridePrompt = { permission, context, active, resolve };
+      const p: OverridePrompt = { permission, context, active, asUser, resolve };
       if (this.prompt()) this.waiting.push(p);
       else this.show(p);
     });
@@ -110,7 +122,7 @@ export class OverrideService {
           permission: p.permission,
           context: p.context ?? null,
         },
-        { skipErrorToast: true },
+        { skipErrorToast: true, ...(p.asUser ? { asUser: p.asUser } : {}) },
       )
       .pipe(map((r) => r.override_token));
   }
@@ -134,8 +146,8 @@ export class OverrideService {
             const active = opts.active ?? (() => true);
             if (!permission || !active()) return throwError(() => err);
             return from(
-              opts.active
-                ? this.request(permission, opts.context, opts.active)
+              opts.active || opts.asUser
+                ? this.request(permission, opts.context, opts.active, opts.asUser)
                 : this.request(permission, opts.context),
             ).pipe(
               switchMap((token) =>

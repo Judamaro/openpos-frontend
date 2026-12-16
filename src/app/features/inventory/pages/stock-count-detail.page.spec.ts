@@ -249,6 +249,32 @@ describe('StockCountDetailPage', () => {
     expect(page.target()?.variantId).toBe('v1');
   });
 
+  it('keeps a refused entry as not sent when the next one is already being entered', async () => {
+    const err = new ApiError({ status: 422, code: 'INVALID_QUANTITY' });
+    const page = setup({ record: () => throwError(() => err) });
+    page.codeText = '7701';
+    page.record();
+    page.codeText = '7702'; // the next scan is being typed
+    await page.settled();
+    expect(page.codeText).toBe('7702');
+    expect(page.entries().notSent).toEqual(['7701']);
+    await page.openSubmit();
+    expect(page.submitOpen()).toBe(false);
+  });
+
+  it('does not submit when a record settled during the wait left an entry to check', async () => {
+    const submit = vi.fn().mockReturnValue(of(count({ status: 'SUBMITTED', version: 3 })));
+    const record = vi.fn().mockReturnValue(throwError(() => new ApiError({ status: 0 })));
+    const page = setup({ submit, record });
+    await page.openSubmit();
+    page.codeText = '7701';
+    page.record();
+    await page.submit();
+    expect(submit).not.toHaveBeenCalled();
+    expect(page.entries().unresolved).toEqual(['7701']);
+    expect(page.submitOpen()).toBe(false);
+  });
+
   it('asks again when the count changed after the submit dialog showed it', async () => {
     const submit = vi.fn().mockReturnValue(of(count({ status: 'SUBMITTED', version: 4 })));
     const get = vi

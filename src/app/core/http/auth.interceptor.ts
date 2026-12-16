@@ -51,9 +51,11 @@ function retryAfterRefresh(
   next: HttpHandlerFn,
   original: HttpErrorResponse,
 ): Observable<never> | ReturnType<HttpHandlerFn> {
+  // Only a failure of the session that started the refresh ends it; a successor's session is left alone.
+  const session = auth.refreshToken();
   return auth.refresh().pipe(
     catchError((e: unknown) => {
-      if (!isTransientError(e)) auth.logoutAndRedirect();
+      if (!isTransientError(e) && auth.refreshToken() === session) auth.logoutAndRedirect();
       return throwError(() => original);
     }),
     switchMap((tokens) =>

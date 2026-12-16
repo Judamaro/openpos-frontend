@@ -2,12 +2,20 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, finalize, shareReplay, tap } from 'rxjs';
+import { Observable, finalize, map, shareReplay, tap } from 'rxjs';
 import { SKIP_AUTH, SKIP_ERROR_TOAST } from '@core/api/api-context';
 import { TerminalStore } from '@core/terminal/terminal.store';
 import { AuthLimits, AuthTokens, AuthUser, MyPermissions } from './auth.models';
 
 const STORAGE_KEY = 'openpos.auth';
+
+/** A refresh answered after the session it was made for was replaced or ended: its result was discarded. */
+export class SessionChangedError extends Error {
+  constructor() {
+    super('The session changed while it was being refreshed');
+    this.name = 'SessionChangedError';
+  }
+}
 
 function readRefreshToken(): string | null {
   try {
@@ -51,6 +59,8 @@ export class AuthStore {
   readonly isAuthenticated = computed(() => !!this.accessToken() || !!this.refreshToken());
 
   private inFlight$: Observable<AuthTokens> | null = null;
+  /** The refresh token the request in flight was made with (the session it belongs to). */
+  private inFlightToken: string | null = null;
 
   /** Stores a login/refresh response. */
   setSession(t: AuthTokens): void {
@@ -88,18 +98,29 @@ export class AuthStore {
     return permissions.length === 0 || permissions.some((p) => this.permissions().has(p));
   }
 
-  /** Single-flight `POST /auth/refresh`: concurrent callers share one request. */
+  /**
+   * Single-flight `POST /auth/refresh`: concurrent callers of the same session share one request. A refresh answered
+   * after the session changed (another sign-in, a logout) does not touch the new session: it fails with
+   * {@link SessionChangedError}.
+   */
   refresh(): Observable<AuthTokens> {
-    if (this.inFlight$) return this.inFlight$;
     const refresh_token = this.refreshToken();
-    const request$ = this.http
+    if (this.inFlight$ && this.inFlightToken === refresh_token) return this.inFlight$;
+    const request$: Observable<AuthTokens> = this.http
       .post<AuthTokens>('/auth/refresh', { refresh_token }, { context: this.noAuthContext() })
       .pipe(
-        tap((t) => this.setSession(t)),
-        finalize(() => (this.inFlight$ = null)),
+        map((t) => {
+          if (this.refreshToken() !== refresh_token) throw new SessionChangedError();
+          this.setSession(t);
+          return t;
+        }),
+        finalize(() => {
+          if (this.inFlight$ === request$) this.inFlight$ = null;
+        }),
         shareReplay({ bufferSize: 1, refCount: false }),
       );
     this.inFlight$ = request$;
+    this.inFlightToken = refresh_token;
     return request$;
   }
 

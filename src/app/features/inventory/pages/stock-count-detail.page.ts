@@ -702,20 +702,37 @@ export class StockCountDetailPage implements OnInit {
     this.storageOk = saveCountEntries(this.id(), e);
   }
 
-  /** The entries as stored (shared with other pages of this count in the tab), or this page's own if storage fails. */
+  /**
+   * The entries as stored (shared with other pages of this count in the tab), so what newer pages saved is kept. If
+   * storage cannot be read, this page's copy; if a write of this page failed, storage may lack what only this page
+   * holds, so both are kept.
+   */
   private storedEntries(): CountEntries {
-    return (this.storageOk && loadCountEntries(this.id())) || this.entries();
+    const stored = loadCountEntries(this.id());
+    if (!stored) return this.entries();
+    if (this.storageOk) return stored;
+    const page = this.entries();
+    const union = (a: string[], b: string[]) => [...new Set([...a, ...b])];
+    return {
+      pending: [
+        ...stored.pending,
+        ...page.pending.filter((p) => !stored.pending.some((s) => s.id === p.id)),
+      ],
+      unresolved: union(stored.unresolved, page.unresolved),
+      notSent: union(stored.notSent, page.notSent),
+    };
   }
 
   /**
    * Applies a change to the stored entries (they are shared with a later page of the same count in this tab, so the
-   * change is made on what is stored, never on this page's copy). A page already left only writes storage. If storage
-   * cannot be written, this page's copy stays the reference, so no warning is lost.
+   * change is made on what is stored, never on this page's copy). This page's copy always follows, so if storage
+   * cannot be written it still holds every warning (see `storedEntries`).
    */
   private updateEntries(fn: (e: CountEntries) => CountEntries): void {
     const next = fn(this.storedEntries());
-    this.storageOk = saveCountEntries(this.id(), next) && this.storageOk;
-    if (!this.gone) this.entries.set(next);
+    // A successful write holds everything this page had (merged above), so storage is the reference again.
+    this.storageOk = saveCountEntries(this.id(), next);
+    this.entries.set(next);
   }
 
   /** Shows what other pages of this count stored meanwhile (an earlier page settles its requests there). */
@@ -875,12 +892,14 @@ export class StockCountDetailPage implements OnInit {
         this.reload();
         return;
       }
-      // Refused: nothing was recorded. A page already left has nowhere to show it, so it must be entered again.
-      settle(this.gone ? { notSent: [label] } : {});
+      // Refused: nothing was recorded. The entry comes back to the form if it is free; otherwise (the page was left,
+      // or the next item is being entered) it is kept as not sent, so review waits until it is entered again.
+      const restore = !this.gone && !this.codeText && !this.target();
+      settle(restore ? {} : { notSent: [label] });
       if (this.gone) return;
       this.entryError.set(apiErrorMessage(this.i18n, e));
-      // The entry comes back as it was (product or code, mode and quantity) if nothing else was typed meanwhile.
-      if (!this.codeText && !this.target()) {
+      // The entry comes back as it was (product or code, mode and quantity).
+      if (restore) {
         if (target) this.target.set(target);
         else this.codeText = item.code ?? '';
         this.mode.set(mode);
@@ -917,6 +936,9 @@ export class StockCountDetailPage implements OnInit {
     this.syncEntries();
     if (this.needsCheck()) return;
     await this.settled();
+    // A record that settled meanwhile may have left an entry to check.
+    this.syncEntries();
+    if (this.needsCheck()) return;
     this.policy.set('IGNORE');
     this.reviewedVersion = this.count()?.version ?? null;
     this.reviewChanged.set(false);
@@ -930,6 +952,12 @@ export class StockCountDetailPage implements OnInit {
     await this.settled();
     const c = this.count();
     if (!c || !this.activeFor(user)) return;
+    // A record that settled meanwhile may have left an entry to check: review waits for it.
+    this.syncEntries();
+    if (this.needsCheck()) {
+      this.submitOpen.set(false);
+      return;
+    }
     if (c.version !== this.reviewedVersion) {
       // The count changed after the dialog showed it: the updated progress is shown and confirmed again.
       this.reviewedVersion = c.version;
@@ -980,6 +1008,7 @@ export class StockCountDetailPage implements OnInit {
           permission: 'inventory.count.approve',
           context: { stock_count_id: c.id, code: c.code },
           active: () => this.activeFor(user),
+          asUser: user,
         }),
       'inventory.counts.posted',
       this.postAttempt,

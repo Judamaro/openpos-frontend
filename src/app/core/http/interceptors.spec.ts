@@ -147,6 +147,39 @@ describe('http interceptors', () => {
     expect((error as ApiError).status).toBe(401);
   });
 
+  it('a refresh answered after another sign-in leaves the new session alone', () => {
+    auth.setSession(tokens('old', 'r1'));
+    let error: unknown;
+    api
+      .put('/stock-counts/k1/lines', {}, { asUser: 'u1', skipErrorToast: true })
+      .subscribe({ error: (e) => (error = e) });
+    ctrl
+      .expectOne('/api/v1/stock-counts/k1/lines')
+      .flush({ status: 401, code: 'TOKEN_STALE' }, { status: 401, statusText: 'x' });
+    const refresh = ctrl.expectOne('/api/v1/auth/refresh');
+    const next = tokens('other', 'r9');
+    auth.setSession({ ...next, user: { ...next.user, id: 'u2' } });
+    refresh.flush(tokens('late', 'r2'));
+    ctrl.expectNone('/api/v1/stock-counts/k1/lines');
+    expect(auth.accessToken()).toBe('other');
+    expect(auth.user()?.id).toBe('u2');
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+    expect((error as ApiError).status).toBe(401);
+  });
+
+  it('a refresh rejected after another sign-in does not log the new user out', () => {
+    auth.setSession(tokens('old', 'r1'));
+    api.get('/a').subscribe({ error: () => undefined });
+    ctrl
+      .expectOne('/api/v1/a')
+      .flush({ status: 401, code: 'TOKEN_STALE' }, { status: 401, statusText: 'x' });
+    const refresh = ctrl.expectOne('/api/v1/auth/refresh');
+    auth.setSession(tokens('other', 'r9'));
+    refresh.flush({ status: 401, code: 'REFRESH_REUSED' }, { status: 401, statusText: 'x' });
+    expect(auth.accessToken()).toBe('other');
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
   it('does not refresh nor log out on 401 OVERRIDE_INVALID (used or expired override token)', () => {
     auth.setSession(tokens('old', 'r1'));
     let error: unknown;
