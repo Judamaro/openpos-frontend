@@ -43,4 +43,17 @@ describe('CollapsiblePanelComponent', () => {
     fixture.detectChanges();
     expect(content.hidden).toBe(true);
   });
+
+  it('moves the focus to the header when it collapses with the focus inside', () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+    document.body.appendChild(fixture.nativeElement);
+    const el: HTMLElement = fixture.nativeElement;
+    el.querySelector<HTMLInputElement>('[data-testid="inner"]')!.focus();
+    fixture.componentInstance.open.set(false); // e.g. the filters were submitted
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(el.querySelector('[data-testid="f-toggle"]'));
+    el.remove();
+  });
 });

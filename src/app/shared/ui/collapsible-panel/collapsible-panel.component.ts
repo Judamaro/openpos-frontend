@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  effect,
+  input,
+  model,
+  viewChild,
+} from '@angular/core';
 
 let nextId = 0;
 
@@ -13,6 +21,7 @@ let nextId = 0;
   template: `
     <section class="panel collapsible" [class.open]="open()">
       <button
+        #toggle
         type="button"
         class="toggle"
         [attr.aria-expanded]="open()"
@@ -34,7 +43,7 @@ let nextId = 0;
           aria-hidden="true"
         ></i>
       </button>
-      <div class="content" [id]="contentId" [hidden]="!open()">
+      <div #content class="content" [id]="contentId" [hidden]="!open()">
         <ng-content />
       </div>
     </section>
@@ -93,4 +102,16 @@ export class CollapsiblePanelComponent {
   readonly open = model(false);
 
   protected readonly contentId = `collapsible-${++nextId}`;
+  private readonly toggle = viewChild.required<ElementRef<HTMLButtonElement>>('toggle');
+  private readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
+
+  constructor() {
+    // Collapsed with the focus inside (e.g. by submitting the filters): it moves to the header, not to the page body.
+    effect(() => {
+      if (this.open()) return;
+      const content = this.content().nativeElement;
+      if (content.contains(content.ownerDocument.activeElement))
+        this.toggle().nativeElement.focus();
+    });
+  }
 }
