@@ -7,6 +7,7 @@ import {
   IDEMPOTENCY_KEY,
   IF_MATCH,
   OVERRIDE_TOKEN,
+  REQUEST_USER,
   SKIP_AUTH,
   SKIP_ERROR_TOAST,
 } from './api-context';
@@ -24,6 +25,8 @@ export interface RequestOptions {
   overrideToken?: string;
   skipErrorToast?: boolean;
   skipAuth?: boolean;
+  /** The user the request is made for: after a 401 it is not replayed if another user signed in meanwhile. */
+  asUser?: string;
   headers?: Record<string, string>;
 }
 
@@ -45,6 +48,7 @@ function buildContext(o: RequestOptions): HttpContext {
   if (o.overrideToken) ctx.set(OVERRIDE_TOKEN, o.overrideToken);
   if (o.skipErrorToast) ctx.set(SKIP_ERROR_TOAST, true);
   if (o.skipAuth) ctx.set(SKIP_AUTH, true);
+  if (o.asUser) ctx.set(REQUEST_USER, o.asUser);
   return ctx;
 }
 

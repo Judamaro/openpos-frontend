@@ -17,9 +17,11 @@ export function insufficientStockItems(e: unknown): InsufficientStockItem[] {
     }));
 }
 
-/** Value and threshold reported by ADJUSTMENT_APPROVAL_REQUIRED, if any. */
+/** Value and threshold reported by ADJUSTMENT_APPROVAL_REQUIRED or COUNT_APPROVAL_REQUIRED, if any. */
 export function approvalInfo(e: unknown): { value: string; threshold: string } | null {
-  if (!isApiError(e) || e.code !== 'ADJUSTMENT_APPROVAL_REQUIRED') return null;
+  if (!isApiError(e)) return null;
+  if (e.code !== 'ADJUSTMENT_APPROVAL_REQUIRED' && e.code !== 'COUNT_APPROVAL_REQUIRED')
+    return null;
   const value = e.extra<string>('value');
   const threshold = e.extra<string>('threshold');
   return value !== undefined && threshold !== undefined

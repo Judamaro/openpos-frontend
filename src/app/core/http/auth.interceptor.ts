@@ -7,7 +7,7 @@ import {
 } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Observable, catchError, switchMap, throwError } from 'rxjs';
-import { SKIP_AUTH } from '@core/api/api-context';
+import { REQUEST_USER, SKIP_AUTH } from '@core/api/api-context';
 import { isTransientError } from '@core/api/problem';
 import { AuthStore } from '@core/auth/auth.store';
 
@@ -34,6 +34,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       if ((err.error as { code?: string } | null)?.code === 'OVERRIDE_INVALID') {
         return throwError(() => err);
       }
+      // Made for a user who is no longer signed in: it is not replayed on the new user's behalf.
+      if (!sameUser(auth, req)) return throwError(() => err);
       if (!auth.refreshToken()) {
         auth.logoutAndRedirect();
         return throwError(() => err);
@@ -54,6 +56,13 @@ function retryAfterRefresh(
       if (!isTransientError(e)) auth.logoutAndRedirect();
       return throwError(() => original);
     }),
-    switchMap((tokens) => next(bearer(req, tokens.access_token))),
+    switchMap((tokens) =>
+      sameUser(auth, req) ? next(bearer(req, tokens.access_token)) : throwError(() => original),
+    ),
   );
+}
+
+function sameUser(auth: AuthStore, req: HttpRequest<unknown>): boolean {
+  const owner = req.context.get(REQUEST_USER);
+  return !owner || auth.user()?.id === owner;
 }

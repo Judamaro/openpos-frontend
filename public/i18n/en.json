@@ -56,6 +56,7 @@
     "catalogImport": "Import",
     "inventoryStock": "Stock",
     "inventoryAdjustments": "Adjustments",
+    "inventoryCounts": "Counts",
     "inventoryInitial": "Initial stock",
     "inventoryAlerts": "Alerts",
     "inventoryDiscrepancies": "Discrepancies",
@@ -259,7 +260,10 @@
     "MODIFIERS_INVALID": "The chosen modifiers do not meet the rules of the product's groups.",
     "LINE_IS_MODIFIER": "A modifier follows its line: change the product line instead.",
     "too_few_options": "The minimum is greater than the number of options.",
-    "invalid_consumption": "The ingredient is not valid."
+    "invalid_consumption": "The ingredient is not valid.",
+    "COUNT_ALREADY_OPEN": "The branch already has a count open or in review.",
+    "COUNT_NOT_EDITABLE": "The count's status does not allow this action.",
+    "COUNT_APPROVAL_REQUIRED": "The count's differences are above the approval threshold."
   },
   "auth": {
     "fields": {
@@ -1458,6 +1462,89 @@
       "subtitle": "Adjustment approval rules.",
       "approvalThreshold": "Value above which an adjustment needs approval",
       "approvalHint": "Compared with the adjustment value (sum of quantity × cost). Users without the approve permission need a supervisor's authorization."
+    },
+    "counts": {
+      "title": "Physical counts",
+      "subtitle": "Stock counts of the branch: count, review and post the adjustment.",
+      "new": "New count",
+      "detail": "Count",
+      "back": "Back to counts",
+      "code": "Code",
+      "date": "Date",
+      "scope": "Scope",
+      "progress": "Counted",
+      "withDifference": "With difference",
+      "allStatuses": "All statuses",
+      "empty": "No counts.",
+      "status": {
+        "OPEN": "Open",
+        "SUBMITTED": "In review",
+        "POSTED": "Posted",
+        "CANCELLED": "Cancelled"
+      },
+      "scopes": {
+        "FULL": "Full",
+        "PARTIAL": "Partial"
+      },
+      "fullHint": "Includes every product with stock in the branch. Products you scan that are not listed are added.",
+      "partialHint": "Includes only the products you pick. Products you scan that are not listed are added.",
+      "products": "Products",
+      "pickProducts": "Pick at least one product.",
+      "note": "Note",
+      "open": "Open count",
+      "cancel": "Cancel count",
+      "submit": "Send to review",
+      "reopen": "Reopen",
+      "post": "Post",
+      "submittedAt": "Submitted",
+      "postedAt": "Posted",
+      "cancelledAt": "Cancelled",
+      "uncounted": "Uncounted products",
+      "uncountedPolicies": {
+        "IGNORE": "Ignore",
+        "ZERO": "Count as 0"
+      },
+      "uncountedHints": {
+        "IGNORE": "Uncounted products are not adjusted.",
+        "ZERO": "Uncounted products are adjusted to 0 (in a full count, only those with stock)."
+      },
+      "record": "Record quantities",
+      "codePlaceholder": "Scan or type a barcode or SKU",
+      "quantity": "Quantity",
+      "mode": "Mode",
+      "modes": {
+        "ADD": "Add",
+        "SET": "Replace"
+      },
+      "recordAction": "Record",
+      "search": "Or search a product",
+      "modeAddHint": "Add: each scan adds the quantity to what was counted.",
+      "modeSetHint": "Replace: the quantity becomes the product's counted total.",
+      "recorded": "{{sku}} {{name}}: counted {{qty}}",
+      "blindHint": "Blind count: expected stock and differences show once it is sent to review.",
+      "differencesOnly": "Only with difference",
+      "expected": "Expected",
+      "counted": "Counted",
+      "difference": "Difference",
+      "editLine": "Correct quantity",
+      "notCounted": "Not counted",
+      "noLines": "This count has no products.",
+      "submitConfirm": "{{counted}} of {{total}} products were counted. Once sent, no more quantities are recorded unless you reopen it.",
+      "submitted": "Count sent to review",
+      "reopened": "Count reopened",
+      "cancelConfirm": "Cancel count {{code}}? Stock does not change.",
+      "cancelled": "Count cancelled",
+      "postConfirm": "Post count {{code}}? The stock of {{lines}} products with a difference will be adjusted.",
+      "posted": "Count posted",
+      "approvalRequired": "The differences are worth {{value}}, above the approval threshold ({{threshold}}). A supervisor must authorize it.",
+      "changed": "The count changed while you were viewing it and was reloaded. Check it and try again.",
+      "invalidQuantity": "Invalid quantity: 0 or more, at most 3 decimals (above 0 when adding).",
+      "recordUnknown": "Could not confirm the record of {{item}}; it was not retried, so it is not counted twice.",
+      "unresolved": "Unconfirmed: {{items}}. Check those quantities in the table (correct them with Replace if needed) before sending to review.",
+      "resolved": "I checked them",
+      "reviewChanged": "The count changed since you opened this dialog. Check the updated progress and confirm again.",
+      "notSent": "Not sent: {{items}}. They were not recorded; scan them again.",
+      "retry": "Retry"
     }
   },
   "cash": {

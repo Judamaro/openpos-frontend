@@ -56,6 +56,7 @@
     "catalogImport": "Importar",
     "inventoryStock": "Existencias",
     "inventoryAdjustments": "Ajustes",
+    "inventoryCounts": "Conteos",
     "inventoryInitial": "Carga inicial",
     "inventoryAlerts": "Alertas",
     "inventoryDiscrepancies": "Discrepancias",
@@ -259,7 +260,10 @@
     "MODIFIERS_INVALID": "Los modificadores elegidos no cumplen las reglas de los grupos del producto.",
     "LINE_IS_MODIFIER": "Un modificador sigue a su línea: cambia la línea del producto.",
     "too_few_options": "El mínimo es mayor que el número de opciones.",
-    "invalid_consumption": "El ingrediente no es válido."
+    "invalid_consumption": "El ingrediente no es válido.",
+    "COUNT_ALREADY_OPEN": "La sucursal ya tiene un conteo abierto o en revisión.",
+    "COUNT_NOT_EDITABLE": "El estado del conteo no permite esta acción.",
+    "COUNT_APPROVAL_REQUIRED": "Las diferencias del conteo superan el umbral de aprobación."
   },
   "auth": {
     "fields": {
@@ -1458,6 +1462,89 @@
       "subtitle": "Reglas de aprobación de ajustes.",
       "approvalThreshold": "Valor desde el cual un ajuste requiere aprobación",
       "approvalHint": "Se compara con el valor del ajuste (suma de cantidad × costo). Quien no tenga el permiso de aprobar necesitará la autorización de un supervisor."
+    },
+    "counts": {
+      "title": "Conteos físicos",
+      "subtitle": "Conteos de inventario de la sucursal: se cuenta, se revisa y se publica el ajuste.",
+      "new": "Nuevo conteo",
+      "detail": "Conteo",
+      "back": "Volver a conteos",
+      "code": "Código",
+      "date": "Fecha",
+      "scope": "Alcance",
+      "progress": "Contados",
+      "withDifference": "Con diferencia",
+      "allStatuses": "Todos los estados",
+      "empty": "No hay conteos.",
+      "status": {
+        "OPEN": "Abierto",
+        "SUBMITTED": "En revisión",
+        "POSTED": "Publicado",
+        "CANCELLED": "Cancelado"
+      },
+      "scopes": {
+        "FULL": "Total",
+        "PARTIAL": "Parcial"
+      },
+      "fullHint": "Incluye todos los productos con existencias en la sucursal. Los que escanees y no estén se agregan.",
+      "partialHint": "Incluye solo los productos que elijas. Los que escanees y no estén se agregan.",
+      "products": "Productos",
+      "pickProducts": "Elige al menos un producto.",
+      "note": "Nota",
+      "open": "Abrir conteo",
+      "cancel": "Cancelar conteo",
+      "submit": "Enviar a revisión",
+      "reopen": "Reabrir",
+      "post": "Publicar",
+      "submittedAt": "Enviado",
+      "postedAt": "Publicado",
+      "cancelledAt": "Cancelado",
+      "uncounted": "Productos sin contar",
+      "uncountedPolicies": {
+        "IGNORE": "Ignorar",
+        "ZERO": "Contar como 0"
+      },
+      "uncountedHints": {
+        "IGNORE": "Los productos sin contar no se ajustan.",
+        "ZERO": "Los productos sin contar se ajustan a 0 (en un conteo total, solo los que tienen existencias)."
+      },
+      "record": "Registrar cantidades",
+      "codePlaceholder": "Escanea o escribe código de barras o SKU",
+      "quantity": "Cantidad",
+      "mode": "Modo",
+      "modes": {
+        "ADD": "Sumar",
+        "SET": "Reemplazar"
+      },
+      "recordAction": "Registrar",
+      "search": "O busca un producto",
+      "modeAddHint": "Sumar: cada escaneo suma la cantidad a lo ya contado.",
+      "modeSetHint": "Reemplazar: la cantidad pasa a ser el total contado del producto.",
+      "recorded": "{{sku}} {{name}}: contado {{qty}}",
+      "blindHint": "Conteo a ciegas: las existencias esperadas y las diferencias se ven al enviarlo a revisión.",
+      "differencesOnly": "Solo con diferencia",
+      "expected": "Esperado",
+      "counted": "Contado",
+      "difference": "Diferencia",
+      "editLine": "Corregir cantidad",
+      "notCounted": "Sin contar",
+      "noLines": "No hay productos en este conteo.",
+      "submitConfirm": "Se contaron {{counted}} de {{total}} productos. Después de enviarlo no se registran más cantidades, salvo que lo reabras.",
+      "submitted": "Conteo enviado a revisión",
+      "reopened": "Conteo reabierto",
+      "cancelConfirm": "¿Cancelar el conteo {{code}}? Las existencias no cambian.",
+      "cancelled": "Conteo cancelado",
+      "postConfirm": "¿Publicar el conteo {{code}}? Se ajustarán las existencias de {{lines}} productos con diferencia.",
+      "posted": "Conteo publicado",
+      "approvalRequired": "Las diferencias valen {{value}} y superan el umbral de aprobación ({{threshold}}). Requiere autorización de un supervisor.",
+      "changed": "El conteo cambió mientras lo veías; se recargó. Revisa y vuelve a intentarlo.",
+      "invalidQuantity": "Cantidad no válida: debe ser 0 o más, con máximo 3 decimales (mayor que 0 al sumar).",
+      "recordUnknown": "No se pudo confirmar el registro de {{item}}; no se reintentó para no contarlo dos veces.",
+      "unresolved": "Sin confirmar: {{items}}. Revisa esas cantidades en la tabla (corrígelas con Reemplazar si hace falta) antes de enviar a revisión.",
+      "resolved": "Ya los revisé",
+      "reviewChanged": "El conteo cambió desde que abriste este diálogo. Revisa el avance actualizado y confirma de nuevo.",
+      "notSent": "No se enviaron: {{items}}. No quedaron registrados; vuelve a escanearlos.",
+      "retry": "Reintentar"
     }
   },
   "cash": {

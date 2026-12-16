@@ -10,6 +10,7 @@ export const OVERRIDE_ERROR_CODES: ReadonlySet<string> = new Set([
   'FORBIDDEN',
   'DISCOUNT_LIMIT_EXCEEDED',
   'ADJUSTMENT_APPROVAL_REQUIRED',
+  'COUNT_APPROVAL_REQUIRED',
   'VOID_AMOUNT_ABOVE_LIMIT',
   'CASH_MOVEMENT_APPROVAL_REQUIRED',
   'DIFFERENCE_APPROVAL_REQUIRED',
@@ -20,6 +21,7 @@ export const OVERRIDE_ERROR_CODES: ReadonlySet<string> = new Set([
 const CODE_PERMISSION: Record<string, string> = {
   DISCOUNT_LIMIT_EXCEEDED: 'sales.discount.apply_above_limit',
   ADJUSTMENT_APPROVAL_REQUIRED: 'inventory.adjust.approve',
+  COUNT_APPROVAL_REQUIRED: 'inventory.count.approve',
   VOID_AMOUNT_ABOVE_LIMIT: 'sales.void',
   CASH_MOVEMENT_APPROVAL_REQUIRED: 'cash.movement.approve',
   DIFFERENCE_APPROVAL_REQUIRED: 'cash.difference.approve',
@@ -31,13 +33,22 @@ export interface WithOverrideOptions {
   permission?: string;
   /** Free-form context stored with the override audit record (e.g. `{ sale_id }`). */
   context?: unknown;
+  /**
+   * Whether the action still belongs on screen (its page is open, its user signed in). When it returns false the
+   * supervisor is not asked and nothing is retried: the original error propagates.
+   */
+  active?: () => boolean;
 }
 
 export interface OverridePrompt {
   permission: string;
   context?: unknown;
+  /** See `WithOverrideOptions.active`: an inactive prompt is never shown nor authorized. */
+  active?: () => boolean;
   resolve: (token: string | null) => void;
 }
+
+const isActive = (p: OverridePrompt) => !p.active || p.active();
 
 interface OverrideTokenResponse {
   override_token: string;
@@ -58,12 +69,32 @@ export class OverrideService {
   private readonly waiting: OverridePrompt[] = [];
 
   /** Opens the dialog; resolves the override token, or `null` when the user cancels. */
-  request(permission: string, context?: unknown): Promise<string | null> {
+  request(permission: string, context?: unknown, active?: () => boolean): Promise<string | null> {
     return new Promise<string | null>((resolve) => {
-      const p: OverridePrompt = { permission, context, resolve };
+      const p: OverridePrompt = { permission, context, active, resolve };
       if (this.prompt()) this.waiting.push(p);
-      else this.prompt.set(p);
+      else this.show(p);
     });
+  }
+
+  /** Shows `p`, or the next waiting prompt still active; inactive ones resolve null (their caller gives up). */
+  private show(p: OverridePrompt | null): void {
+    while (p && !isActive(p)) {
+      p.resolve(null);
+      p = this.waiting.shift() ?? null;
+    }
+    this.prompt.set(p);
+  }
+
+  /**
+   * Called by the dialog before authorizing: if the prompt on screen no longer belongs (its page was left, its user
+   * signed out), it is closed with null and true is returned, so no supervisor credentials are sent for it.
+   */
+  dropInactive(): boolean {
+    const p = this.prompt();
+    if (!p || isActive(p)) return false;
+    this.complete(null);
+    return true;
   }
 
   /** Called by the dialog: `POST /auth/override`. Errors (OVERRIDE_INVALID...) are shown inline by the dialog. */
@@ -87,7 +118,7 @@ export class OverrideService {
   /** Closes the dialog with a token, or null (cancel). */
   complete(token: string | null): void {
     const p = this.prompt();
-    this.prompt.set(this.waiting.shift() ?? null);
+    this.show(this.waiting.shift() ?? null);
     p?.resolve(token);
   }
 
@@ -100,9 +131,16 @@ export class OverrideService {
       catchError((err: unknown) =>
         from(this.permissionToOverride(err, opts)).pipe(
           switchMap((permission) => {
-            if (!permission) return throwError(() => err);
-            return from(this.request(permission, opts.context)).pipe(
-              switchMap((token) => (token ? defer(() => fn(token)) : throwError(() => err))),
+            const active = opts.active ?? (() => true);
+            if (!permission || !active()) return throwError(() => err);
+            return from(
+              opts.active
+                ? this.request(permission, opts.context, opts.active)
+                : this.request(permission, opts.context),
+            ).pipe(
+              switchMap((token) =>
+                token && active() ? defer(() => fn(token)) : throwError(() => err),
+              ),
             );
           }),
         ),

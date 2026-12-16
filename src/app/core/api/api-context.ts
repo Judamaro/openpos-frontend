@@ -11,3 +11,5 @@ export const OVERRIDE_TOKEN = new HttpContextToken<string | null>(() => null);
 export const SKIP_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
 /** When true no `Authorization` header is attached and 401 does not trigger a refresh. */
 export const SKIP_AUTH = new HttpContextToken<boolean>(() => false);
+/** The user the request was made for: after a 401 it is not replayed under another user's session. */
+export const REQUEST_USER = new HttpContextToken<string | null>(() => null);

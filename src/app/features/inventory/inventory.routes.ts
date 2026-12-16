@@ -26,6 +26,17 @@ export const INVENTORY_ROUTES: Routes = [
       import('./pages/adjustment-detail.page').then((m) => m.AdjustmentDetailPage),
   },
   {
+    path: 'counts',
+    canActivate: [permissionGuard('inventory.read')],
+    loadComponent: () => import('./pages/stock-counts.page').then((m) => m.StockCountsPage),
+  },
+  {
+    path: 'counts/:id',
+    canActivate: [permissionGuard('inventory.read')],
+    loadComponent: () =>
+      import('./pages/stock-count-detail.page').then((m) => m.StockCountDetailPage),
+  },
+  {
     path: 'initial-stock',
     canActivate: [permissionGuard('inventory.adjust')],
     loadComponent: () => import('./pages/initial-stock.page').then((m) => m.InitialStockPage),

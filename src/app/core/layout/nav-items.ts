@@ -6,6 +6,7 @@ import {
   lucideChartBar,
   lucideChartColumn,
   lucideChevronDown,
+  lucideClipboardCheck,
   lucideClipboardList,
   lucideCreditCard,
   lucideDatabaseBackup,
@@ -60,6 +61,7 @@ export const NAV_ICONS = {
   lucideChartBar,
   lucideChartColumn,
   lucideChevronDown,
+  lucideClipboardCheck,
   lucideClipboardList,
   lucideCreditCard,
   lucideDatabaseBackup,
@@ -171,6 +173,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
         key: 'nav.inventoryAdjustments',
         icon: 'lucideSlidersHorizontal',
         route: '/inventory/adjustments',
+        permission: 'inventory.read',
+      },
+      {
+        key: 'nav.inventoryCounts',
+        icon: 'lucideClipboardCheck',
+        route: '/inventory/counts',
         permission: 'inventory.read',
       },
       {

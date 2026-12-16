@@ -133,6 +133,20 @@ describe('http interceptors', () => {
     expect(auth.refreshToken()).toBe('r2');
   });
 
+  it('does not replay a 401 for a user who is no longer signed in', () => {
+    auth.setSession(tokens('old', 'r1'));
+    auth.user.set({ id: 'u2' } as never);
+    let error: unknown;
+    api
+      .put('/stock-counts/k1/lines', {}, { asUser: 'u1', skipErrorToast: true })
+      .subscribe({ error: (e) => (error = e) });
+    ctrl
+      .expectOne('/api/v1/stock-counts/k1/lines')
+      .flush({ status: 401, code: 'TOKEN_STALE' }, { status: 401, statusText: 'x' });
+    ctrl.expectNone('/api/v1/auth/refresh');
+    expect((error as ApiError).status).toBe(401);
+  });
+
   it('does not refresh nor log out on 401 OVERRIDE_INVALID (used or expired override token)', () => {
     auth.setSession(tokens('old', 'r1'));
     let error: unknown;
