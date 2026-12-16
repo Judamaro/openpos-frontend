@@ -10,7 +10,7 @@ import { MessageModule } from 'primeng/message';
 import { PasswordModule } from 'primeng/password';
 import { firstValueFrom } from 'rxjs';
 import { isApiError } from '@core/api/problem';
-import { AuthStore } from '@core/auth/auth.store';
+import { AuthStore, SessionChangedError } from '@core/auth/auth.store';
 import { landingUrl } from '@core/auth/landing';
 import { SessionService } from '@core/auth/session.service';
 import { FieldErrorComponent } from '@shared/forms/field-error.component';
@@ -149,9 +149,12 @@ export class ChangePasswordPage {
       life: 4000,
     });
     // The server may have revoked other sessions: refresh to pick up must_change_password=false, else sign in again.
+    const session = this.auth.refreshToken();
     try {
       await firstValueFrom(this.auth.refresh());
-    } catch {
+    } catch (e) {
+      // Another session replaced this one meanwhile: it is not this page's to clear.
+      if (e instanceof SessionChangedError || this.auth.refreshToken() !== session) return;
       this.auth.clearSession();
       await this.router.navigateByUrl(this.session.loginUrl());
       return;

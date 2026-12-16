@@ -641,6 +641,15 @@ export class StockCountDetailPage implements OnInit {
   private gone = false;
   /** Whether the entries could be stored; when not, this page's copy is the only record. */
   private storageOk = true;
+  /**
+   * What this page removed (settled entries, checked warnings) while storage could not be written: storage still
+   * holds them, so they are not brought back when it is merged with this page's copy.
+   */
+  private unsavedRemovals = {
+    pending: new Set<string>(),
+    unresolved: new Set<string>(),
+    notSent: new Set<string>(),
+  };
   /** The version whose progress the submit dialog showed; a change asks the counter to confirm again. */
   private reviewedVersion: number | null = null;
   protected readonly reviewChanged = signal(false);
@@ -693,33 +702,34 @@ export class StockCountDetailPage implements OnInit {
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => (this.gone = true));
     // Entries a previous page left behind are recovered before anything is recorded.
-    this.setEntries(recoverCountEntries(loadCountEntries(this.id()) ?? this.entries()));
+    this.updateEntries(recoverCountEntries);
     this.lines.reset();
-  }
-
-  private setEntries(e: CountEntries): void {
-    this.entries.set(e);
-    this.storageOk = saveCountEntries(this.id(), e);
   }
 
   /**
    * The entries as stored (shared with other pages of this count in the tab), so what newer pages saved is kept. If
    * storage cannot be read, this page's copy; if a write of this page failed, storage may lack what only this page
-   * holds, so both are kept.
+   * holds (additions, a sent marker) and still hold what it removed, so both are combined: additions from either side,
+   * minus what this page removed, and an entry sent on either side counts as sent (it may be applied).
    */
   private storedEntries(): CountEntries {
     const stored = loadCountEntries(this.id());
     if (!stored) return this.entries();
     if (this.storageOk) return stored;
     const page = this.entries();
-    const union = (a: string[], b: string[]) => [...new Set([...a, ...b])];
+    const removed = this.unsavedRemovals;
+    const merge = (a: string[], b: string[], gone: Set<string>) =>
+      [...new Set([...a, ...b])].filter((x) => b.includes(x) || !gone.has(x));
+    const pending = [...page.pending];
+    for (const s of stored.pending) {
+      const i = pending.findIndex((p) => p.id === s.id);
+      if (i >= 0) pending[i] = { ...pending[i], sent: pending[i].sent || s.sent };
+      else if (!removed.pending.has(s.id)) pending.push(s);
+    }
     return {
-      pending: [
-        ...stored.pending,
-        ...page.pending.filter((p) => !stored.pending.some((s) => s.id === p.id)),
-      ],
-      unresolved: union(stored.unresolved, page.unresolved),
-      notSent: union(stored.notSent, page.notSent),
+      pending,
+      unresolved: merge(stored.unresolved, page.unresolved, removed.unresolved),
+      notSent: merge(stored.notSent, page.notSent, removed.notSent),
     };
   }
 
@@ -729,9 +739,22 @@ export class StockCountDetailPage implements OnInit {
    * cannot be written it still holds every warning (see `storedEntries`).
    */
   private updateEntries(fn: (e: CountEntries) => CountEntries): void {
-    const next = fn(this.storedEntries());
+    const base = this.storedEntries();
+    const next = fn(base);
     // A successful write holds everything this page had (merged above), so storage is the reference again.
     this.storageOk = saveCountEntries(this.id(), next);
+    if (this.storageOk) {
+      for (const s of Object.values(this.unsavedRemovals)) s.clear();
+    } else {
+      const track = (gone: Set<string>, before: string[], after: string[]) => {
+        for (const x of before) if (!after.includes(x)) gone.add(x);
+        for (const x of after) gone.delete(x);
+      };
+      const ids = (e: CountEntries) => e.pending.map((p) => p.id);
+      track(this.unsavedRemovals.pending, ids(base), ids(next));
+      track(this.unsavedRemovals.unresolved, base.unresolved, next.unresolved);
+      track(this.unsavedRemovals.notSent, base.notSent, next.notSent);
+    }
     this.entries.set(next);
   }
 

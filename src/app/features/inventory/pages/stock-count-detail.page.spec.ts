@@ -3,11 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTransloco } from '@jsverse/transloco';
 import { MessageService } from 'primeng/api';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { ApiError } from '@core/api/problem';
 import { AuthStore } from '@core/auth/auth.store';
 import { OverrideService } from '@core/override/override.service';
 import { ConfirmService } from '@shared/ui/confirm.service';
+import { loadCountEntries } from '../data/count-entries';
 import { StockCount, StockCountLine } from '../data/models';
 import { StockCountsApi } from '../data/stock-counts.api';
 import { StockCountDetailPage } from './stock-count-detail.page';
@@ -273,6 +274,47 @@ describe('StockCountDetailPage', () => {
     expect(submit).not.toHaveBeenCalled();
     expect(page.entries().unresolved).toEqual(['7701']);
     expect(page.submitOpen()).toBe(false);
+  });
+
+  it('keeps the sent marker and its removals when a storage write failed', async () => {
+    let fail = false;
+    const realSet = Storage.prototype.setItem;
+    const realRemove = Storage.prototype.removeItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, v) {
+      if (fail) throw new Error('quota');
+      realSet.call(this, k, v);
+    });
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, k) {
+      if (fail) throw new Error('quota');
+      realRemove.call(this, k);
+    });
+    const first = new Subject<StockCountLine[]>();
+    const record = vi
+      .fn()
+      .mockReturnValueOnce(first)
+      .mockReturnValue(new Subject<StockCountLine[]>());
+    const page = setup({ record });
+    const tick = () => new Promise((r) => setTimeout(r));
+    page.codeText = 'A1';
+    page.record();
+    fail = true;
+    await tick(); // A1 is sent; its sent marker cannot be stored
+    fail = false;
+    page.codeText = 'B1';
+    page.record();
+    expect(loadCountEntries('k1')?.pending.map((p) => [p.label, p.sent])).toEqual([
+      ['A1', true],
+      ['B1', false],
+    ]);
+    fail = true;
+    first.next([line({ counted_quantity: '1.000' })]);
+    first.complete();
+    await tick(); // A1 settles, but its removal cannot be stored
+    fail = false;
+    page.codeText = 'C1';
+    page.record();
+    expect(loadCountEntries('k1')?.pending.map((p) => p.label)).toEqual(['B1', 'C1']);
+    vi.restoreAllMocks();
   });
 
   it('asks again when the count changed after the submit dialog showed it', async () => {
