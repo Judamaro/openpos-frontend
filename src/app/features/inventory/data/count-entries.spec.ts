@@ -52,18 +52,25 @@ describe('count entries', () => {
     ).toEqual([{ id: 'c', label: '7703' }]);
   });
 
-  it('keeps a labels-only copy for an earlier version and reads back what it wrote there', () => {
-    saveCountEntries('k1', { pending: [], unresolved: [{ id: 'a', label: '7701' }], notSent: [] });
-    const legacy = JSON.parse(sessionStorage.getItem('openpos.inventory.count.k1') ?? '{}');
-    expect(legacy.unresolved).toEqual(['7701']);
-    // A rolled-back version adds a warning there; moving forward again keeps both.
-    sessionStorage.setItem(
-      'openpos.inventory.count.k1',
-      JSON.stringify({ ...legacy, notSent: ['7702'] }),
-    );
+  it('stores labels an earlier version reads, and takes its changes as the reference', () => {
+    saveCountEntries('k1', {
+      pending: [],
+      unresolved: [{ id: 'a', label: '7701' }],
+      notSent: [{ id: 'b', label: '7702' }],
+    });
+    const k = 'openpos.inventory.count.k1';
+    const stored = JSON.parse(sessionStorage.getItem(k) ?? '{}');
+    expect(stored.unresolved).toEqual(['7701']);
+    expect(stored.notSent).toEqual(['7702']);
+    expect(loadCountEntries('k1')?.unresolved).toEqual([{ id: 'a', label: '7701' }]);
+    // A rolled-back version acknowledges 7702 and rewrites the key without the ids: that stays cleared.
+    sessionStorage.setItem(k, JSON.stringify({ pending: [], unresolved: ['7701'], notSent: [] }));
     const e = loadCountEntries('k1')!;
-    expect(e.unresolved).toEqual([{ id: 'a', label: '7701' }]);
-    expect(e.notSent.map((w) => w.label)).toEqual(['7702']);
+    expect(e.unresolved.map((w) => w.label)).toEqual(['7701']);
+    expect(e.notSent).toEqual([]);
+    // It acknowledges everything and removes the key: nothing comes back.
+    sessionStorage.removeItem(k);
+    expect(loadCountEntries('k1')).toEqual({ pending: [], unresolved: [], notSent: [] });
   });
 
   it('ignores a malformed stored value', () => {

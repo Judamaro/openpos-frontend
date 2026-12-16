@@ -55,6 +55,12 @@ export class AuthStore {
   readonly registerId = signal<string | null>(null);
   readonly mustChangePassword = signal(false);
 
+  /**
+   * Which sign-in the state belongs to: it changes on each sign-in and sign-out, not when a refresh rotates the
+   * tokens of the same session. A request is never replayed for a session other than the one that sent it.
+   */
+  readonly session = signal(0);
+
   /** True when there is an access token, or a refresh token that can obtain one. */
   readonly isAuthenticated = computed(() => !!this.accessToken() || !!this.refreshToken());
 
@@ -62,8 +68,14 @@ export class AuthStore {
   /** The refresh token the request in flight was made with (the session it belongs to). */
   private inFlightToken: string | null = null;
 
-  /** Stores a login/refresh response. */
+  /** Stores a sign-in response: a new session. */
   setSession(t: AuthTokens): void {
+    this.session.update((n) => n + 1);
+    this.applyTokens(t);
+  }
+
+  /** Stores the tokens and claims of a sign-in or a refresh. */
+  private applyTokens(t: AuthTokens): void {
     this.accessToken.set(t.access_token);
     this.refreshToken.set(t.refresh_token);
     writeRefreshToken(t.refresh_token);
@@ -77,6 +89,7 @@ export class AuthStore {
   }
 
   clearSession(): void {
+    this.session.update((n) => n + 1);
     this.accessToken.set(null);
     this.refreshToken.set(null);
     writeRefreshToken(null);
@@ -111,7 +124,7 @@ export class AuthStore {
       .pipe(
         map((t) => {
           if (this.refreshToken() !== refresh_token) throw new SessionChangedError();
-          this.setSession(t);
+          this.applyTokens(t);
           return t;
         }),
         finalize(() => {

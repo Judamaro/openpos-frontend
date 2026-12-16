@@ -167,6 +167,22 @@ describe('http interceptors', () => {
     expect((error as ApiError).status).toBe(401);
   });
 
+  it('does not replay an unbound request under a session signed in after it was sent', () => {
+    auth.setSession(tokens('old', 'r1'));
+    let error: unknown;
+    api.post('/inventory/adjustments', {}, { skipErrorToast: true }).subscribe({
+      error: (e) => (error = e),
+    });
+    auth.setSession(tokens('other', 'r9')); // the next cashier signs in before the answer
+    ctrl
+      .expectOne('/api/v1/inventory/adjustments')
+      .flush({ status: 401, code: 'TOKEN_STALE' }, { status: 401, statusText: 'x' });
+    ctrl.expectNone('/api/v1/auth/refresh');
+    ctrl.expectNone('/api/v1/inventory/adjustments');
+    expect((error as ApiError).status).toBe(401);
+    expect(auth.accessToken()).toBe('other');
+  });
+
   it('a refresh rejected after another sign-in does not log the new user out', () => {
     auth.setSession(tokens('old', 'r1'));
     api.get('/a').subscribe({ error: () => undefined });

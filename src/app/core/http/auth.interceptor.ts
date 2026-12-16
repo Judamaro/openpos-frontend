@@ -25,6 +25,8 @@ const bearer = (req: HttpRequest<unknown>, token: string | null) =>
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthStore);
   if (req.context.get(SKIP_AUTH) || isPublic(req.url)) return next(req);
+  // The session the request is sent for: after a 401 it is only replayed while that session is still signed in.
+  const session = auth.session();
 
   return next(bearer(req, auth.accessToken())).pipe(
     catchError((err: unknown) => {
@@ -34,13 +36,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       if ((err.error as { code?: string } | null)?.code === 'OVERRIDE_INVALID') {
         return throwError(() => err);
       }
-      // Made for a user who is no longer signed in: it is not replayed on the new user's behalf.
-      if (!sameUser(auth, req)) return throwError(() => err);
+      // Sent for a session (or user) that is no longer signed in: it is not replayed on the new one's behalf.
+      if (auth.session() !== session || !sameUser(auth, req)) return throwError(() => err);
       if (!auth.refreshToken()) {
         auth.logoutAndRedirect();
         return throwError(() => err);
       }
-      return retryAfterRefresh(auth, req, next, err);
+      return retryAfterRefresh(auth, req, next, err, session);
     }),
   );
 };
@@ -50,16 +52,19 @@ function retryAfterRefresh(
   req: HttpRequest<unknown>,
   next: HttpHandlerFn,
   original: HttpErrorResponse,
+  sentFor: number,
 ): Observable<never> | ReturnType<HttpHandlerFn> {
   // Only a failure of the session that started the refresh ends it; a successor's session is left alone.
-  const session = auth.refreshToken();
+  const refreshing = auth.refreshToken();
   return auth.refresh().pipe(
     catchError((e: unknown) => {
-      if (!isTransientError(e) && auth.refreshToken() === session) auth.logoutAndRedirect();
+      if (!isTransientError(e) && auth.refreshToken() === refreshing) auth.logoutAndRedirect();
       return throwError(() => original);
     }),
     switchMap((tokens) =>
-      sameUser(auth, req) ? next(bearer(req, tokens.access_token)) : throwError(() => original),
+      auth.session() === sentFor && sameUser(auth, req)
+        ? next(bearer(req, tokens.access_token))
+        : throwError(() => original),
     ),
   );
 }
