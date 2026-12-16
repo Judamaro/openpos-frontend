@@ -138,6 +138,17 @@ describe('withOverride', () => {
     expect(service.prompt()).toBeNull();
   });
 
+  it('binds the supervisor exchange to the user the action was made for', async () => {
+    api.post.mockReturnValue(of({ override_token: 'abc', expires_at: 'x' }));
+    void service.request('inventory.count.approve', undefined, () => true, 'u1');
+    await firstValueFrom(service.authorize('boss', '1234'));
+    expect(api.post).toHaveBeenCalledWith('/auth/override', expect.anything(), {
+      skipErrorToast: true,
+      asUser: 'u1',
+    });
+    service.complete(null);
+  });
+
   it('keeps a fallback sensitive list in sync with the backend', () => {
     expect(FALLBACK_SENSITIVE_PERMISSIONS.size).toBe(22);
     expect(FALLBACK_SENSITIVE_PERMISSIONS.has('sales.void')).toBe(true);

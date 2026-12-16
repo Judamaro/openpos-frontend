@@ -3,11 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTransloco } from '@jsverse/transloco';
 import { MessageService } from 'primeng/api';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { ApiError } from '@core/api/problem';
 import { AuthStore } from '@core/auth/auth.store';
 import { OverrideService } from '@core/override/override.service';
 import { ConfirmService } from '@shared/ui/confirm.service';
+import { loadCountEntries } from '../data/count-entries';
 import { StockCount, StockCountLine } from '../data/models';
 import { StockCountsApi } from '../data/stock-counts.api';
 import { StockCountDetailPage } from './stock-count-detail.page';
@@ -63,7 +64,10 @@ interface View {
   submitOpen: () => boolean;
   reviewChanged: () => boolean;
   resolveUnknown: () => void;
-  entries: () => { unresolved: string[]; notSent: string[] };
+  entries: () => {
+    unresolved: { id: string; label: string }[];
+    notSent: { id: string; label: string }[];
+  };
   edit: (l: StockCountLine) => void;
   mode: () => string;
   target: () => { variantId: string } | null;
@@ -76,6 +80,7 @@ interface View {
 }
 
 let user: { id: string } | null = { id: 'u1' };
+const labels = (w: { label: string }[]) => w.map((x) => x.label);
 
 function setup(api: Partial<Record<keyof StockCountsApi, unknown>>, canApprove = false) {
   TestBed.configureTestingModule({
@@ -120,7 +125,11 @@ describe('StockCountDetailPage', () => {
       }),
     );
     const page = setup({});
-    expect(page.entries()).toEqual({ pending: [], unresolved: ['7701'], notSent: ['7702'] });
+    expect(page.entries()).toEqual({
+      pending: [],
+      unresolved: [{ id: 'a', label: '7701' }],
+      notSent: [{ id: 'b', label: '7702' }],
+    });
     await page.openSubmit();
     expect(page.submitOpen()).toBe(false);
   });
@@ -163,20 +172,62 @@ describe('StockCountDetailPage', () => {
     next.componentRef.setInput('id', 'k1');
     next.detectChanges();
     const page = next.componentInstance as unknown as View;
-    expect(page.entries().unresolved).toEqual(['7701']);
+    expect(labels(page.entries().unresolved)).toEqual(['7701']);
     page.codeText = '7702';
     page.record();
     await new Promise((r) => setTimeout(r));
     answer();
     await new Promise((r) => setTimeout(r));
-    const stored = JSON.parse(sessionStorage.getItem('openpos.inventory.count.k1') ?? '{}');
+    const stored = loadCountEntries('k1')!;
     expect(stored.pending.map((p: { label: string }) => p.label)).toEqual(['7702']);
-    expect(stored.unresolved).toEqual(['7701']);
-    expect(stored.notSent).toEqual(['7701']); // refused after the page was left: entered again
-    // The warning on screen predates that refusal: the page shows it before letting the count go to review.
+    // Refused after the page was left, but the new page already told the counter to check it: that stays.
+    expect(labels(stored.unresolved)).toEqual(['7701']);
+    expect(labels(stored.notSent)).toEqual([]);
+    // The count does not go to review until the counter checks it.
     await page.openSubmit();
     expect(page.submitOpen()).toBe(false);
-    expect(page.entries().notSent).toEqual(['7701']);
+    expect(labels(page.entries().unresolved)).toEqual(['7701']);
+  });
+
+  it('turns the rescan a newer page assumed into a check once the old page learns it was recorded', async () => {
+    let fail = false;
+    const realSet = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, v) {
+      if (fail) throw new Error('quota');
+      realSet.call(this, k, v);
+    });
+    const answer = new Subject<StockCountLine[]>();
+    const old = TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideTransloco({ config: { availableLangs: ['es'], defaultLang: 'es', prodMode: true } }),
+        MessageService,
+        { provide: StockCountsApi, useValue: { get: () => of(count()), record: () => answer } },
+        { provide: AuthStore, useValue: { hasPermission: () => true, user: () => user } },
+        { provide: ConfirmService, useValue: { ask: () => Promise.resolve(true) } },
+        { provide: OverrideService, useValue: { run: (fn: () => Observable<unknown>) => fn() } },
+      ],
+    }).createComponent(StockCountDetailPage);
+    old.componentRef.setInput('id', 'k1');
+    old.detectChanges();
+    const first = old.componentInstance as unknown as View;
+    first.codeText = '7701';
+    first.record();
+    fail = true;
+    await new Promise((r) => setTimeout(r)); // sent, but the sent marker is not stored
+    fail = false;
+    old.destroy();
+    const next = TestBed.createComponent(StockCountDetailPage);
+    next.componentRef.setInput('id', 'k1');
+    next.detectChanges();
+    const page = next.componentInstance as unknown as View;
+    expect(labels(page.entries().notSent)).toEqual(['7701']); // what storage said
+    answer.next([line({ counted_quantity: '1.000' })]);
+    answer.complete();
+    await new Promise((r) => setTimeout(r));
+    expect(loadCountEntries('k1')?.notSent).toEqual([]); // recorded: no rescan asked
+    expect(labels(loadCountEntries('k1')!.unresolved)).toEqual(['7701']); // the counter checks the table
+    vi.restoreAllMocks();
   });
 
   it('does not send a queued entry once another user signed in', async () => {
@@ -203,7 +254,7 @@ describe('StockCountDetailPage', () => {
     release();
     await page.settled();
     expect(record).toHaveBeenCalledTimes(1);
-    expect(page.entries().notSent).toEqual(['7702']);
+    expect(labels(page.entries().notSent)).toEqual(['7702']);
   });
 
   it('records a scanned code with ADD 1 and shows the counted line', async () => {
@@ -227,7 +278,7 @@ describe('StockCountDetailPage', () => {
     page.record();
     await page.settled();
     expect(page.codeText).toBe('');
-    expect(page.entries().unresolved).toEqual(['7701']);
+    expect(labels(page.entries().unresolved)).toEqual(['7701']);
     expect(get).toHaveBeenCalledTimes(2); // the table is read again
     await page.openSubmit();
     expect(page.submitOpen()).toBe(false);
@@ -247,6 +298,73 @@ describe('StockCountDetailPage', () => {
     expect(page.mode()).toBe('SET');
     expect(page.quantityText).toBe('2.500');
     expect(page.target()?.variantId).toBe('v1');
+  });
+
+  it('keeps a refused entry as not sent when the next one is already being entered', async () => {
+    const err = new ApiError({ status: 422, code: 'INVALID_QUANTITY' });
+    const page = setup({ record: () => throwError(() => err) });
+    page.codeText = '7701';
+    page.record();
+    page.codeText = '7702'; // the next scan is being typed
+    await page.settled();
+    expect(page.codeText).toBe('7702');
+    expect(labels(page.entries().notSent)).toEqual(['7701']);
+    await page.openSubmit();
+    expect(page.submitOpen()).toBe(false);
+  });
+
+  it('does not submit when a record settled during the wait left an entry to check', async () => {
+    const submit = vi.fn().mockReturnValue(of(count({ status: 'SUBMITTED', version: 3 })));
+    const record = vi.fn().mockReturnValue(throwError(() => new ApiError({ status: 0 })));
+    const page = setup({ submit, record });
+    await page.openSubmit();
+    page.codeText = '7701';
+    page.record();
+    await page.submit();
+    expect(submit).not.toHaveBeenCalled();
+    expect(labels(page.entries().unresolved)).toEqual(['7701']);
+    expect(page.submitOpen()).toBe(false);
+  });
+
+  it('keeps the sent marker and its removals when a storage write failed', async () => {
+    let fail = false;
+    const realSet = Storage.prototype.setItem;
+    const realRemove = Storage.prototype.removeItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, v) {
+      if (fail) throw new Error('quota');
+      realSet.call(this, k, v);
+    });
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, k) {
+      if (fail) throw new Error('quota');
+      realRemove.call(this, k);
+    });
+    const first = new Subject<StockCountLine[]>();
+    const record = vi
+      .fn()
+      .mockReturnValueOnce(first)
+      .mockReturnValue(new Subject<StockCountLine[]>());
+    const page = setup({ record });
+    const tick = () => new Promise((r) => setTimeout(r));
+    page.codeText = 'A1';
+    page.record();
+    fail = true;
+    await tick(); // A1 is sent; its sent marker cannot be stored
+    fail = false;
+    page.codeText = 'B1';
+    page.record();
+    expect(loadCountEntries('k1')?.pending.map((p) => [p.label, p.sent])).toEqual([
+      ['A1', true],
+      ['B1', false],
+    ]);
+    fail = true;
+    first.next([line({ counted_quantity: '1.000' })]);
+    first.complete();
+    await tick(); // A1 settles, but its removal cannot be stored
+    fail = false;
+    page.codeText = 'C1';
+    page.record();
+    expect(loadCountEntries('k1')?.pending.map((p) => p.label)).toEqual(['B1', 'C1']);
+    vi.restoreAllMocks();
   });
 
   it('asks again when the count changed after the submit dialog showed it', async () => {

@@ -119,7 +119,8 @@ export class SessionService {
    * (a later request refreshes it); only a rejected token ends the session.
    */
   async restore(): Promise<void> {
-    if (!this.auth.refreshToken()) return;
+    const session = this.auth.refreshToken();
+    if (!session) return;
     for (let attempt = 0; ; attempt++) {
       try {
         await firstValueFrom(this.auth.refresh());
@@ -130,7 +131,8 @@ export class SessionService {
           await new Promise((r) => setTimeout(r, wait * 1000));
           continue;
         }
-        if (!isTransientError(e)) this.auth.clearSession();
+        // A session that replaced this one meanwhile is kept.
+        if (!isTransientError(e) && this.auth.refreshToken() === session) this.auth.clearSession();
         return;
       }
     }
