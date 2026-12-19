@@ -7,7 +7,7 @@ import { DEFAULT_SCANNER_CONFIG, ScannerConfig, ScannerDetector } from '../data/
 /**
  * - `on`: scans are emitted.
  * - `guard`: a dialog is open. The Enter of a scan never submits it nor presses its focused button; a numeric field gets
- *   back what it held, while a text field (customer search, reference) keeps the scanned text.
+ *   back what it held, while a text field of the dialog (customer search, reference) keeps the scanned text.
  * - `off`: keys are ignored (no open cash session, or a supervisor is identifying).
  */
 export type ScannerMode = 'on' | 'guard' | 'off';
@@ -55,7 +55,9 @@ export class ScannerService implements OnDestroy {
     const field = this.before;
     this.before = null;
     if (this.mode === 'guard') {
-      if (field && !isNumeric(field.el)) return; // a document or a voucher scanned into its own field
+      // A document or a voucher scanned into its own field. While the dialog is still opening the focus is in the page
+      // behind it: that field takes nothing.
+      if (field?.el.closest('[role="dialog"]') && !isNumeric(field.el)) return;
       this.putBack(field);
       this.rejected$.next(code);
       return;
@@ -120,7 +122,7 @@ export class ScannerService implements OnDestroy {
     if (!field || field.el.value === field.value) return;
     field.el.value = field.value;
     field.el.dispatchEvent(new Event('input', { bubbles: true }));
-    if (this.mode === 'guard') field.el.select(); // typing again replaces it, as when the field got the focus
+    if (this.mode === 'guard' && field.el.closest('[role="dialog"]')) field.el.select(); // typing again replaces it, as when the field got the focus
   }
 }
 

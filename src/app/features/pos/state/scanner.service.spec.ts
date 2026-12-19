@@ -105,8 +105,24 @@ describe('ScannerService', () => {
       expect(rejected).toHaveLength(1);
     });
 
+    const inDialog = (el: HTMLInputElement) => {
+      const dialog = document.createElement('div');
+      dialog.setAttribute('role', 'dialog');
+      document.body.appendChild(dialog);
+      dialog.appendChild(el);
+      el.focus();
+      return el;
+    };
+
+    it('a scan while the dialog is still opening does not stay in the search box behind it', () => {
+      const el = field(null, 'coca');
+      scan('7702004003508');
+      expect(el.value).toBe('coca');
+      expect(rejected).toEqual(['7702004003508']);
+    });
+
     it('a text field keeps what was scanned into it, without submitting', () => {
-      const el = field(null, '');
+      const el = inDialog(field(null, ''));
       expect(scan('1020304050').defaultPrevented).toBe(true);
       expect(el.value).toBe('1020304050');
       expect(rejected).toEqual([]);
