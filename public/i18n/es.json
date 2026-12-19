@@ -1806,7 +1806,8 @@
     "totals": {
       "subtotal": "Subtotal",
       "discount": "Descuentos",
-      "total": "Total"
+      "total": "Total",
+      "includes": "Incluye {{tax}}"
     },
     "discount": {
       "lineTitle": "Descuento de la línea",
@@ -1878,7 +1879,9 @@
       "newSale": "Nueva venta",
       "printFailed": "No se pudo imprimir el ticket",
       "printInBrowser": "Imprimir con el navegador",
-      "layawayTitle": "Separado registrado"
+      "layawayTitle": "Separado registrado",
+      "partTitle": "Cuenta {{part}} de {{total}} cobrada",
+      "nextPart": "Cobrar la cuenta {{part}}"
     },
     "park": {
       "open": "Aparcar",
@@ -2009,7 +2012,8 @@
     "layaway": "SEPARADO",
     "layawayPaid": "Pagado",
     "layawayBalance": "SALDO",
-    "layawayExpires": "Vence"
+    "layawayExpires": "Vence",
+    "includes": "Incluye {{tax}} (base {{base}})"
   },
   "printing": {
     "direct": {

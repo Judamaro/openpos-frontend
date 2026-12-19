@@ -462,6 +462,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
       #ticket
       [(visible)]="receiptOpen"
       [sale]="store.completed()"
+      [split]="store.splitInfo()"
       [autoPrint]="autoPrint()"
       (newSale)="newSale()"
     />

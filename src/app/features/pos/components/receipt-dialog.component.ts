@@ -44,7 +44,7 @@ import { isZero } from '@shared/util/decimal';
       [closeOnEscape]="false"
       [focusOnShow]="false"
       (onShow)="focusButton('done')"
-      [header]="title() | transloco"
+      [header]="title() | transloco: part()"
       [style]="{ width: '26rem' }"
       [breakpoints]="breakpoints"
       data-testid="receipt-dialog"
@@ -92,8 +92,12 @@ import { isZero } from '@shared/util/decimal';
           />
           <p-button
             type="button"
-            [icon]="doneIcon()"
-            [label]="doneLabel() | transloco"
+            [icon]="nextPart() ? 'pi pi-arrow-right' : doneIcon()"
+            [label]="
+              nextPart()
+                ? ('pos.receipt.nextPart' | transloco: { part: nextPart() })
+                : (doneLabel() | transloco)
+            "
             [loading]="leaving()"
             data-testid="receipt-new-sale"
             data-focus="done"
@@ -140,6 +144,8 @@ export class ReceiptDialogComponent {
   /** The action that closes the dialog: "Nueva venta" at the till, "Cerrar" for a layaway paid from its list. */
   readonly doneLabel = input('pos.receipt.newSale');
   readonly doneIcon = input('pi pi-plus');
+  /** The sale is a bill of a split (POS-05): which one, and of how many. */
+  readonly split = input<{ part: number; total: number } | null>(null);
   readonly newSale = output<void>();
 
   protected readonly breakpoints = DIALOG_BREAKPOINTS;
@@ -150,9 +156,16 @@ export class ReceiptDialogComponent {
   protected readonly directFailed = signal(false);
   protected readonly isZero = isZero;
   /** The receipt of a deposit or of a payment that leaves a balance is not a completed sale. */
-  protected readonly title = computed(() =>
-    this.sale()?.status === 'PARTIALLY_PAID' ? 'pos.receipt.layawayTitle' : 'pos.receipt.title',
-  );
+  protected readonly title = computed(() => {
+    if (this.sale()?.status === 'PARTIALLY_PAID') return 'pos.receipt.layawayTitle';
+    return this.split() ? 'pos.receipt.partTitle' : 'pos.receipt.title';
+  });
+  protected readonly part = computed(() => this.split() ?? {});
+  /** The bill that comes up when this receipt closes; null after the last one. */
+  protected readonly nextPart = computed(() => {
+    const s = this.split();
+    return s && s.part < s.total ? s.part + 1 : null;
+  });
   /** The ticket asked for with the sale has not been printed yet. */
   private readonly printPending = signal(false);
   /** Whether the cashier may move on without losing a ticket: nothing is being printed nor failed to print. */

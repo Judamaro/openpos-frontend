@@ -17,7 +17,8 @@ import { TagModule } from 'primeng/tag';
 import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { QtyPipe } from '@shared/pipes/qty.pipe';
 import { groupModifierLines } from '@shared/sales/modifier-lines';
-import { SaleLine } from '@shared/sales/sale.models';
+import { SaleLine, TaxBreakdownEntry } from '@shared/sales/sale.models';
+import { grossTotal, lineAmount, taxLabel } from '@shared/sales/sale-totals';
 import { fromBig, isZero, toBig } from '@shared/util/decimal';
 import { PosStore } from '../state/pos.store';
 
@@ -62,11 +63,13 @@ export function stepQuantity(
                 >
                   {{ l.name }}
                 </button>
-                <strong class="line__total" data-testid="line-total">{{ l.total | money }}</strong>
+                <strong class="line__total" data-testid="line-total">{{
+                  amountOf(l) | money
+                }}</strong>
               </div>
               <div class="line__sub">
                 <span class="muted">
-                  {{ l.unit_price | money }}
+                  {{ l.unit_price | money }}{{ l.sell_by === 'WEIGHT' ? ' / ' + l.uom : '' }}
                   @if (l.unit_price_overridden) {
                     <p-tag severity="warn" [value]="'pos.cart.manualPrice' | transloco" />
                   }
@@ -98,8 +101,8 @@ export function stepQuantity(
                   @for (m of mods; track m.id) {
                     <li class="mod">
                       <span>+ {{ m.name }}</span>
-                      @if (!zero(m.total)) {
-                        <span class="muted">{{ m.total | money }}</span>
+                      @if (!zero(m.gross_amount)) {
+                        <span class="muted">{{ amountOf(m) | money }}</span>
                       }
                     </li>
                   }
@@ -181,7 +184,7 @@ export function stepQuantity(
         <dl class="totals" data-testid="cart-totals">
           <div>
             <dt>{{ 'pos.totals.subtotal' | transloco }}</dt>
-            <dd data-testid="total-subtotal">{{ s.subtotal | money }}</dd>
+            <dd data-testid="total-subtotal">{{ gross() | money }}</dd>
           </div>
           @if (hasDiscount()) {
             <div>
@@ -189,16 +192,28 @@ export function stepQuantity(
               <dd data-testid="total-discount">-{{ s.discount_total | money }}</dd>
             </div>
           }
-          @for (t of s.tax_breakdown; track $index) {
-            <div class="muted">
-              <dt>{{ t.name }} {{ pct(t.rate) }}</dt>
-              <dd>{{ t.tax_amount | money }}</dd>
-            </div>
+          @if (!s.prices_include_tax) {
+            @for (t of s.tax_breakdown; track $index) {
+              <div class="muted">
+                <dt>{{ taxOf(t) }}</dt>
+                <dd>{{ t.tax_amount | money }}</dd>
+              </div>
+            }
           }
           <div class="grand">
             <dt>{{ 'pos.totals.total' | transloco }}</dt>
             <dd data-testid="total-total">{{ s.total | money }}</dd>
           </div>
+          @if (s.prices_include_tax) {
+            @for (t of s.tax_breakdown; track $index) {
+              <div class="muted" data-testid="total-included-tax">
+                <dt>
+                  {{ 'pos.totals.includes' | transloco: { tax: taxOf(t) } }}
+                </dt>
+                <dd>{{ t.tax_amount | money }}</dd>
+              </div>
+            }
+          }
         </dl>
         <div class="doc-discount">
           @if (s.document_discount; as d) {
@@ -476,13 +491,21 @@ export class CartComponent {
     return isZero(v);
   }
 
+  protected readonly amountOf = lineAmount;
+
+  /** The products before any discount: less the discounts (and plus the taxes not in the prices) it is the total. */
+  protected readonly gross = computed(() => {
+    const s = this.store.sale();
+    return s ? grossTotal(s, s.prices_include_tax) : '0';
+  });
+
   protected readonly hasDiscount = computed(() => {
     const s = this.store.sale();
     return !!s && !isZero(s.discount_total);
   });
 
-  protected pct(rate: string): string {
-    return `${Number(toBig(rate).times(100).toFixed(2))}%`;
+  protected taxOf(t: TaxBreakdownEntry): string {
+    return taxLabel(t.name, t.rate, t.type === 'FIXED_PER_UNIT');
   }
 
   /** What is missing to charge this line, as far as was known when it was added: 'none', or the units there are. */

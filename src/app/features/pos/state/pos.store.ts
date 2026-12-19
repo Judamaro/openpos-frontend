@@ -20,6 +20,7 @@ import {
   StartLayawayRequest,
   UpdateLineRequest,
 } from '@shared/sales/sale.models';
+import { grossTotal } from '@shared/sales/sale-totals';
 import { SalesApi } from '@shared/sales/sales.api';
 import { SubmitAttempt, isOutcomeUnknown } from '@shared/util/submit-attempt';
 import { fromBig, toBig, toFixedDecimal } from '@shared/util/decimal';
@@ -137,10 +138,10 @@ export class PosStore {
   readonly lastError = signal<unknown>(null);
   /** The parts of a split bill (POS-05), in order; empty when no split is in progress. */
   readonly splitParts = signal<string[]>(readStoredSplit());
-  /** Which part of the split is on screen (1-based) and how many there are, or null. */
+  /** Which part of the split is on screen, or was just charged (1-based), and how many there are; or null. */
   readonly splitInfo = computed(() => {
     const ids = this.splitParts();
-    const i = ids.indexOf(this.sale()?.id ?? '');
+    const i = ids.indexOf((this.sale() ?? this.completed())?.id ?? '');
     return i < 0 ? null : { part: i + 1, total: ids.length };
   });
   /** A split has bills still to charge (on screen or not): no other split starts until it ends. */
@@ -631,7 +632,7 @@ export class PosStore {
               permission: 'sales.discount.apply_above_limit',
               context: { sale_id: s.id },
               detail: this.i18n.translate('override.detail.saleDiscount', {
-                subtotal: this.money(s.subtotal, s),
+                subtotal: this.money(grossTotal(s, s.prices_include_tax), s),
                 discount: this.discountText(body, s),
               }),
             },

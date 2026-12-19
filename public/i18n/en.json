@@ -1806,7 +1806,8 @@
     "totals": {
       "subtotal": "Subtotal",
       "discount": "Discounts",
-      "total": "Total"
+      "total": "Total",
+      "includes": "Includes {{tax}}"
     },
     "discount": {
       "lineTitle": "Line discount",
@@ -1878,7 +1879,9 @@
       "newSale": "New sale",
       "printFailed": "The receipt could not be printed",
       "printInBrowser": "Print with the browser",
-      "layawayTitle": "Layaway recorded"
+      "layawayTitle": "Layaway recorded",
+      "partTitle": "Bill {{part}} of {{total}} paid",
+      "nextPart": "Charge bill {{part}}"
     },
     "park": {
       "open": "Park",
@@ -2009,7 +2012,8 @@
     "layaway": "LAYAWAY",
     "layawayPaid": "Paid",
     "layawayBalance": "BALANCE",
-    "layawayExpires": "Expires"
+    "layawayExpires": "Expires",
+    "includes": "Includes {{tax}} (base {{base}})"
   },
   "printing": {
     "direct": {

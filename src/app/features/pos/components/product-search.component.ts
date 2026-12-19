@@ -131,7 +131,12 @@ const BROWSE_PAGE = 60;
               <span class="card__name">{{ v.display_name }}</span>
               <span class="card__sku">{{ v.sku }}</span>
               <span class="card__row">
-                <strong class="card__price">{{ v.price | money }}</strong>
+                <span>
+                  <strong class="card__price">{{ v.price | money }}</strong>
+                  @if (v.sell_by === 'WEIGHT') {
+                    <span class="card__unit">/ {{ v.uom }}</span>
+                  }
+                </span>
                 @if (v.track_stock && v.stock_available !== null) {
                   <p-tag
                     [severity]="lowStock(v) ? 'danger' : 'secondary'"
@@ -235,6 +240,10 @@ const BROWSE_PAGE = 60;
       display: flex;
       justify-content: center;
       padding: 0.5rem 0;
+    }
+    .card__unit {
+      margin-left: 0.25rem;
+      color: var(--p-text-muted-color);
     }
     .card__price {
       font-variant-numeric: tabular-nums;

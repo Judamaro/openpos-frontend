@@ -419,6 +419,8 @@ test.describe('pos', () => {
     await page.getByTestId('override-submit').click();
 
     await expect(page.getByTestId('discount-value')).toBeHidden({ timeout: 15_000 });
+    // The figures add up as people read them: 5.000 - 1.000 = 4.000.
+    await expect(page.getByTestId('total-subtotal')).toContainText('5.000');
     await expect(page.getByTestId('total-discount')).toContainText('1.000');
     await expect(page.getByTestId('total-total')).toContainText('4.000');
   });
@@ -471,6 +473,10 @@ test.describe('pos', () => {
       await expect(page.getByTestId('checkout-confirm').locator('button')).toBeEnabled();
       await page.getByTestId('checkout-confirm').click();
       await expect(page.getByTestId('receipt-new-sale')).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole('dialog', { name: `Cuenta ${part} de 2 cobrada` })).toBeVisible();
+      await expect(page.getByTestId('receipt-new-sale')).toContainText(
+        part === 1 ? 'Cobrar la cuenta 2' : 'Nueva venta',
+      );
       await page.getByTestId('receipt-new-sale').click();
       await expect(page.getByTestId('receipt-new-sale')).toBeHidden();
     }

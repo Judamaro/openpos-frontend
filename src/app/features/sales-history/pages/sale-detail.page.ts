@@ -21,6 +21,7 @@ import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { QtyPipe } from '@shared/pipes/qty.pipe';
 import { ReceiptComponent } from '@shared/sales/receipt/receipt.component';
 import { ReceiptDocument, Sale, VoidReason } from '@shared/sales/sale.models';
+import { grossTotal, lineAmount } from '@shared/sales/sale-totals';
 import { SalesApi } from '@shared/sales/sales.api';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
 import { StatusTagComponent } from '@shared/ui/status-tag/status-tag.component';
@@ -229,7 +230,7 @@ import { VoidDialogComponent } from '../components/void-dialog.component';
                       <td class="num">
                         {{ l.discount ? (l.discount.amount | money) : '—' }}
                       </td>
-                      <td class="num">{{ l.total | money }}</td>
+                      <td class="num">{{ lineAmount(l) | money }}</td>
                     </tr>
                   }
                 </tbody>
@@ -241,7 +242,9 @@ import { VoidDialogComponent } from '../components/void-dialog.component';
             <dl>
               <div>
                 <dt>{{ 'receipt.subtotal' | transloco }}</dt>
-                <dd>{{ s.subtotal | money }}</dd>
+                <dd data-testid="sale-subtotal">
+                  {{ grossTotal(s, s.prices_include_tax) | money }}
+                </dd>
               </div>
               @if (!isZero(s.discount_total)) {
                 <div>
@@ -254,11 +257,25 @@ import { VoidDialogComponent } from '../components/void-dialog.component';
                   <dd>-{{ s.discount_total | money }}</dd>
                 </div>
               }
-              @for (t of s.tax_breakdown; track t.name + t.rate) {
-                <div>
-                  <dt>{{ t.name }}</dt>
-                  <dd>{{ t.tax_amount | money }}</dd>
-                </div>
+              @if (!s.prices_include_tax) {
+                @for (t of s.tax_breakdown; track t.name + t.rate) {
+                  <div>
+                    <dt>{{ t.name }}</dt>
+                    <dd>{{ t.tax_amount | money }}</dd>
+                  </div>
+                }
+              }
+              <div class="grand">
+                <dt>{{ 'receipt.total' | transloco }}</dt>
+                <dd data-testid="sale-total">{{ s.total | money }}</dd>
+              </div>
+              @if (s.prices_include_tax) {
+                @for (t of s.tax_breakdown; track t.name + t.rate) {
+                  <div>
+                    <dt>{{ 'pos.totals.includes' | transloco: { tax: t.name } }}</dt>
+                    <dd>{{ t.tax_amount | money }}</dd>
+                  </div>
+                }
               }
               @if (!isZero(s.rounding_adjustment)) {
                 <div>
@@ -266,10 +283,6 @@ import { VoidDialogComponent } from '../components/void-dialog.component';
                   <dd>{{ s.rounding_adjustment | money }}</dd>
                 </div>
               }
-              <div class="grand">
-                <dt>{{ 'receipt.total' | transloco }}</dt>
-                <dd data-testid="sale-total">{{ s.total | money }}</dd>
-              </div>
             </dl>
           </section>
 
@@ -443,6 +456,8 @@ export class SaleDetailPage implements OnInit {
   protected readonly reprintVisible = signal(false);
   protected readonly reprinting = signal(false);
   protected readonly justVoided = signal(false);
+  protected readonly grossTotal = grossTotal;
+  protected readonly lineAmount = lineAmount;
   protected readonly isZero = isZero;
 
   protected readonly canOpenCustomer = computed(() => this.auth.hasPermission('customers.read'));
