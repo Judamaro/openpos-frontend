@@ -280,6 +280,28 @@ test.describe('pos', () => {
     }
   });
 
+  test('on a phone the header fits and its actions are in a menu, with their names', async () => {
+    const desktop = page.viewportSize()!;
+    await page.setViewportSize({ width: 360, height: 800 });
+    const menu = page.getByTestId('pos-menu').locator('button');
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await menu.click();
+    await expect(page.getByRole('menuitem', { name: 'Caja' })).toBeInViewport({ ratio: 1 });
+    await page.getByRole('menuitem', { name: 'Aparcadas' }).click();
+    await expect(page.getByTestId('parked-dialog').getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // Splitting: every bill of every line is on screen, and so are the buttons.
+    await menu.click();
+    await page.getByRole('menuitem', { name: 'Dividir' }).click();
+    await expect(page.getByTestId('split-qty-1').first()).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('split-submit')).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.setViewportSize(desktop);
+  });
+
   test('a removed line can be put back', async () => {
     const line = page.getByTestId(`cart-line-${SKU}`);
     await line.getByTestId('line-remove').click();

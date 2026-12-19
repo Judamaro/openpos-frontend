@@ -44,7 +44,7 @@ import { PosStore } from '../state/pos.store';
       [(visible)]="visible"
       [modal]="true"
       [header]="'pos.split.title' | transloco"
-      [style]="{ width: '52rem' }"
+      [style]="{ width: '52rem', maxWidth: '100vw' }"
       [breakpoints]="breakpoints"
       [closable]="!saving()"
       [closeOnEscape]="!saving()"
@@ -113,7 +113,7 @@ import { PosStore } from '../state/pos.store';
                     </span>
                   </th>
                   @for (p of partIndexes(); track p) {
-                    <td class="num">
+                    <td class="num" [attr.data-label]="'pos.split.part' | transloco: { n: p + 1 }">
                       <input
                         class="qty"
                         inputmode="decimal"
@@ -229,6 +229,55 @@ import { PosStore } from '../state/pos.store';
       display: flex;
       justify-content: flex-end;
       gap: 0.5rem;
+    }
+    /* On phones the buttons stay in sight while the rest scrolls. */
+    @media (pointer: coarse) {
+      .qty {
+        min-height: 2.75rem;
+      }
+    }
+    @media (max-width: 767px) {
+      /* One block per product, with its bills below: nothing to scroll sideways. */
+      .scroll {
+        max-height: none;
+      }
+      .grid thead {
+        display: none;
+      }
+      .grid,
+      .grid tbody {
+        display: block;
+      }
+      .grid tr {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+        border-bottom: 1px solid var(--p-content-border-color);
+      }
+      .grid th[scope='row'] {
+        grid-column: 1 / -1;
+      }
+      .grid th,
+      .grid td {
+        border: 0;
+      }
+      .grid td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+      .grid td::before {
+        content: attr(data-label);
+      }
+      .actions {
+        --pad: var(--p-dialog-content-padding-bottom, var(--p-overlay-modal-padding));
+        position: sticky;
+        bottom: calc(-1 * var(--pad)); /* over the padding of the dialog, too */
+        z-index: 1;
+        margin-bottom: calc(-1 * var(--pad));
+        padding-block: 0.75rem var(--pad);
+        background: var(--p-dialog-background);
+      }
     }
   `,
 })

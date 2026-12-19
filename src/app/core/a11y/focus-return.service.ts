@@ -41,7 +41,7 @@ export class FocusReturnService implements OnDestroy {
   }
 
   private inOverlay(el: HTMLElement): boolean {
-    return !!el.closest('.p-dialog-mask, .p-drawer-mask, .p-dialog, .p-drawer');
+    return !!el.closest('.p-dialog-mask, .p-drawer-mask, .p-dialog, .p-drawer, .p-menu-overlay');
   }
 
   private isMask(n: Node): boolean {

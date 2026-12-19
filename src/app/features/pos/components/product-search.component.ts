@@ -39,7 +39,7 @@ import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { QtyPipe } from '@shared/pipes/qty.pipe';
 import { CategoryTreeSelectComponent } from '@shared/ui/category-tree-select/category-tree-select.component';
 import { browseCatalog } from '../data/catalog-browse';
-import { arrowTarget } from './list-keys';
+import { arrowTarget, hasFinePointer } from './list-keys';
 import { PosCategory, PosVariant } from '../data/models';
 import { PosApi } from '../data/pos.api';
 
@@ -75,7 +75,7 @@ const BROWSE_PAGE = 60;
           type="search"
           autocomplete="off"
           class="w-full"
-          [placeholder]="'pos.search.placeholder' | transloco"
+          [placeholder]="('pos.search.placeholder' | transloco) + (keyboard ? ' (F2)' : '')"
           [attr.aria-label]="'pos.search.placeholder' | transloco"
           [ngModel]="query()"
           (ngModelChange)="query.set($event)"
@@ -246,6 +246,7 @@ export class ProductSearchComponent implements OnInit {
 
   readonly pick = output<PosVariant>();
 
+  protected readonly keyboard = hasFinePointer();
   protected readonly query = signal('');
   protected readonly categoryId = signal<string | null>(null);
   protected readonly categories = signal<PosCategory[]>([]);

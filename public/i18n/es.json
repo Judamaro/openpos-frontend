@@ -1725,7 +1725,7 @@
       "cart": "Carrito"
     },
     "search": {
-      "placeholder": "Buscar producto por nombre o SKU (F2)",
+      "placeholder": "Buscar producto por nombre o SKU",
       "category": "Categoría",
       "none": "Sin resultados.",
       "hint": "Escribe para buscar o escanea un código de barras.",
@@ -1916,7 +1916,8 @@
       "add": "Agregar",
       "productChanged": "El código {{code}} ahora corresponde a otro producto: no se agregó. Escanéalo de nuevo.",
       "extrasPrice": "Extras por unidad"
-    }
+    },
+    "menu": "Menú"
   },
   "receipt": {
     "title": "Ticket de venta",

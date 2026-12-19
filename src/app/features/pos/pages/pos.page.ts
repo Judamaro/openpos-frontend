@@ -13,11 +13,12 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { MessageService } from 'primeng/api';
+import { MenuItem, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { MenuModule } from 'primeng/menu';
 import { MessageModule } from 'primeng/message';
 import { ToastModule } from 'primeng/toast';
 import { FocusReturnService } from '@core/a11y/focus-return.service';
@@ -75,6 +76,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
     RouterLink,
     TranslocoPipe,
     ButtonModule,
+    MenuModule,
     MessageModule,
     ToastModule,
     MoneyPipe,
@@ -124,6 +126,16 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
         />
       }
       <span class="spacer"></span>
+      <p-button
+        class="top__menu"
+        icon="pi pi-bars"
+        [label]="'pos.menu' | transloco"
+        severity="secondary"
+        [text]="true"
+        aria-haspopup="menu"
+        data-testid="pos-menu"
+        (onClick)="menu.toggle($event)"
+      />
       @if (cash.hasOpenSession() && !unboundSession() && !cash.takenByOther()) {
         <p-button
           icon="pi pi-clone"
@@ -176,6 +188,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
         <p-button
           icon="pi pi-times"
           [label]="'pos.discard' | transloco"
+          styleClass="top__btn"
           severity="secondary"
           [text]="true"
           size="small"
@@ -205,6 +218,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
       }
       <app-theme-toggle />
     </header>
+    <p-menu #menu [popup]="true" [model]="menuItems()" appendTo="self" />
 
     @if (!cash.loaded()) {
       <p class="center">{{ 'common.loading' | transloco }}</p>
@@ -275,7 +289,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
             styleClass="pay"
             icon="pi pi-check-circle"
             size="large"
-            [label]="('pos.pay' | transloco) + ' · F12'"
+            [label]="('pos.pay' | transloco) + (keyboard ? ' · F12' : '')"
             [disabled]="!canPay()"
             data-testid="pos-pay"
             (onClick)="pay()"
@@ -419,6 +433,22 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
       background: var(--p-content-background);
       border-bottom: 1px solid var(--p-content-border-color);
     }
+    .top > * {
+      flex: none;
+    }
+    .top .top__title {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .top .spacer {
+      flex: 1;
+    }
+    .top__menu {
+      display: none;
+    }
     .top__title {
       margin: 0;
       font-size: 1.05rem;
@@ -556,11 +586,35 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
         color: var(--p-primary-color);
         box-shadow: inset 0 3px 0 var(--p-primary-color);
       }
-      .top__link-text {
+      /* Its actions are in the menu, with their names. */
+      .top__menu {
+        display: block;
+      }
+      .top__link,
+      :host ::ng-deep .top__btn {
         display: none;
       }
-      :host ::ng-deep .top__btn .p-button-label {
+    }
+    /* An open session goes without saying here: without one there is a notice instead of the till. */
+    @media (max-width: 479px) {
+      .top app-status-tag {
         display: none;
+      }
+    }
+    /* Fingers: nothing smaller than 44 px, in the page or in its dialogs (they render inside it). */
+    @media (pointer: coarse) {
+      :host ::ng-deep :is(.p-button, .p-togglebutton) {
+        min-width: 2.75rem;
+        min-height: 2.75rem;
+      }
+      :host ::ng-deep :is(.p-inputtext, .p-select, .p-treeselect, .p-menu-item-link) {
+        min-height: 2.75rem;
+      }
+      :host ::ng-deep :is(.p-select, .p-treeselect) {
+        align-items: center;
+      }
+      .top__link {
+        min-height: 2.75rem;
       }
     }
   `,
@@ -577,6 +631,7 @@ export class PosPage implements OnInit, OnDestroy {
   private readonly business = inject(BusinessSettingsStore);
   private readonly toast = inject(MessageService);
   private readonly i18n = inject(TranslocoService);
+  private readonly lang = toSignal(this.i18n.selectTranslation());
   private readonly doc = inject(DOCUMENT);
   private readonly focusReturn = inject(FocusReturnService);
   private readonly overrides = inject(OverrideService);
@@ -585,6 +640,8 @@ export class PosPage implements OnInit, OnDestroy {
   private readonly ticket = viewChild.required<ReceiptDialogComponent>('ticket');
   private readonly layawayTicket = viewChild.required<ReceiptDialogComponent>('layawayTicket');
 
+  /** Key names are shown only where there is likely a keyboard. */
+  protected readonly keyboard = hasFinePointer();
   protected readonly tab = signal<'catalog' | 'cart'>('catalog');
   protected readonly customerOpen = signal(false);
   protected readonly lineOpen = signal(false);
@@ -650,6 +707,47 @@ export class PosPage implements OnInit, OnDestroy {
   protected readonly canDiscard = computed(
     () => !!this.store.sale() || !!this.store.pendingCustomer(),
   );
+  /** The header on narrow screens: the same actions, named. */
+  protected readonly menuItems = computed<MenuItem[]>(() => {
+    this.lang();
+    const t = (key: string) => this.i18n.translate(key);
+    const item = (id: string, label: string, icon: string, run: () => void, disabled = false) => ({
+      automationId: `pos-menu-${id}`,
+      label: t(label),
+      icon: `pi ${icon}`,
+      disabled,
+      command: run,
+    });
+    const items: MenuItem[] = [];
+    if (this.cash.hasOpenSession()) {
+      if (!this.unboundSession() && !this.cash.takenByOther())
+        items.push(
+          item(
+            'split',
+            'pos.split.open',
+            'pi-clone',
+            () => this.splitOpen.set(true),
+            !this.canSplit(),
+          ),
+          item('park', 'pos.park.open', 'pi-pause', () => this.parkOpen.set(true), !this.canPark()),
+          item('parked', 'pos.parked.open', 'pi-list', () => this.parkedOpen.set(true)),
+          item('layaways', 'pos.layaways.open', 'pi-bookmark', () => this.layawaysOpen.set(true)),
+        );
+      items.push(
+        item('discard', 'pos.discard', 'pi-times', () => void this.discard(), !this.canDiscard()),
+        { separator: true },
+      );
+    }
+    items.push({
+      automationId: 'pos-menu-cash',
+      label: t('nav.cash'),
+      icon: 'pi pi-wallet',
+      routerLink: '/cash',
+    });
+    if (this.auth.hasPermission('reports.dashboard.read'))
+      items.push({ label: t('nav.dashboard'), icon: 'pi pi-home', routerLink: '/dashboard' });
+    return items;
+  });
   private readonly receiptShown = computed(() => this.receiptOpen() || this.layawayReceiptOpen());
   /** A dialog that takes the keyboard for itself (the receipt does not: the next scan starts the next sale). */
   private readonly inputDialogOpen = computed(

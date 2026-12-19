@@ -1725,7 +1725,7 @@
       "cart": "Cart"
     },
     "search": {
-      "placeholder": "Search product by name or SKU (F2)",
+      "placeholder": "Search product by name or SKU",
       "category": "Category",
       "none": "No results.",
       "hint": "Type to search or scan a barcode.",
@@ -1916,7 +1916,8 @@
       "add": "Add",
       "productChanged": "Code {{code}} now belongs to another product: it was not added. Scan it again.",
       "extrasPrice": "Extras per unit"
-    }
+    },
+    "menu": "Menu"
   },
   "receipt": {
     "title": "Sale receipt",

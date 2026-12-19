@@ -405,6 +405,17 @@ export function stepQuantity(
       align-items: center;
       gap: 0.5rem;
     }
+    @media (pointer: coarse) {
+      kbd {
+        display: none;
+      }
+      .customer {
+        min-height: 2.75rem;
+      }
+      .line__actions {
+        gap: 0;
+      }
+    }
   `,
 })
 export class CartComponent {

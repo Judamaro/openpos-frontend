@@ -468,7 +468,7 @@ export type CheckoutMode = 'sale' | 'layaway';
     }
     .card-fields {
       display: grid;
-      grid-template-columns: 2fr 1fr;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
       gap: 0.5rem;
     }
     .err {
@@ -507,6 +507,29 @@ export type CheckoutMode = 'sale' | 'layaway';
       display: flex;
       justify-content: flex-end;
       gap: 0.5rem;
+    }
+    @media (pointer: coarse) {
+      .print,
+      .unlikely {
+        min-height: 2.75rem;
+      }
+    }
+    @media (max-width: 479px) {
+      .card-fields {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    /* On phones the buttons stay in sight while the rest scrolls. */
+    @media (max-width: 767px) {
+      .actions {
+        --pad: var(--p-dialog-content-padding-bottom, var(--p-overlay-modal-padding));
+        position: sticky;
+        bottom: calc(-1 * var(--pad)); /* over the padding of the dialog, too */
+        z-index: 1;
+        margin-bottom: calc(-1 * var(--pad));
+        padding-block: 0.75rem var(--pad);
+        background: var(--p-dialog-background);
+      }
     }
   `,
 })
