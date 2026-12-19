@@ -20,7 +20,7 @@ import {
 } from '@shared/sales/sale.models';
 import { SalesApi } from '@shared/sales/sales.api';
 import { SubmitAttempt, isOutcomeUnknown } from '@shared/util/submit-attempt';
-import { toFixedDecimal } from '@shared/util/decimal';
+import { fromBig, toBig, toFixedDecimal } from '@shared/util/decimal';
 import { CustomerSearchResult } from '@shared/customers/customer.models';
 import { hasModifiers } from '@shared/catalog/modifiers';
 import { PosVariant } from '../data/models';
@@ -118,7 +118,7 @@ export class PosStore {
   /** Sale just completed (or a layaway just started): the page shows its receipt until "Nueva venta". */
   readonly completed = signal<Sale | null>(null);
   readonly selectedLineId = signal<string | null>(null);
-  /** The line the last product went to, also when it only raised its quantity (a new object each time). */
+  /** The line last added to or stepped, also when only its quantity changed (a new object each time). */
   readonly lastAdded = signal<{ lineId: string } | null>(null);
   readonly pending = signal(0);
   /** Last error of a mutation (dialogs that show errors inline read it). */
@@ -458,6 +458,22 @@ export class PosStore {
     if (!q) return false;
     if (Number(q) <= 0) return this.removeLine(line);
     return !!(await this.patchLine(line, { quantity: q }));
+  }
+
+  /**
+   * One unit more or less of a UNIT line, from the quantity it has when its turn comes: quick presses add up. It never
+   * goes below one; removing the line is a decision of its own.
+   */
+  async stepLine(line: SaleLine, dir: 1 | -1): Promise<boolean> {
+    const sale = await this.mutate(async (s) => {
+      const current = s.lines.find((l) => l.id === line.id);
+      if (!current) return s;
+      const quantity = fromBig(toBig(current.quantity).plus(dir), 3);
+      if (Number(quantity) <= 0) return s;
+      return firstValueFrom(this.sales.updateLine(s.id, line.id, s.version, { quantity }));
+    });
+    if (sale?.lines.some((l) => l.id === line.id)) this.lastAdded.set({ lineId: line.id });
+    return !!sale;
   }
 
   async setPrice(line: SaleLine, unitPrice: string, opts: { inline?: boolean } = {}) {

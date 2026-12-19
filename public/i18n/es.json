@@ -1770,7 +1770,8 @@
       },
       "updating": "Actualizando…",
       "removed": "Se quitó {{name}}",
-      "undo": "Deshacer"
+      "undo": "Deshacer",
+      "announce": "{{name}}: {{quantity}}. Total {{total}}"
     },
     "totals": {
       "subtotal": "Subtotal",

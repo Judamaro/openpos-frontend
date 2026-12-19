@@ -52,6 +52,7 @@ import { PosStore } from '../state/pos.store';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p-dialog
+      [closeAriaLabel]="'common.close' | transloco"
       [(visible)]="visible"
       [modal]="true"
       [header]="(line() ? 'pos.discount.lineTitle' : 'pos.discount.docTitle') | transloco"

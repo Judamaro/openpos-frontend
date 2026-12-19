@@ -30,6 +30,35 @@ describe('FocusReturnService', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('notices a mask rendered inside its component, and uses the fallback when the opener is disabled', async () => {
+    const opener = document.createElement('button');
+    const host = document.createElement('p-dialog');
+    document.body.append(opener, host);
+    const service = TestBed.inject(FocusReturnService);
+    service.fallback = vi.fn();
+    const openAndClose = async () => {
+      opener.focus();
+      const mask = document.createElement('div');
+      mask.className = 'p-dialog-mask';
+      const inner = document.createElement('button');
+      mask.appendChild(inner);
+      host.appendChild(mask);
+      inner.focus();
+      opener.disabled = disabled;
+      mask.remove();
+      await flush();
+    };
+
+    let disabled = false;
+    await openAndClose();
+    expect(document.activeElement).toBe(opener);
+    expect(service.fallback).not.toHaveBeenCalled();
+
+    disabled = true;
+    await openAndClose();
+    expect(service.fallback).toHaveBeenCalledOnce();
+  });
+
   it('does not steal focus when the user already moved it elsewhere', async () => {
     const opener = document.createElement('button');
     const other = document.createElement('button');

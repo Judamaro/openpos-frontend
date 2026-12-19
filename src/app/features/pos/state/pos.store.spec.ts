@@ -675,6 +675,26 @@ describe('PosStore', () => {
       unit_price_overridden: false,
     } as SaleLine;
 
+    it('quick steps add up from the quantity of their turn, and never remove the line', async () => {
+      const line = (quantity: string) => ({ ...removed, quantity }) as SaleLine;
+      sales['addLine'].mockReturnValue(of(sale({ version: 2, lines: [line('1.000')] })));
+      sales['updateLine'].mockImplementation((...a: unknown[]) =>
+        of(
+          sale({
+            version: (a[2] as number) + 1,
+            lines: [line((a[3] as { quantity: string }).quantity)],
+          }),
+        ),
+      );
+      await store.addVariant(variant);
+      const shown = store.lines()[0];
+      await Promise.all([store.stepLine(shown, 1), store.stepLine(shown, 1)]);
+      expect(store.lines()[0].quantity).toBe('3.000');
+      await Promise.all([1, 2, 3].map(() => store.stepLine(shown, -1)));
+      expect(store.lines()[0].quantity).toBe('1.000');
+      expect(sales['updateLine']).toHaveBeenCalledTimes(4);
+    });
+
     it('adds a removed line back with its quantity and modifiers', async () => {
       await store.addVariant(variant);
       await store.restoreLine(

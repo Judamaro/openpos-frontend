@@ -37,6 +37,7 @@ const PARKED_PAGE = 50;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p-dialog
+      [closeAriaLabel]="'common.close' | transloco"
       [(visible)]="visible"
       [modal]="true"
       [header]="'pos.parked.title' | transloco"

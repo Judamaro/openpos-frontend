@@ -27,6 +27,7 @@ import { quantityProblem } from './line-edit-dialog.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p-dialog
+      [closeAriaLabel]="'common.close' | transloco"
       [(visible)]="visible"
       [modal]="true"
       [header]="variant()?.display_name ?? ''"

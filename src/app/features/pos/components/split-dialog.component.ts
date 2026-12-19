@@ -40,6 +40,7 @@ import { PosStore } from '../state/pos.store';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p-dialog
+      [closeAriaLabel]="'common.close' | transloco"
       [(visible)]="visible"
       [modal]="true"
       [header]="'pos.split.title' | transloco"
@@ -205,7 +206,10 @@ import { PosStore } from '../state/pos.store';
       text-align: right;
     }
     .grid tr.bad th[scope='row'] {
-      box-shadow: inset 3px 0 0 var(--p-red-500, #ef4444);
+      background: color-mix(in srgb, var(--p-red-500) 12%, transparent);
+    }
+    .grid tr.bad .muted {
+      color: var(--p-text-color);
     }
     .qty {
       width: 4.5rem;
@@ -218,7 +222,7 @@ import { PosStore } from '../state/pos.store';
       font: inherit;
     }
     .error-text {
-      color: var(--p-red-500, #ef4444);
+      color: var(--app-danger-text);
       margin: 0;
     }
     .actions {

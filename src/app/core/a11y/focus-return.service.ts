@@ -2,7 +2,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, OnDestroy, inject } from '@angular/core';
 
-/** Class of the modal masks PrimeNG appends to `<body>` (dialogs, confirm dialogs, drawers). */
+/** Class of PrimeNG's modal masks (dialogs, confirm dialogs, drawers); they stay inside their component, not in `<body>`. */
 export const OVERLAY_MASK = /(^|\s)p-(dialog|drawer)-mask(\s|$)/;
 
 /**
@@ -15,6 +15,11 @@ export const OVERLAY_MASK = /(^|\s)p-(dialog|drawer)-mask(\s|$)/;
 export class FocusReturnService implements OnDestroy {
   private readonly doc = inject(DOCUMENT);
   private lastOutside: HTMLElement | null = null;
+  /**
+   * Where the focus goes when there is nothing to return it to (the opener is gone or disabled). Set by a page that has
+   * a natural resting place for it, and cleared when it is left.
+   */
+  fallback: (() => void) | null = null;
   private observer: MutationObserver | null = null;
 
   private readonly onFocusIn = (e: FocusEvent): void => {
@@ -26,7 +31,7 @@ export class FocusReturnService implements OnDestroy {
     this.doc.addEventListener('focusin', this.onFocusIn);
     if (typeof MutationObserver !== 'undefined') {
       this.observer = new MutationObserver((records) => this.onMutations(records));
-      this.observer.observe(this.doc.body, { childList: true });
+      this.observer.observe(this.doc.body, { childList: true, subtree: true });
     }
   }
 
@@ -50,6 +55,8 @@ export class FocusReturnService implements OnDestroy {
     const active = this.doc.activeElement;
     const lost = !active || active === this.doc.body;
     const target = this.lastOutside;
-    if (lost && target && target.isConnected && !target.hasAttribute('disabled')) target.focus();
+    if (!lost) return;
+    if (target && target.isConnected && !target.hasAttribute('disabled')) target.focus();
+    else this.fallback?.();
   }
 }

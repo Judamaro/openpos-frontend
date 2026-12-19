@@ -239,6 +239,47 @@ test.describe('pos', () => {
     await expect(line.getByTestId('line-qty')).toHaveText('2', { timeout: 15_000 });
   });
 
+  test('sells with the keyboard alone: SKU + Enter, + and -, F12 + amount + Enter', async () => {
+    const line = page.getByTestId(`cart-line-${SKU}`);
+    const search = page.getByTestId('pos-search');
+    await expect(search).toBeFocused();
+    await page.keyboard.press('+');
+    await expect(line.getByTestId('line-qty')).toHaveText('3', { timeout: 15_000 });
+    await expect(search).toHaveValue('');
+    await page.keyboard.type(SKU, { delay: 70 });
+    await page.keyboard.press('Enter');
+    await expect(line.getByTestId('line-qty')).toHaveText('4', { timeout: 15_000 });
+    await expect(search).toBeFocused();
+
+    // F2 and F12 in a row: the search box must not take the focus back from the checkout.
+    await page.keyboard.press('F2');
+    await page.keyboard.press('F12');
+    const amount = page.getByTestId('checkout-amount-0').locator('input');
+    await expect(amount).toBeFocused();
+    await page.keyboard.type('50000', { delay: 70 });
+    await expect(page.getByTestId('checkout-change')).toContainText('30.000');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('receipt-change-big')).toContainText('30.000', {
+      timeout: 20_000,
+    });
+    await page.getByTestId('receipt-new-sale').click();
+    await expect(search).toBeFocused();
+
+    // Back to two units on one line for the next tests.
+    await scan(page, BARCODE);
+    await scan(page, BARCODE);
+    await expect(line.getByTestId('line-qty')).toHaveText('2', { timeout: 15_000 });
+  });
+
+  test('every dialog of the page names its close button', async () => {
+    for (const opener of ['cart-customer', 'pos-split', 'pos-park', 'pos-parked', 'pos-layaways']) {
+      await page.getByTestId(opener).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).first().waitFor();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+  });
+
   test('a removed line can be put back', async () => {
     const line = page.getByTestId(`cart-line-${SKU}`);
     await line.getByTestId('line-remove').click();

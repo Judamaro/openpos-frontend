@@ -23,6 +23,7 @@ import { OverrideService } from './override.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p-dialog
+      [closeAriaLabel]="'common.close' | transloco"
       [visible]="open()"
       (visibleChange)="!$event && cancel()"
       [modal]="true"

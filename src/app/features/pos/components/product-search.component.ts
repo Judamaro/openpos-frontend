@@ -4,12 +4,16 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   inject,
+  linkedSignal,
   output,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -35,6 +39,7 @@ import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { QtyPipe } from '@shared/pipes/qty.pipe';
 import { CategoryTreeSelectComponent } from '@shared/ui/category-tree-select/category-tree-select.component';
 import { browseCatalog } from '../data/catalog-browse';
+import { arrowTarget } from './list-keys';
 import { PosCategory, PosVariant } from '../data/models';
 import { PosApi } from '../data/pos.api';
 
@@ -74,6 +79,8 @@ const BROWSE_PAGE = 60;
           [attr.aria-label]="'pos.search.placeholder' | transloco"
           [ngModel]="query()"
           (ngModelChange)="query.set($event)"
+          (keydown.enter)="onEnter($event)"
+          (keydown.arrowdown)="$event.preventDefault(); focusCard(active())"
           data-testid="pos-search"
         />
       </p-iconfield>
@@ -107,11 +114,15 @@ const BROWSE_PAGE = 60;
       <p class="hint" data-testid="pos-search-empty">{{ emptyKey() | transloco }}</p>
     } @else {
       <ul class="grid" data-testid="pos-results">
-        @for (v of visible(); track v.id) {
+        @for (v of visible(); track v.id; let i = $index) {
           <li>
             <button
+              #card
+              (keydown)="onGridKey($event)"
               type="button"
               class="card"
+              [tabindex]="i === active() ? 0 : -1"
+              (focus)="active.set(i)"
               [attr.data-testid]="'pos-product-' + v.sku"
               (click)="pick.emit(v)"
             >
@@ -228,7 +239,9 @@ const BROWSE_PAGE = 60;
 })
 export class ProductSearchComponent implements OnInit {
   private readonly api = inject(PosApi);
+  private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cards = viewChildren<ElementRef<HTMLButtonElement>>('card');
   private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
 
   readonly pick = output<PosVariant>();
@@ -242,6 +255,10 @@ export class ProductSearchComponent implements OnInit {
   /** The catalog could not be loaded for now (offline, server error), as opposed to not being available at all. */
   private readonly catalogFailed = signal(false);
   private readonly attempt = signal(0);
+  /** What the results on screen were searched with. */
+  private searchedFor = '';
+  /** Enter was pressed before the results of this text arrived. */
+  private enterFor: string | null = null;
   protected readonly searched = computed(() => this.query().trim().length > 0);
   /** Whole sellable catalog for browsing; null until loaded or when it cannot be loaded. */
   private readonly catalog = signal<PosVariant[] | null>(null);
@@ -254,6 +271,8 @@ export class ProductSearchComponent implements OnInit {
   protected readonly visible = computed(() =>
     this.searched() ? this.results() : this.browse().slice(0, this.shown()),
   );
+  /** The one card in the tab order: the arrow keys move through the rest. Back to the first with every new list. */
+  protected readonly active = linkedSignal({ source: this.visible, computation: () => 0 });
   protected readonly remaining = computed(() =>
     this.searched() ? 0 : Math.max(0, this.browse().length - this.shown()),
   );
@@ -291,6 +310,7 @@ export class ProductSearchComponent implements OnInit {
           const term = q.trim();
           this.searchFailed.set(false);
           if (!term) {
+            this.searchedFor = '';
             this.results.set([]);
             return EMPTY;
           }
@@ -300,12 +320,20 @@ export class ProductSearchComponent implements OnInit {
               this.searchFailed.set(true);
               return of([] as PosVariant[]);
             }),
-            tap(() => this.loading.set(false)),
+            tap(() => {
+              this.loading.set(false);
+              this.searchedFor = term;
+            }),
           );
         }),
         takeUntilDestroyed(),
       )
-      .subscribe((list) => this.results.set(list));
+      .subscribe((list) => {
+        this.results.set(list);
+        const wanted = this.enterFor !== null && this.enterFor === this.query().trim();
+        this.enterFor = null;
+        if (wanted) this.pickFound();
+      });
   }
 
   ngOnInit(): void {
@@ -357,6 +385,52 @@ export class ProductSearchComponent implements OnInit {
   searchFor(text: string): void {
     this.categoryId.set(null);
     this.query.set(text);
+  }
+
+  /** Enter adds what was typed, once its results are in: nobody has to wait for them nor reach for the mouse. */
+  protected onEnter(e: Event): void {
+    e.preventDefault();
+    const term = this.query().trim();
+    if (!term) return;
+    if (!this.loading() && this.searchedFor === term) this.pickFound();
+    else this.enterFor = term;
+  }
+
+  /** The exact SKU or the only result is added; with several, the first one gets the focus to choose with the arrows. */
+  private pickFound(): void {
+    const list = this.results();
+    const term = this.query().trim().toLowerCase();
+    const found =
+      list.find((v) => v.sku.toLowerCase() === term) ?? (list.length === 1 ? list[0] : null);
+    if (found) {
+      this.query.set(''); // a second Enter does not add it again
+      this.pick.emit(found);
+    } else if (list.length) {
+      afterNextRender(() => this.focusCard(0), { injector: this.injector });
+    }
+  }
+
+  protected focusCard(i: number): void {
+    this.cards()[i]?.nativeElement.focus();
+  }
+
+  protected onGridKey(e: KeyboardEvent): void {
+    const cards = this.cards().map((c) => c.nativeElement);
+    const to = arrowTarget(cards, cards.indexOf(e.target as HTMLButtonElement), e.key);
+    if (to === null) return;
+    e.preventDefault();
+    if (to < 0) this.focus();
+    else this.focusCard(to);
+  }
+
+  /** The search box has the focus with nothing to keep: empty, or all selected so that typing replaces it. */
+  idle(): boolean {
+    const el = this.box().nativeElement;
+    return (
+      el.ownerDocument.activeElement === el &&
+      el.selectionStart === 0 &&
+      el.selectionEnd === el.value.length
+    );
   }
 
   protected retry(): void {

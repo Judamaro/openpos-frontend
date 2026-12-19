@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -10,6 +14,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -52,6 +57,7 @@ import {
   validatePayments,
 } from '../data/payments-math';
 import { readPrintFlag, writePrintFlag } from '../data/print-flag';
+import { hasFinePointer } from './list-keys';
 import { LayawayService } from '../state/layaway.service';
 import { PosStore } from '../state/pos.store';
 
@@ -89,16 +95,18 @@ export type CheckoutMode = 'sale' | 'layaway';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p-dialog
+      [closeAriaLabel]="'common.close' | transloco"
       [(visible)]="visible"
       [modal]="true"
       [closable]="!submitting()"
       [header]="'pos.checkout.title' | transloco"
       [style]="{ width: '40rem' }"
       [breakpoints]="breakpoints"
+      [focusOnShow]="false"
       data-testid="checkout-dialog"
     >
       @if (target(); as sale) {
-        <form class="form-stack" (ngSubmit)="confirm()" novalidate>
+        <form #form tabindex="-1" class="form-stack" (ngSubmit)="confirm()" novalidate>
           @if (installment()) {
             <div class="layaway-info" data-testid="checkout-layaway-info">
               <span>{{ sale.customer?.display_name }}</span>
@@ -184,7 +192,7 @@ export type CheckoutMode = 'sale' | 'layaway';
                 [outlined]="true"
                 [disabled]="drafts().length >= max || submitting()"
                 [attr.data-testid]="'checkout-method-' + m.code"
-                (onClick)="addRow(m)"
+                (onClick)="pickMethod(m)"
               />
             }
           </div>
@@ -218,6 +226,7 @@ export type CheckoutMode = 'sale' | 'layaway';
                     [ngModel]="d.amount"
                     (ngModelChange)="setAmount(i, $event)"
                     [ngModelOptions]="{ standalone: true }"
+                    data-amount
                     [attr.data-testid]="'checkout-amount-' + i"
                   />
                 </div>
@@ -394,6 +403,9 @@ export type CheckoutMode = 'sale' | 'layaway';
     </p-dialog>
   `,
   styles: `
+    form:focus {
+      outline: none;
+    }
     .due {
       display: flex;
       justify-content: space-between;
@@ -601,6 +613,11 @@ export class CheckoutDialogComponent {
   protected readonly changeAccepted = signal(false);
   /** The cash row whose amount was entered with the bill buttons: the next bill adds to it. */
   private readonly billsRow = signal<string | null>(null);
+  /** The cash row suggested when the dialog opens, while its amount is untouched. */
+  private readonly suggestedRow = signal<string | null>(null);
+  private readonly form = viewChild<ElementRef<HTMLElement>>('form');
+  private readonly injector = inject(Injector);
+  private readonly doc = inject(DOCUMENT);
   protected readonly brandOptions = computed(() =>
     CARD_BRANDS.map((b) => ({
       value: b,
@@ -659,6 +676,9 @@ export class CheckoutDialogComponent {
     if (!sale) return;
     const installment = this.installment();
     this.openedFor = sale.id;
+    // PrimeNG would move the focus when its animation ends, over an amount already being typed: the form takes it at
+    // once, and hands it to the amount as soon as there is one.
+    afterNextRender(() => this.form()?.nativeElement.focus(), { injector: this.injector });
     const opening = ++this.opening;
     this.error.set(null);
     this.serverRowErrors.set({});
@@ -696,12 +716,36 @@ export class CheckoutDialogComponent {
       return;
     }
     this.prefill();
+    // Not if the cashier went to another control while this was loading.
+    if (this.doc.activeElement === this.form()?.nativeElement) this.focusAmount(0);
   }
 
   /** Cash first, for exactly what is due (Enter completes the most common sale), or for the minimum deposit. */
   private prefill(): void {
     const cash = this.methods().find((m) => m.kind === 'CASH');
-    if (cash && this.drafts().length === 0) this.addRow(cash);
+    if (!cash || this.drafts().length > 0) return;
+    this.addRow(cash);
+    this.suggestedRow.set(this.drafts()[0]?.id ?? null);
+  }
+
+  /** The amount of a payment, all selected: type what was received, or just press Enter for the exact one. */
+  protected focusAmount(i: number): void {
+    if (!hasFinePointer()) return; // the on-screen keyboard would cover the bill buttons
+    afterNextRender(
+      () =>
+        this.form()
+          ?.nativeElement.querySelectorAll<HTMLInputElement>('[data-amount] input')
+          [i]?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** A method picked: it takes the place of the suggested cash if nobody touched it, or is one more payment. */
+  protected pickMethod(m: PosPaymentMethod): void {
+    if (this.drafts().length === 1 && this.drafts()[0].id === this.suggestedRow())
+      this.drafts.set([]);
+    this.addRow(m);
+    this.focusAmount(this.drafts().length - 1);
   }
 
   protected setMode(mode: CheckoutMode): void {
@@ -756,6 +800,7 @@ export class CheckoutDialogComponent {
     this.drafts.update((l) => l.map((d, idx) => (idx === i ? { ...d, amount: value } : d)));
     this.error.set(null);
     this.billsRow.set(null);
+    this.suggestedRow.set(null);
     this.changeAccepted.set(false); // it was given for the previous amount
   }
 

@@ -2,6 +2,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -10,6 +11,7 @@ import {
   output,
   signal,
   untracked,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
@@ -42,6 +44,7 @@ import { FieldErrorComponent } from '@shared/forms/field-error.component';
 import { applyApiErrors } from '@shared/forms/form-error-mapper';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
 import { uuid7 } from '@shared/util/uuid7';
+import { arrowTarget } from './list-keys';
 import { PendingCustomer, asCustomer } from '../state/pos.store';
 
 /** CLI-01 quick customer: search by name, document, phone or e-mail, or create one with just a name. */
@@ -61,6 +64,7 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p-dialog
+      [closeAriaLabel]="'common.close' | transloco"
       [(visible)]="visible"
       [modal]="true"
       [header]="'pos.customer.title' | transloco"
@@ -72,6 +76,7 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
         <div class="form-stack">
           @if (canSearch()) {
             <input
+              #box
               pInputText
               type="search"
               autocomplete="off"
@@ -79,6 +84,8 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
               [attr.aria-label]="'pos.customer.searchPlaceholder' | transloco"
               [ngModel]="query()"
               (ngModelChange)="query.set($event)"
+              (keydown.enter)="onEnter($event)"
+              (keydown.arrowdown)="$event.preventDefault(); focusRow(0)"
               data-testid="customer-search"
             />
             @if (loading()) {
@@ -89,7 +96,13 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
             <ul class="results" data-testid="customer-results">
               @for (c of results(); track c.id) {
                 <li>
-                  <button type="button" class="row" (click)="choose(c)">
+                  <button
+                    #row
+                    (keydown)="onResultsKey($event, box)"
+                    type="button"
+                    class="row"
+                    (click)="choose(c)"
+                  >
                     <strong>{{ c.full_name }}</strong>
                     <span class="muted">
                       {{ c.document_type ? c.document_type + ' ' : ''
@@ -271,6 +284,10 @@ export class CustomerDialogComponent {
   /** The customer picked, or null to take the current one off the sale. */
   readonly chosen = output<PendingCustomer | null>();
 
+  private readonly rows = viewChildren<ElementRef<HTMLButtonElement>>('row');
+  /** What the results on screen were searched with. */
+  private searchedFor = '';
+
   protected readonly breakpoints = DIALOG_BREAKPOINTS;
   protected readonly docTypes: string[] = [...DOCUMENT_TYPES];
   protected readonly query = signal('');
@@ -313,6 +330,7 @@ export class CustomerDialogComponent {
       )
       .subscribe((list) => {
         this.loading.set(false);
+        this.searchedFor = this.query().trim();
         if (list) this.results.set(list);
       });
 
@@ -326,6 +344,28 @@ export class CustomerDialogComponent {
         this.duplicateId.set(null);
       });
     });
+  }
+
+  /** Enter takes the only customer found; with several, it goes to the first one to choose with the arrows. */
+  protected onEnter(e: Event): void {
+    e.preventDefault();
+    if (this.loading() || this.searchedFor !== this.query().trim()) return;
+    const list = this.results();
+    if (list.length === 1) this.choose(list[0]);
+    else this.focusRow(0);
+  }
+
+  protected focusRow(i: number): void {
+    this.rows()[i]?.nativeElement.focus();
+  }
+
+  protected onResultsKey(e: KeyboardEvent, box: HTMLInputElement): void {
+    const rows = this.rows().map((r) => r.nativeElement);
+    const to = arrowTarget(rows, rows.indexOf(e.target as HTMLButtonElement), e.key);
+    if (to === null) return;
+    e.preventDefault();
+    if (to < 0) box.focus();
+    else this.focusRow(to);
   }
 
   protected choose(c: CustomerSearchResult): void {

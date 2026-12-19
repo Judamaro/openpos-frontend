@@ -26,6 +26,7 @@ export const PARK_LABEL_MAX = 40;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p-dialog
+      [closeAriaLabel]="'common.close' | transloco"
       [(visible)]="visible"
       [modal]="true"
       [header]="'pos.park.title' | transloco"

@@ -52,12 +52,16 @@ export function stepQuantity(
               [class.selected]="l.id === store.selectedLineId()"
               [attr.data-testid]="'cart-line-' + l.sku"
               [attr.data-line]="l.id"
-              (click)="store.selectedLineId.set(l.id)"
-              (keydown.enter)="store.selectedLineId.set(l.id)"
-              tabindex="0"
             >
               <div class="line__main">
-                <span class="line__name">{{ l.name }}</span>
+                <button
+                  type="button"
+                  class="line__name"
+                  [attr.aria-pressed]="l.id === store.selectedLineId()"
+                  (click)="store.selectedLineId.set(l.id)"
+                >
+                  {{ l.name }}
+                </button>
                 <strong class="line__total" data-testid="line-total">{{ l.total | money }}</strong>
               </div>
               <div class="line__sub">
@@ -98,10 +102,9 @@ export function stepQuantity(
                       severity="secondary"
                       [text]="true"
                       size="small"
-                      [disabled]="store.busy()"
-                      [ariaLabel]="'pos.cart.decrease' | transloco"
+                      [ariaLabel]="('pos.cart.decrease' | transloco) + ': ' + l.name"
                       data-testid="line-dec"
-                      (onClick)="step(l, -1); $event.stopPropagation()"
+                      (onClick)="step(l, -1)"
                     />
                   }
                   <span class="qty__value" data-testid="line-qty">{{ l.quantity | qty }}</span>
@@ -111,10 +114,9 @@ export function stepQuantity(
                       severity="secondary"
                       [text]="true"
                       size="small"
-                      [disabled]="store.busy()"
-                      [ariaLabel]="'pos.cart.increase' | transloco"
+                      [ariaLabel]="('pos.cart.increase' | transloco) + ': ' + l.name"
                       data-testid="line-inc"
-                      (onClick)="step(l, 1); $event.stopPropagation()"
+                      (onClick)="step(l, 1)"
                     />
                   } @else {
                     <span class="muted">{{ l.uom }}</span>
@@ -126,9 +128,9 @@ export function stepQuantity(
                   severity="secondary"
                   [text]="true"
                   size="small"
-                  [ariaLabel]="'pos.cart.edit' | transloco"
+                  [ariaLabel]="('pos.cart.edit' | transloco) + ': ' + l.name"
                   data-testid="line-edit"
-                  (onClick)="editLine.emit(l); $event.stopPropagation()"
+                  (onClick)="editLine.emit(l)"
                 />
                 <p-button
                   icon="pi pi-percentage"
@@ -136,19 +138,18 @@ export function stepQuantity(
                   [text]="true"
                   size="small"
                   [disabled]="l.no_discount"
-                  [ariaLabel]="'pos.cart.discount' | transloco"
+                  [ariaLabel]="('pos.cart.discount' | transloco) + ': ' + l.name"
                   data-testid="line-discount"
-                  (onClick)="discountLine.emit(l); $event.stopPropagation()"
+                  (onClick)="discountLine.emit(l)"
                 />
                 <p-button
                   icon="pi pi-trash"
                   severity="danger"
                   [text]="true"
                   size="small"
-                  [disabled]="store.busy()"
-                  [ariaLabel]="'common.remove' | transloco"
+                  [ariaLabel]="('common.remove' | transloco) + ': ' + l.name"
                   data-testid="line-remove"
-                  (onClick)="removeLine.emit(l); $event.stopPropagation()"
+                  (onClick)="removeLine.emit(l)"
                 />
               </div>
             </li>
@@ -296,12 +297,17 @@ export function stepQuantity(
       }
     }
     .line {
+      position: relative;
       padding: 0.5rem 0.25rem;
       border-bottom: 1px solid var(--p-content-border-color);
       cursor: pointer;
     }
     .line.selected {
       background: color-mix(in srgb, var(--p-primary-color) 10%, transparent);
+    }
+    /* The muted tone falls short of AA over the tint. */
+    .line.selected .muted {
+      color: var(--p-text-color);
     }
     .line__main,
     .line__sub,
@@ -314,7 +320,31 @@ export function stepQuantity(
       justify-content: space-between;
     }
     .line__name {
+      font: inherit;
       font-weight: 600;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    /* The whole line selects it; its own controls stay on top. */
+    .line__name::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+    .line__name:focus-visible {
+      outline: none;
+    }
+    .line__name:focus-visible::after {
+      outline: 2px solid var(--p-primary-color);
+      outline-offset: -2px;
+    }
+    .line__actions p-button {
+      position: relative;
+      z-index: 1;
     }
     .line__total {
       font-variant-numeric: tabular-nums;

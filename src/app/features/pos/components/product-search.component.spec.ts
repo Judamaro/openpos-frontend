@@ -16,6 +16,7 @@ interface View {
   failed: () => string | false;
   query: { set: (v: string) => void };
   retry: () => void;
+  onEnter: (e: Event) => void;
 }
 
 describe('ProductSearchComponent catalog', () => {
@@ -108,6 +109,40 @@ describe('ProductSearchComponent catalog', () => {
       vi.advanceTimersByTime(300);
       expect(view.failed()).toBe(false);
       expect(view.visible().map((x) => x.id)).toEqual(['coca']);
+    });
+
+    describe('Enter', () => {
+      /** Types `text`, presses Enter at once and lets the results arrive; returns what was added. */
+      function enter(text: string, found: PosVariant[], times = 1): string[] {
+        const { cmp, fixture, view } = create();
+        const picked: string[] = [];
+        cmp.pick.subscribe((x) => picked.push(x.id));
+        search.mockReturnValue(of(found));
+        view.query.set(text);
+        fixture.detectChanges();
+        for (let i = 0; i < times; i++) {
+          view.onEnter(new Event('keydown'));
+          vi.advanceTimersByTime(300);
+          fixture.detectChanges();
+        }
+        return picked;
+      }
+
+      it('adds the only result, or the exact SKU among several, as soon as they arrive', () => {
+        expect(enter('coca', [v('SKU-1')])).toEqual(['SKU-1']);
+        TestBed.resetTestingModule();
+        expect(enter('sku-1', [v('SKU-10'), v('SKU-1')])).toEqual(['SKU-1']);
+      });
+
+      it('adds nothing when there are several to choose from, or none', () => {
+        expect(enter('coca', [v('a'), v('b')])).toEqual([]);
+        TestBed.resetTestingModule();
+        expect(enter('coca', [])).toEqual([]);
+      });
+
+      it('a second Enter does not add it again', () => {
+        expect(enter('coca', [v('a')], 2)).toEqual(['a']);
+      });
     });
 
     it('searches for a code asked for from outside, any number of times', () => {

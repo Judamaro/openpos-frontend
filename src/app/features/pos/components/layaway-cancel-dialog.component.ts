@@ -54,6 +54,7 @@ const MAX_REASON = 500;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p-dialog
+      [closeAriaLabel]="'common.close' | transloco"
       [(visible)]="visible"
       [modal]="true"
       [closable]="!submitting()"

@@ -41,6 +41,7 @@ export interface ModifierChoice {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p-dialog
+      [closeAriaLabel]="'common.close' | transloco"
       [(visible)]="visible"
       [modal]="true"
       [header]="variant()?.display_name ?? ''"

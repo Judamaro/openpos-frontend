@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -19,6 +20,7 @@ import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { ToastModule } from 'primeng/toast';
+import { FocusReturnService } from '@core/a11y/focus-return.service';
 import { AuthStore } from '@core/auth/auth.store';
 import { SessionService } from '@core/auth/session.service';
 import { OverrideService } from '@core/override/override.service';
@@ -49,6 +51,7 @@ import { ReceiptDialogComponent } from '../components/receipt-dialog.component';
 import { SplitDialogComponent } from '../components/split-dialog.component';
 import { WeightDialogComponent } from '../components/weight-dialog.component';
 import { ModifierChoice, ModifiersDialogComponent } from '../components/modifiers-dialog.component';
+import { hasFinePointer } from '../components/list-keys';
 import { PosVariant } from '../data/models';
 import { readPrintFlag } from '../data/print-flag';
 import { PosStore, ScanResult, canRestoreLine } from '../state/pos.store';
@@ -96,7 +99,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="top">
-      <strong class="top__title">{{ 'pos.title' | transloco }}</strong>
+      <h1 class="top__title">{{ 'pos.title' | transloco }}</h1>
       @if (cash.session(); as s) {
         <app-status-tag
           [status]="s.status"
@@ -181,12 +184,21 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
           (onClick)="discard()"
         />
       }
-      <a routerLink="/cash" class="top__link" data-testid="pos-to-cash">
+      <a
+        routerLink="/cash"
+        class="top__link"
+        [attr.aria-label]="'nav.cash' | transloco"
+        data-testid="pos-to-cash"
+      >
         <i class="pi pi-wallet" aria-hidden="true"></i>
         <span class="top__link-text">{{ 'nav.cash' | transloco }}</span>
       </a>
       @if (auth.hasPermission('reports.dashboard.read')) {
-        <a routerLink="/dashboard" class="top__link">
+        <a
+          routerLink="/dashboard"
+          class="top__link"
+          [attr.aria-label]="'nav.dashboard' | transloco"
+        >
           <i class="pi pi-home" aria-hidden="true"></i>
           <span class="top__link-text">{{ 'nav.dashboard' | transloco }}</span>
         </a>
@@ -247,10 +259,10 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
         [class.show-cart]="tab() === 'cart'"
         [class.has-notice]="notFound() !== null"
       >
-        <section class="catalog">
+        <section class="catalog" [attr.aria-label]="'pos.tabs.products' | transloco">
           <app-product-search #search (pick)="onPick($event)" />
         </section>
-        <aside class="cart">
+        <section class="cart" [attr.aria-label]="'pos.tabs.cart' | transloco">
           <app-cart
             (editLine)="openLine($event)"
             (discountLine)="openLineDiscount($event)"
@@ -268,7 +280,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
             data-testid="pos-pay"
             (onClick)="pay()"
           />
-        </aside>
+        </section>
         @if (notFound(); as code) {
           <p-message
             class="notice"
@@ -290,6 +302,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
         <button
           type="button"
           [class.active]="tab() === 'catalog'"
+          [attr.aria-current]="tab() === 'catalog' ? 'true' : null"
           data-testid="tab-catalog"
           (click)="tab.set('catalog')"
         >
@@ -298,6 +311,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
         <button
           type="button"
           [class.active]="tab() === 'cart'"
+          [attr.aria-current]="tab() === 'cart' ? 'true' : null"
           data-testid="tab-cart"
           (click)="showCart()"
         >
@@ -309,6 +323,8 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
         </button>
       </nav>
     }
+
+    <p class="sr-only" aria-live="polite" data-testid="pos-announce">{{ announcement() }}</p>
 
     <!-- Not stacked with the dialogs: a toast over one would stop Esc from closing it. -->
     <p-toast key="pos-scan" position="top-center" [autoZIndex]="false" [style]="{ zIndex: 9999 }" />
@@ -404,6 +420,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
       border-bottom: 1px solid var(--p-content-border-color);
     }
     .top__title {
+      margin: 0;
       font-size: 1.05rem;
     }
     .top__link {
@@ -560,6 +577,8 @@ export class PosPage implements OnInit, OnDestroy {
   private readonly business = inject(BusinessSettingsStore);
   private readonly toast = inject(MessageService);
   private readonly i18n = inject(TranslocoService);
+  private readonly doc = inject(DOCUMENT);
+  private readonly focusReturn = inject(FocusReturnService);
   private readonly overrides = inject(OverrideService);
   private readonly search = viewChild<ProductSearchComponent>('search');
   private readonly cart = viewChild(CartComponent);
@@ -600,6 +619,8 @@ export class PosPage implements OnInit, OnDestroy {
   protected readonly modifiersExtrasOnly = signal(false);
   protected readonly notFound = signal<string | null>(null);
   private notFoundAt = 0;
+  /** What a screen reader hears after a product goes in or its quantity changes. */
+  protected readonly announcement = signal('');
   /** The question before discarding the sale is open. */
   private readonly confirming = signal(false);
   /** F12 pressed while a product was still being added: the checkout opens once the total is final. */
@@ -677,10 +698,17 @@ export class PosPage implements OnInit, OnDestroy {
     effect(() => {
       // A product went in: an old notice about an unknown code is over. A recent one stays, or a run of quick scans
       // would hide that one of them was not added.
-      if (!this.store.lastAdded()) return;
+      const added = this.store.lastAdded();
+      if (!added) return;
       untracked(() => {
+        this.announce(added.lineId);
         if (Date.now() - this.notFoundAt > NOTICE_MIN_MS) this.notFound.set(null);
       });
+    });
+    this.focusReturn.fallback = () => this.rest();
+    effect(() => {
+      // The control just used may be gone or disabled now (a removed line, the pay button of an empty cart).
+      if (this.search() && !this.store.busy() && !this.dialogOpen()) setTimeout(() => this.rest());
     });
     effect(() => {
       if (!this.payWanted() || this.store.busy()) return;
@@ -701,7 +729,38 @@ export class PosPage implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.focusReturn.fallback = null;
     this.scanner.stop();
+  }
+
+  /** Focus lost to the page goes to the search box, where the next product, + and - are typed. */
+  private rest(): void {
+    const { activeElement, body } = this.doc;
+    if (activeElement && activeElement !== body) return;
+    if (this.dialogOpen() || this.doc.querySelector('.p-dialog-mask')) return;
+    this.toSearch();
+  }
+
+  private toSearch(): void {
+    if (hasFinePointer()) this.search()?.focus();
+  }
+
+  private announce(lineId: string): void {
+    const sale = this.store.sale();
+    const line = sale?.lines.find((l) => l.id === lineId);
+    if (!sale || !line) return;
+    this.announcement.set(
+      this.i18n.translate('pos.cart.announce', {
+        name: line.name,
+        quantity: Number(line.quantity),
+        total: formatMoney(
+          sale.total,
+          sale.currency,
+          this.business.minorUnits(),
+          this.business.locale(),
+        ),
+      }),
+    );
   }
 
   // ---- actions -----------------------------------------------------------------------------------------------------
@@ -785,7 +844,7 @@ export class PosPage implements OnInit, OnDestroy {
       return;
     }
     await this.store.addVariant(v);
-    this.search()?.focus();
+    this.toSearch();
   }
 
   protected async onWeight(e: { variant: PosVariant; quantity: string }): Promise<void> {
@@ -794,7 +853,7 @@ export class PosPage implements OnInit, OnDestroy {
       return;
     }
     await this.store.addVariant(e.variant, e.quantity);
-    this.search()?.focus();
+    this.toSearch();
   }
 
   private askModifiers(
@@ -832,7 +891,7 @@ export class PosPage implements OnInit, OnDestroy {
     if (req.code)
       this.onScanResult(await this.store.addCode(req.code, e.modifiers, req.same, req.variant.id));
     else await this.store.addVariant(e.variant, req.quantity, e.modifiers, req.same);
-    this.search()?.focus();
+    this.toSearch();
   }
 
   protected showCart(): void {
@@ -844,8 +903,8 @@ export class PosPage implements OnInit, OnDestroy {
   protected onStep(line: SaleLine, dir: 1 | -1): void {
     const quantity = stepQuantity(line, dir);
     if (quantity === null) this.openLine(line);
-    else if (Number(quantity) <= 0) void this.onRemove(line);
-    else void this.store.setQuantity(line, quantity);
+    else if (Number(quantity) > 0 || this.store.busy()) void this.store.stepLine(line, dir);
+    else void this.onRemove(line);
   }
 
   /** Takes a line off at once and offers to put it back, instead of asking before each removal. */
@@ -993,7 +1052,7 @@ export class PosPage implements OnInit, OnDestroy {
     this.receiptOpen.set(false);
     this.tab.set('catalog');
     await this.store.newSale();
-    this.search()?.focus();
+    this.toSearch();
   }
 
   protected async discard(): Promise<void> {
@@ -1014,7 +1073,9 @@ export class PosPage implements OnInit, OnDestroy {
       case 'F2':
         e.preventDefault();
         this.tab.set('catalog');
-        setTimeout(() => this.search()?.focus());
+        setTimeout(() => {
+          if (!this.dialogOpen()) this.search()?.focus(); // F12 right after F2: the focus is the checkout's
+        });
         return;
       case 'F4':
         e.preventDefault();
@@ -1031,7 +1092,10 @@ export class PosPage implements OnInit, OnDestroy {
         return;
       case '+':
       case '-': {
-        if (isTyping(e.target)) return;
+        if (isTyping(e.target)) {
+          if (!this.search()?.idle() || !this.store.selectedLine()) return;
+          e.preventDefault(); // it is not typed into the search box
+        }
         const dir = e.key === '+' ? 1 : -1;
         // Read when it runs: not at all if the key belongs to a scanned code.
         this.scanner.shortcut(() => {

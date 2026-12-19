@@ -35,6 +35,15 @@ describe('MoneyInputComponent', () => {
     expect([el.selectionStart, el.selectionEnd]).toEqual([0, 5]);
   });
 
+  it('selects a value that arrives once it has the focus', async () => {
+    const { fixture, host, el } = await create();
+    el.focus();
+    host.value.set('7900.0000');
+    await fixture.whenStable();
+    expect(el.value).toBe('7900');
+    expect([el.selectionStart, el.selectionEnd]).toEqual([0, 4]);
+  });
+
   it('takes what is typed and groups it again on blur', async () => {
     const { fixture, host, el } = await create();
     el.focus();

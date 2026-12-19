@@ -2,11 +2,15 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   forwardRef,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import {
   AbstractControl,
@@ -39,6 +43,7 @@ import { parseDecimal, fromBig } from '@shared/util/decimal';
   ],
   template: `
     <input
+      #box
       pInputText
       type="text"
       inputmode="decimal"
@@ -69,6 +74,8 @@ import { parseDecimal, fromBig } from '@shared/util/decimal';
 })
 export class MoneyInputComponent implements ControlValueAccessor, Validator {
   private readonly settings = inject(BusinessSettingsStore);
+  private readonly injector = inject(Injector);
+  private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
 
   readonly decimals = input(4);
   readonly placeholder = input('');
@@ -92,6 +99,11 @@ export class MoneyInputComponent implements ControlValueAccessor, Validator {
   writeValue(value: string | null): void {
     const big = parseDecimal(value);
     this.text.set(big ? this.display(big) : '');
+    // It got the focus before its value (a form that opens on this field): select what arrives, as `onFocus` does.
+    if (this.focused())
+      afterNextRender(() => this.focused() && this.box().nativeElement.select(), {
+        injector: this.injector,
+      });
   }
   registerOnChange(fn: (v: string | null) => void): void {
     this.onChange = fn;

@@ -1770,7 +1770,8 @@
       },
       "updating": "Updating…",
       "removed": "{{name}} removed",
-      "undo": "Undo"
+      "undo": "Undo",
+      "announce": "{{name}}: {{quantity}}. Total {{total}}"
     },
     "totals": {
       "subtotal": "Subtotal",
