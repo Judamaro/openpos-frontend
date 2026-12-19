@@ -30,6 +30,9 @@ const SALE_KEY = 'openpos.pos.sale';
 /** The children of the bill being split (POS-05), charged one after the other. */
 const SPLIT_KEY = 'openpos.pos.split';
 
+/** The system customer "Consumidor final" (backend `CustomerIds.ConsumidorFinal`): a sale always has a customer. */
+export const FINAL_CUSTOMER_ID = '01930000-0000-7000-8000-00000000c001';
+
 /** What `addCode` found. */
 export type ScanResult =
   | { kind: 'added'; sale: Sale }
@@ -51,6 +54,9 @@ export const asCustomer = (c: CustomerSearchResult): PendingCustomer => ({
   name: c.full_name,
   isSystem: c.is_system,
 });
+
+/** A removed line that can be added back exactly as it was without asking a supervisor. */
+export const canRestoreLine = (l: SaleLine): boolean => !l.unit_price_overridden && !l.discount;
 
 /** The sale is known not to exist (404); any other failure says nothing about it. */
 const isGone = (e: unknown): boolean => isApiError(e) && e.status === 404;
@@ -112,6 +118,8 @@ export class PosStore {
   /** Sale just completed (or a layaway just started): the page shows its receipt until "Nueva venta". */
   readonly completed = signal<Sale | null>(null);
   readonly selectedLineId = signal<string | null>(null);
+  /** The line the last product went to, also when it only raised its quantity (a new object each time). */
+  readonly lastAdded = signal<{ lineId: string } | null>(null);
   readonly pending = signal(0);
   /** Last error of a mutation (dialogs that show errors inline read it). */
   readonly lastError = signal<unknown>(null);
@@ -331,7 +339,9 @@ export class PosStore {
     const line = [...sale.lines]
       .reverse()
       .find((l) => !l.is_modifier && l.variant_id === variantId);
-    if (line) this.selectedLineId.set(line.id);
+    if (!line) return;
+    this.selectedLineId.set(line.id);
+    this.lastAdded.set({ lineId: line.id });
   }
 
   /**
@@ -468,6 +478,34 @@ export class PosStore {
     return !!sale;
   }
 
+  /**
+   * Adds back a line just removed, with its quantity, modifiers and note, to the sale it was removed from (`same`). Only
+   * for lines `canRestoreLine` accepts: a manual price or a discount may need a supervisor again.
+   */
+  async restoreLine(
+    line: SaleLine,
+    modifiers: readonly SaleLine[],
+    same: () => boolean,
+  ): Promise<boolean> {
+    const options = modifiers.map((m) => m.modifier_option_id).filter((id) => !!id) as string[];
+    const before = new Set(this.lines().map((l) => l.id));
+    const sale = await this.mutate(
+      (s) =>
+        firstValueFrom(
+          this.sales.addLine(s.id, s.version, {
+            variant_id: line.variant_id,
+            quantity: line.quantity,
+            ...(options.length ? { modifiers: options } : {}),
+          }),
+        ),
+      { same },
+    );
+    this.selectAdded(sale, line.variant_id);
+    const added = sale?.lines.find((l) => !l.is_modifier && !before.has(l.id));
+    if (line.note && added) return !!(await this.patchLine(added, { note: line.note }));
+    return !!sale;
+  }
+
   async setLineDiscount(line: SaleLine, body: DiscountRequest): Promise<boolean> {
     return !!(await this.mutate(
       (s) =>
@@ -511,15 +549,17 @@ export class PosStore {
     ));
   }
 
-  /** Attaches the customer; before the first line it is remembered and sent with `POST /sales`. */
+  /**
+   * Attaches the customer, or goes back to "Consumidor final" with null; before the first line it is remembered and sent
+   * with `POST /sales`.
+   */
   async setCustomer(c: PendingCustomer | null): Promise<boolean> {
     if (!this.sale()) {
       this.pendingCustomer.set(c);
       return true;
     }
-    if (!c) return true;
     return !!(await this.mutate((s) =>
-      firstValueFrom(this.sales.setCustomer(s.id, s.version, c.id)),
+      firstValueFrom(this.sales.setCustomer(s.id, s.version, c?.id ?? FINAL_CUSTOMER_ID)),
     ));
   }
 

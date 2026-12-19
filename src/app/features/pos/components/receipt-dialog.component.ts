@@ -147,6 +147,13 @@ export class ReceiptDialogComponent {
   protected readonly title = computed(() =>
     this.sale()?.status === 'PARTIALLY_PAID' ? 'pos.receipt.layawayTitle' : 'pos.receipt.title',
   );
+  /** The ticket asked for with the sale has not been printed yet. */
+  private readonly printPending = signal(false);
+  /** Whether the cashier may move on without losing a ticket: nothing is being printed nor failed to print. */
+  readonly settled = computed(
+    () => !this.printPending() && !this.printing() && !this.directFailed() && !this.printFailed(),
+  );
+  private readonly printFailed = signal(false);
   private request = 0;
   private readonly width = computed(() => this.receipt()?.template?.paper_width ?? 80);
 
@@ -165,13 +172,18 @@ export class ReceiptDialogComponent {
     this.receipt.set(null);
     this.error.set(null);
     this.directFailed.set(false);
+    this.printFailed.set(false);
+    this.printPending.set(this.autoPrint());
     try {
       const doc = await firstValueFrom(this.sales.receipt(s.id));
       if (!current()) return;
       this.receipt.set(doc);
       if (this.autoPrint()) setTimeout(() => current() && void this.print(), 150);
     } catch (e) {
-      if (current()) this.error.set(apiErrorMessage(this.i18n, e));
+      if (!current()) return;
+      this.error.set(apiErrorMessage(this.i18n, e));
+      this.printFailed.set(this.printPending());
+      this.printPending.set(false);
     }
   }
 
@@ -197,6 +209,8 @@ export class ReceiptDialogComponent {
   }
 
   private report(outcome: PrintOutcome): void {
+    this.printPending.set(false);
+    this.printFailed.set(!outcome.ok);
     if (!outcome.ok && this.printer.isDirect()) this.directFailed.set(true);
     if (!outcome.ok) {
       this.toast.add({

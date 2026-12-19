@@ -18,14 +18,17 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
+import { ToastModule } from 'primeng/toast';
 import { AuthStore } from '@core/auth/auth.store';
 import { SessionService } from '@core/auth/session.service';
+import { OverrideService } from '@core/override/override.service';
 import { BusinessSettingsStore } from '@core/settings/business-settings.store';
 import { TerminalStore } from '@core/terminal/terminal.store';
 import { ThemeToggleComponent } from '@core/theme/theme-toggle.component';
 import { CurrentCashSessionStore } from '@shared/cash/current-cash-session.store';
 import { hasModifiers } from '@shared/catalog/modifiers';
 import { MoneyPipe, formatMoney } from '@shared/pipes/money.pipe';
+import { groupModifierLines } from '@shared/sales/modifier-lines';
 import { Sale, SaleLine } from '@shared/sales/sale.models';
 import { SalesApi } from '@shared/sales/sales.api';
 import { firstValueFrom } from 'rxjs';
@@ -48,8 +51,8 @@ import { WeightDialogComponent } from '../components/weight-dialog.component';
 import { ModifierChoice, ModifiersDialogComponent } from '../components/modifiers-dialog.component';
 import { PosVariant } from '../data/models';
 import { readPrintFlag } from '../data/print-flag';
-import { PosStore, ScanResult } from '../state/pos.store';
-import { ScannerService } from '../state/scanner.service';
+import { PosStore, ScanResult, canRestoreLine } from '../state/pos.store';
+import { ScannerMode, ScannerService } from '../state/scanner.service';
 
 /**
  * POS-01..06, PAG-01/02/05, TIC-01, CLI-01: the till. Search grid + scanner on the left, cart and totals on the
@@ -70,6 +73,7 @@ import { ScannerService } from '../state/scanner.service';
     TranslocoPipe,
     ButtonModule,
     MessageModule,
+    ToastModule,
     MoneyPipe,
     ThemeToggleComponent,
     EmptyStateComponent,
@@ -238,24 +242,13 @@ import { ScannerService } from '../state/scanner.service';
         </a>
       </app-empty-state>
     } @else {
-      <div class="body" [class.show-cart]="tab() === 'cart'">
+      <div
+        class="body"
+        [class.show-cart]="tab() === 'cart'"
+        [class.has-notice]="notFound() !== null"
+      >
         <section class="catalog">
-          @if (notFound(); as code) {
-            <p-message
-              severity="warn"
-              [closable]="true"
-              (onClose)="notFound.set(null)"
-              data-testid="pos-not-found"
-            >
-              {{ 'pos.scan.notFound' | transloco: { code } }}
-              @if (auth.hasPermission('catalog.products.create')) {
-                <a routerLink="/catalog/products/new" class="inline-link">
-                  {{ 'pos.scan.createProduct' | transloco }}
-                </a>
-              }
-            </p-message>
-          }
-          <app-product-search #search [initialQuery]="searchSeed()" (pick)="onPick($event)" />
+          <app-product-search #search (pick)="onPick($event)" />
         </section>
         <aside class="cart">
           <app-cart
@@ -263,6 +256,8 @@ import { ScannerService } from '../state/scanner.service';
             (discountLine)="openLineDiscount($event)"
             (discountDoc)="openDocDiscount()"
             (customer)="customerOpen.set(true)"
+            (removeLine)="onRemove($event)"
+            (quantity)="onStep($event.line, $event.dir)"
           />
           <p-button
             styleClass="pay"
@@ -274,6 +269,22 @@ import { ScannerService } from '../state/scanner.service';
             (onClick)="pay()"
           />
         </aside>
+        @if (notFound(); as code) {
+          <p-message
+            class="notice"
+            severity="warn"
+            [closable]="true"
+            (onClose)="notFound.set(null)"
+            data-testid="pos-not-found"
+          >
+            {{ 'pos.scan.notFound' | transloco: { code } }}
+            @if (auth.hasPermission('catalog.products.create')) {
+              <a routerLink="/catalog/products/new" class="inline-link">
+                {{ 'pos.scan.createProduct' | transloco }}
+              </a>
+            }
+          </p-message>
+        }
       </div>
       <nav class="tabs" [attr.aria-label]="'pos.tabs.label' | transloco">
         <button
@@ -288,7 +299,7 @@ import { ScannerService } from '../state/scanner.service';
           type="button"
           [class.active]="tab() === 'cart'"
           data-testid="tab-cart"
-          (click)="tab.set('cart')"
+          (click)="showCart()"
         >
           <i class="pi pi-shopping-cart" aria-hidden="true"></i>
           {{ 'pos.tabs.cart' | transloco }} ({{ store.itemCount() }})
@@ -299,7 +310,32 @@ import { ScannerService } from '../state/scanner.service';
       </nav>
     }
 
-    <app-customer-dialog [(visible)]="customerOpen" (chosen)="store.setCustomer($event)" />
+    <!-- Not stacked with the dialogs: a toast over one would stop Esc from closing it. -->
+    <p-toast key="pos-scan" position="top-center" [autoZIndex]="false" [style]="{ zIndex: 9999 }" />
+    <p-toast key="pos-undo" position="bottom-left" class="pos-undo">
+      <ng-template #message let-m>
+        <div class="undo" data-testid="pos-undo-toast">
+          <span>{{ m.summary }}</span>
+          @if (m.data) {
+            <p-button
+              type="button"
+              icon="pi pi-undo"
+              size="small"
+              [outlined]="true"
+              [label]="'pos.cart.undo' | transloco"
+              data-testid="pos-undo"
+              (onClick)="m.data()"
+            />
+          }
+        </div>
+      </ng-template>
+    </p-toast>
+
+    <app-customer-dialog
+      [(visible)]="customerOpen"
+      [removable]="store.hasCustomer()"
+      (chosen)="store.setCustomer($event)"
+    />
     <app-line-edit-dialog [(visible)]="lineOpen" [line]="activeLine()" />
     <app-discount-dialog [(visible)]="discountOpen" [line]="discountLine()" />
     <app-weight-dialog
@@ -336,6 +372,7 @@ import { ScannerService } from '../state/scanner.service';
       (changed)="reloadLayaway($event)"
     />
     <app-receipt-dialog
+      #layawayTicket
       [(visible)]="layawayReceiptOpen"
       [sale]="layawayReceipt()"
       [autoPrint]="autoPrint()"
@@ -344,6 +381,7 @@ import { ScannerService } from '../state/scanner.service';
       (newSale)="layawayReceiptOpen.set(false)"
     />
     <app-receipt-dialog
+      #ticket
       [(visible)]="receiptOpen"
       [sale]="store.completed()"
       [autoPrint]="autoPrint()"
@@ -414,6 +452,26 @@ import { ScannerService } from '../state/scanner.service';
       border-radius: var(--p-border-radius-lg, 10px);
       padding: 0.75rem;
     }
+    /* The notice takes its room from the end of the catalog: the cards under the pointer do not move. */
+    .body.has-notice {
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
+    .has-notice .cart {
+      grid-row: 1 / -1;
+      grid-column: 2;
+    }
+    .undo p-button {
+      flex: none;
+      white-space: nowrap;
+    }
+    .undo {
+      flex: 1;
+      padding-right: 1.25rem; /* the close button */
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
     .catalog {
       overflow: hidden;
     }
@@ -428,6 +486,13 @@ import { ScannerService } from '../state/scanner.service';
     :host ::ng-deep .pay {
       width: 100%;
     }
+    /* On phones it stays clear of the tabs and of the pay button. */
+    @media (max-width: 991px) {
+      .pos-undo {
+        inset: 4.5rem 0.5rem auto 0.5rem !important;
+        width: auto;
+      }
+    }
     .inline-link {
       margin-left: 0.5rem;
       color: var(--p-primary-color);
@@ -440,6 +505,9 @@ import { ScannerService } from '../state/scanner.service';
         grid-template-columns: minmax(0, 1fr);
         padding: 0.5rem;
         padding-bottom: 3.75rem;
+      }
+      .has-notice .cart {
+        grid-area: auto;
       }
       .body .cart {
         display: none;
@@ -492,7 +560,11 @@ export class PosPage implements OnInit, OnDestroy {
   private readonly business = inject(BusinessSettingsStore);
   private readonly toast = inject(MessageService);
   private readonly i18n = inject(TranslocoService);
+  private readonly overrides = inject(OverrideService);
   private readonly search = viewChild<ProductSearchComponent>('search');
+  private readonly cart = viewChild(CartComponent);
+  private readonly ticket = viewChild.required<ReceiptDialogComponent>('ticket');
+  private readonly layawayTicket = viewChild.required<ReceiptDialogComponent>('layawayTicket');
 
   protected readonly tab = signal<'catalog' | 'cart'>('catalog');
   protected readonly customerOpen = signal(false);
@@ -527,7 +599,14 @@ export class PosPage implements OnInit, OnDestroy {
   /** The scanned code carries its own price or weight: the picker shows only what the extras add. */
   protected readonly modifiersExtrasOnly = signal(false);
   protected readonly notFound = signal<string | null>(null);
-  protected readonly searchSeed = signal('');
+  private notFoundAt = 0;
+  /** The question before discarding the sale is open. */
+  private readonly confirming = signal(false);
+  /** F12 pressed while a product was still being added: the checkout opens once the total is final. */
+  private readonly payWanted = signal(false);
+  private errorBeforePay: unknown = null;
+  /** The next sale being started by a scan over the receipt: later scans wait for it. */
+  private advancing: Promise<void> | null = null;
   protected readonly autoPrint = signal(false);
 
   /**
@@ -550,26 +629,38 @@ export class PosPage implements OnInit, OnDestroy {
   protected readonly canDiscard = computed(
     () => !!this.store.sale() || !!this.store.pendingCustomer(),
   );
-  private readonly dialogOpen = computed(
+  private readonly receiptShown = computed(() => this.receiptOpen() || this.layawayReceiptOpen());
+  /** A dialog that takes the keyboard for itself (the receipt does not: the next scan starts the next sale). */
+  private readonly inputDialogOpen = computed(
     () =>
+      this.confirming() ||
       this.customerOpen() ||
       this.lineOpen() ||
       this.discountOpen() ||
       this.weightOpen() ||
       this.modifiersOpen() ||
       this.checkoutOpen() ||
-      this.receiptOpen() ||
       this.parkOpen() ||
       this.parkedOpen() ||
       this.splitOpen() ||
       this.layawaysOpen() ||
       this.layawayPayOpen() ||
-      this.layawayCancelOpen() ||
-      this.layawayReceiptOpen(),
+      this.layawayCancelOpen(),
+  );
+  private readonly dialogOpen = computed(() => this.inputDialogOpen() || this.receiptShown());
+  private readonly scannerMode = computed<ScannerMode>(() =>
+    !this.cash.hasOpenSession() || this.overrides.prompt()
+      ? 'off'
+      : this.inputDialogOpen()
+        ? 'guard'
+        : 'on',
   );
 
   constructor() {
     this.scanner.scans$.pipe(takeUntilDestroyed()).subscribe((code) => void this.onScan(code));
+    this.scanner.rejected$
+      .pipe(takeUntilDestroyed())
+      .subscribe((code) => this.warnScan('pos.scan.dialogOpen', code));
     effect(() => {
       // A receipt handed over without the checkout (a deposit whose answer was lost, found on restore or reload).
       const done = this.store.completed();
@@ -581,9 +672,25 @@ export class PosPage implements OnInit, OnDestroy {
       });
     });
     effect(() => {
-      // Both are tracked: the cash session loads after the first run, and the scanner must turn on then.
-      const enabled = !this.dialogOpen() && this.cash.hasOpenSession();
-      untracked(() => (this.scanner.enabled = enabled));
+      this.scanner.mode = this.scannerMode();
+    });
+    effect(() => {
+      // A product went in: an old notice about an unknown code is over. A recent one stays, or a run of quick scans
+      // would hide that one of them was not added.
+      if (!this.store.lastAdded()) return;
+      untracked(() => {
+        if (Date.now() - this.notFoundAt > NOTICE_MIN_MS) this.notFound.set(null);
+      });
+    });
+    effect(() => {
+      if (!this.payWanted() || this.store.busy()) return;
+      // After the outcome of the last add was handled (`stopPay`).
+      setTimeout(() => {
+        if (!this.payWanted() || this.store.busy()) return;
+        this.payWanted.set(false);
+        const error = this.store.lastError();
+        if (!(error && error !== this.errorBeforePay) && !this.dialogOpen()) this.pay();
+      });
     });
   }
 
@@ -606,11 +713,41 @@ export class PosPage implements OnInit, OnDestroy {
 
   protected async onScan(code: string): Promise<void> {
     if (!this.cash.hasOpenSession() || this.unboundSession()) return;
-    this.notFound.set(null);
+    if (this.receiptShown() && !this.leaveReceipt()) {
+      this.warnScan('pos.scan.receiptOpen', code);
+      return;
+    }
+    if (this.advancing) await this.advancing;
     this.onScanResult(await this.store.addCode(code));
   }
 
+  /**
+   * The next customer's first product was scanned with the receipt still open: it closes and the next sale starts. Not
+   * while its ticket is being printed or failed to print, nor when the next bill of a split comes up instead.
+   */
+  private leaveReceipt(): boolean {
+    if (this.receiptOpen()) {
+      if (!this.ticket().settled() || this.store.splitPending()) return false;
+      this.advancing = this.newSale().finally(() => (this.advancing = null));
+      return true;
+    }
+    if (!this.layawayTicket().settled()) return false;
+    this.layawayReceiptOpen.set(false);
+    return true;
+  }
+
+  private warnScan(key: string, code: string): void {
+    this.toast.clear('pos-scan');
+    this.toast.add({
+      key: 'pos-scan',
+      severity: 'warn',
+      summary: this.i18n.translate(key, { code }),
+      life: 6000,
+    });
+  }
+
   private onScanResult(r: ScanResult): void {
+    if (r.kind !== 'added') this.payWanted.set(false); // what is in the cart is not all the customer is buying
     switch (r.kind) {
       case 'prompt':
         this.weightVariant.set(r.variant);
@@ -621,9 +758,10 @@ export class PosPage implements OnInit, OnDestroy {
         break;
       case 'notFound':
         this.notFound.set(r.code);
+        this.notFoundAt = Date.now();
         break;
       case 'ambiguous':
-        this.searchSeed.set(r.code);
+        this.search()?.searchFor(r.code);
         this.tab.set('catalog');
         this.toast.add({
           severity: 'info',
@@ -697,6 +835,39 @@ export class PosPage implements OnInit, OnDestroy {
     this.search()?.focus();
   }
 
+  protected showCart(): void {
+    this.tab.set('cart');
+    this.cart()?.reveal();
+  }
+
+  /** + or - on a line. A measured weight is not stepped: its editor opens to type the new one. */
+  protected onStep(line: SaleLine, dir: 1 | -1): void {
+    const quantity = stepQuantity(line, dir);
+    if (quantity === null) this.openLine(line);
+    else if (Number(quantity) <= 0) void this.onRemove(line);
+    else void this.store.setQuantity(line, quantity);
+  }
+
+  /** Takes a line off at once and offers to put it back, instead of asking before each removal. */
+  protected async onRemove(line: SaleLine): Promise<void> {
+    const modifiers = groupModifierLines(this.store.lines()).modifiers.get(line.id) ?? [];
+    const same = this.store.onScreen();
+    if (!(await this.store.removeLine(line))) return;
+    this.toast.clear('pos-undo');
+    this.toast.add({
+      key: 'pos-undo',
+      severity: 'secondary',
+      summary: this.i18n.translate('pos.cart.removed', { name: line.name }),
+      life: 8000,
+      data: canRestoreLine(line)
+        ? () => {
+            this.toast.clear('pos-undo');
+            void this.store.restoreLine(line, modifiers, same);
+          }
+        : null,
+    });
+  }
+
   protected openLine(l: SaleLine): void {
     this.activeLine.set(l);
     this.lineOpen.set(true);
@@ -714,6 +885,11 @@ export class PosPage implements OnInit, OnDestroy {
   }
 
   protected pay(): void {
+    if (this.store.busy()) {
+      this.errorBeforePay = this.store.lastError();
+      this.payWanted.set(true);
+      return;
+    }
     if (!this.canPay()) return;
     this.checkoutOpen.set(true);
   }
@@ -821,10 +997,10 @@ export class PosPage implements OnInit, OnDestroy {
   }
 
   protected async discard(): Promise<void> {
-    const ok = await this.confirm.ask({
-      message: this.i18n.translate('pos.discardConfirm'),
-      danger: true,
-    });
+    this.confirming.set(true);
+    const ok = await this.confirm
+      .ask({ message: this.i18n.translate('pos.discardConfirm'), danger: true })
+      .finally(() => this.confirming.set(false));
     if (ok) await this.store.discard();
   }
 
@@ -856,10 +1032,12 @@ export class PosPage implements OnInit, OnDestroy {
       case '+':
       case '-': {
         if (isTyping(e.target)) return;
-        const line = this.store.selectedLine();
-        if (!line) return;
-        e.preventDefault();
-        void this.store.setQuantity(line, stepQuantity(line, e.key === '+' ? 1 : -1));
+        const dir = e.key === '+' ? 1 : -1;
+        // Read when it runs: not at all if the key belongs to a scanned code.
+        this.scanner.shortcut(() => {
+          const line = this.store.selectedLine();
+          if (line && !this.dialogOpen()) this.onStep(line, dir);
+        });
         return;
       }
       default:
@@ -867,6 +1045,9 @@ export class PosPage implements OnInit, OnDestroy {
     }
   }
 }
+
+/** How long the notice of an unknown code stays at least, whatever is added after it. */
+const NOTICE_MIN_MS = 4000;
 
 interface ModifierRequest {
   variant: PosVariant;

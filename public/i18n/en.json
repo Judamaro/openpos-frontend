@@ -1715,7 +1715,9 @@
     "scan": {
       "notFound": "Code {{code}} is not registered.",
       "createProduct": "Create product",
-      "ambiguous": "Code {{code}} matches several products: pick one."
+      "ambiguous": "Code {{code}} matches several products: pick one.",
+      "dialogOpen": "Code {{code}} was not added: finish or close the open window and scan it again.",
+      "receiptOpen": "Code {{code}} was not added: finish with the receipt and scan it again."
     },
     "tabs": {
       "label": "Point of sale view",
@@ -1729,7 +1731,10 @@
       "hint": "Type to search or scan a barcode.",
       "showMore": "Show more ({{count}} left)",
       "emptyCatalog": "There are no active products to sell.",
-      "emptyCategory": "There are no products in this category."
+      "emptyCategory": "There are no products in this category.",
+      "failed": "The search failed. Check the connection and try again.",
+      "catalogFailed": "The catalog could not be loaded. You can scan or search in the meantime.",
+      "retry": "Try again"
     },
     "customer": {
       "final": "Walk-in customer",
@@ -1743,7 +1748,8 @@
       "docNumber": "Document number",
       "phone": "Phone",
       "email": "E-mail",
-      "create": "Create and use"
+      "create": "Create and use",
+      "remove": "Remove customer"
     },
     "cart": {
       "empty": "The cart is empty. Scan or search a product.",
@@ -1761,7 +1767,10 @@
       "qtyError": {
         "invalid": "Invalid quantity (max 99,999, up to 3 decimals).",
         "integer": "This product is sold in whole units."
-      }
+      },
+      "updating": "Updating…",
+      "removed": "{{name}} removed",
+      "undo": "Undo"
     },
     "totals": {
       "subtotal": "Subtotal",
@@ -1808,7 +1817,8 @@
       "change": "Change",
       "print": "Print receipt",
       "confirm": "Confirm payment",
-      "insufficient": "The payments do not cover the sale: {{pending}} is missing."
+      "insufficient": "The payments do not cover the sale: {{pending}} is missing.",
+      "unlikelyChange": "The change would be {{change}}. Confirm that you received {{received}}."
     },
     "receipt": {
       "title": "Sale completed",

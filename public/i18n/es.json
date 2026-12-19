@@ -1715,7 +1715,9 @@
     "scan": {
       "notFound": "El código {{code}} no está registrado.",
       "createProduct": "Crear producto",
-      "ambiguous": "El código {{code}} coincide con varios productos: elige uno."
+      "ambiguous": "El código {{code}} coincide con varios productos: elige uno.",
+      "dialogOpen": "El código {{code}} no se agregó: termina o cierra la ventana abierta y escanéalo otra vez.",
+      "receiptOpen": "El código {{code}} no se agregó: termina con el recibo y escanéalo otra vez."
     },
     "tabs": {
       "label": "Vista del punto de venta",
@@ -1729,7 +1731,10 @@
       "hint": "Escribe para buscar o escanea un código de barras.",
       "showMore": "Mostrar más ({{count}} restantes)",
       "emptyCatalog": "No hay productos activos para vender.",
-      "emptyCategory": "No hay productos en esta categoría."
+      "emptyCategory": "No hay productos en esta categoría.",
+      "failed": "No se pudo buscar. Revisa la conexión y vuelve a intentarlo.",
+      "catalogFailed": "No se pudo cargar el catálogo. Puedes escanear o buscar mientras tanto.",
+      "retry": "Reintentar"
     },
     "customer": {
       "final": "Consumidor final",
@@ -1743,7 +1748,8 @@
       "docNumber": "Número de documento",
       "phone": "Teléfono",
       "email": "Correo",
-      "create": "Crear y usar"
+      "create": "Crear y usar",
+      "remove": "Quitar cliente"
     },
     "cart": {
       "empty": "El carrito está vacío. Escanea o busca un producto.",
@@ -1761,7 +1767,10 @@
       "qtyError": {
         "invalid": "Cantidad no válida (máximo 99.999, hasta 3 decimales).",
         "integer": "Este producto se vende por unidades enteras."
-      }
+      },
+      "updating": "Actualizando…",
+      "removed": "Se quitó {{name}}",
+      "undo": "Deshacer"
     },
     "totals": {
       "subtotal": "Subtotal",
@@ -1808,7 +1817,8 @@
       "change": "Cambio",
       "print": "Imprimir ticket",
       "confirm": "Confirmar cobro",
-      "insufficient": "Los pagos no cubren la venta: faltan {{pending}}."
+      "insufficient": "Los pagos no cubren la venta: faltan {{pending}}.",
+      "unlikelyChange": "El cambio sería {{change}}. Confirma que recibiste {{received}}."
     },
     "receipt": {
       "title": "Venta completada",

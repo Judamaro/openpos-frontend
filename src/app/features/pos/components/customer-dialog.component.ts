@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   model,
   output,
   signal,
@@ -110,6 +111,17 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
                 [outlined]="true"
                 data-testid="customer-new"
                 (onClick)="startCreate()"
+              />
+            }
+            @if (removable()) {
+              <p-button
+                type="button"
+                icon="pi pi-user-minus"
+                [label]="'pos.customer.remove' | transloco"
+                severity="secondary"
+                [outlined]="true"
+                data-testid="customer-remove"
+                (onClick)="remove()"
               />
             }
             <span class="spacer"></span>
@@ -234,6 +246,7 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
     }
     .actions {
       display: flex;
+      flex-wrap: wrap;
       gap: 0.5rem;
       align-items: center;
     }
@@ -253,7 +266,10 @@ export class CustomerDialogComponent {
   private readonly i18n = inject(TranslocoService);
 
   readonly visible = model(false);
-  readonly chosen = output<PendingCustomer>();
+  /** The sale has an identified customer, so it can go back to "Consumidor final". */
+  readonly removable = input(false);
+  /** The customer picked, or null to take the current one off the sale. */
+  readonly chosen = output<PendingCustomer | null>();
 
   protected readonly breakpoints = DIALOG_BREAKPOINTS;
   protected readonly docTypes: string[] = [...DOCUMENT_TYPES];
@@ -314,6 +330,11 @@ export class CustomerDialogComponent {
 
   protected choose(c: CustomerSearchResult): void {
     this.chosen.emit(asCustomer(c));
+    this.visible.set(false);
+  }
+
+  protected remove(): void {
+    this.chosen.emit(null);
     this.visible.set(false);
   }
 

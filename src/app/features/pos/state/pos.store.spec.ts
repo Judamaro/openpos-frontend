@@ -8,10 +8,10 @@ import { AuthStore } from '@core/auth/auth.store';
 import { OverrideService } from '@core/override/override.service';
 import { BusinessSettingsLoader } from '@core/settings/business-settings.loader';
 import { CurrentCashSessionStore } from '@shared/cash/current-cash-session.store';
-import { Sale } from '@shared/sales/sale.models';
+import { Sale, SaleLine } from '@shared/sales/sale.models';
 import { SalesApi } from '@shared/sales/sales.api';
 import { PosApi } from '../data/pos.api';
-import { PosStore } from './pos.store';
+import { FINAL_CUSTOMER_ID, PosStore, canRestoreLine } from './pos.store';
 
 const sale = (over: Partial<Sale> = {}): Sale =>
   ({
@@ -662,6 +662,53 @@ describe('PosStore', () => {
       sales['get'].mockReturnValue(throwError(() => new ApiError({ status: 404 })));
       await expect(store.startLayaway(deposit)).rejects.toBeDefined();
       expect(store.sale()).toBeNull();
+    });
+  });
+
+  describe('undo and customer', () => {
+    const removed = {
+      id: 'l1',
+      variant_id: 'v1',
+      quantity: '2.000',
+      note: null,
+      discount: null,
+      unit_price_overridden: false,
+    } as SaleLine;
+
+    it('adds a removed line back with its quantity and modifiers', async () => {
+      await store.addVariant(variant);
+      await store.restoreLine(
+        removed,
+        [{ modifier_option_id: 'o1' } as SaleLine],
+        store.onScreen(),
+      );
+      expect(sales['addLine'].mock.calls[1]).toEqual([
+        's1',
+        2,
+        { variant_id: 'v1', quantity: '2.000', modifiers: ['o1'] },
+      ]);
+    });
+
+    it('does not add it back to another sale', async () => {
+      await store.addVariant(variant);
+      const same = store.onScreen();
+      store.reset();
+      await store.addVariant(variant);
+      expect(await store.restoreLine(removed, [], same)).toBe(false);
+      expect(sales['addLine']).toHaveBeenCalledTimes(2);
+    });
+
+    it('a manual price or a discount is not restored without asking', () => {
+      expect(canRestoreLine(removed)).toBe(true);
+      expect(canRestoreLine({ ...removed, unit_price_overridden: true })).toBe(false);
+      expect(canRestoreLine({ ...removed, discount: {} as SaleLine['discount'] })).toBe(false);
+    });
+
+    it('taking the customer off sends the system customer', async () => {
+      sales['setCustomer'] = vi.fn(() => of(sale({ version: 3 })));
+      await store.addVariant(variant);
+      await store.setCustomer(null);
+      expect(sales['setCustomer']).toHaveBeenCalledWith('s1', 2, FINAL_CUSTOMER_ID);
     });
   });
 });

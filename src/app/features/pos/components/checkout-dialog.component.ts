@@ -44,6 +44,7 @@ import {
   MAX_PAYMENTS,
   MAX_REFERENCE,
   PaymentDraft,
+  isUnlikelyChange,
   summarizePayments,
   suggestedAmount,
   toPaymentRequests,
@@ -236,9 +237,9 @@ export type CheckoutMode = 'sale' | 'layaway';
                         size="small"
                         severity="secondary"
                         [outlined]="true"
-                        [label]="b.value | money"
+                        [label]="(billsIn(d) ? '+ ' : '') + (b.value | money)"
                         [attr.data-testid]="'checkout-bill-' + i + '-' + billKey(b)"
-                        (onClick)="setAmount(i, b.value)"
+                        (onClick)="addBill(i, b.value)"
                       />
                     }
                   </div>
@@ -333,6 +334,29 @@ export type CheckoutMode = 'sale' | 'layaway';
             <small class="hint" data-testid="checkout-layaway-fully-paid">{{
               'pos.layaway.fullyPaid' | transloco
             }}</small>
+          }
+
+          @if (unlikelyChange()) {
+            <p-message severity="warn" data-testid="checkout-unlikely-change">
+              <label class="unlikely" for="pos-unlikely">
+                <p-checkbox
+                  [binary]="true"
+                  [ngModel]="changeAccepted()"
+                  (ngModelChange)="changeAccepted.set($event)"
+                  [ngModelOptions]="{ standalone: true }"
+                  inputId="pos-unlikely"
+                  data-testid="checkout-accept-change"
+                />
+                {{
+                  'pos.checkout.unlikelyChange'
+                    | transloco
+                      : {
+                          received: (summary().tendered | money),
+                          change: (summary().change | money),
+                        }
+                }}
+              </label>
+            </p-message>
           }
 
           <label class="print" for="pos-print">
@@ -461,7 +485,8 @@ export type CheckoutMode = 'sale' | 'layaway';
     .summary .change dd {
       color: var(--p-primary-color);
     }
-    .print {
+    .print,
+    .unlikely {
       display: flex;
       align-items: center;
       gap: 0.5rem;
@@ -564,6 +589,18 @@ export class CheckoutDialogComponent {
       .filter((d) => d.kind === 'BILL')
       .sort((a, b) => compareDecimals(a.value, b.value)),
   );
+  /** The change is larger than any bill: asked before charging, in case the amount received is a slip. */
+  protected readonly unlikelyChange = computed(
+    () =>
+      !this.layaway() &&
+      isUnlikelyChange(
+        this.summary(),
+        this.bills().map((b) => b.value),
+      ),
+  );
+  protected readonly changeAccepted = signal(false);
+  /** The cash row whose amount was entered with the bill buttons: the next bill adds to it. */
+  private readonly billsRow = signal<string | null>(null);
   protected readonly brandOptions = computed(() =>
     CARD_BRANDS.map((b) => ({
       value: b,
@@ -572,6 +609,7 @@ export class CheckoutDialogComponent {
   );
   protected readonly issue = computed(() => {
     if (this.drafts().some((_, i) => this.panRow(i))) return 'reference';
+    if (this.unlikelyChange() && !this.changeAccepted()) return 'unlikelyChange';
     if (this.installment()) {
       if (this.drafts().some((d) => d.kind === 'STORE_CREDIT')) return 'method';
       return validateInstallment(this.drafts(), this.summary(), 'payment');
@@ -625,6 +663,8 @@ export class CheckoutDialogComponent {
     this.error.set(null);
     this.serverRowErrors.set({});
     this.drafts.set([]);
+    this.billsRow.set(null);
+    this.changeAccepted.set(false);
     this.methods.set([]); // nothing from an earlier opening can be used while this one loads
     this.adjustment.set('0.0000');
     // Reopened for the same sale (e.g. after choosing the customer a layaway needs): the cashier's choice stays.
@@ -707,6 +747,7 @@ export class CheckoutDialogComponent {
   }
 
   protected removeRow(i: number): void {
+    this.changeAccepted.set(false);
     this.drafts.update((l) => l.filter((_, idx) => idx !== i));
     this.serverRowErrors.set({});
   }
@@ -714,6 +755,20 @@ export class CheckoutDialogComponent {
   protected setAmount(i: number, value: string | null): void {
     this.drafts.update((l) => l.map((d, idx) => (idx === i ? { ...d, amount: value } : d)));
     this.error.set(null);
+    this.billsRow.set(null);
+    this.changeAccepted.set(false); // it was given for the previous amount
+  }
+
+  protected billsIn(d: PaymentDraft): boolean {
+    return this.billsRow() === d.id;
+  }
+
+  /** A bill handed over: the first one replaces the suggested or typed amount, the following ones add up. */
+  protected addBill(i: number, value: string): void {
+    const row = this.drafts()[i];
+    if (!row) return;
+    this.setAmount(i, this.billsIn(row) ? addDecimals(row.amount ?? '0', value) : value);
+    this.billsRow.set(row.id);
   }
 
   protected setReference(i: number, value: string): void {

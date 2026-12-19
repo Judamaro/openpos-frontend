@@ -2,6 +2,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   forwardRef,
   inject,
   input,
@@ -24,6 +25,8 @@ import { parseDecimal, fromBig } from '@shared/util/decimal';
  * Money field whose model value is a decimal STRING (never a number): `"11900.0000"`, or `null` when empty.
  * Text that is not a number (`"2000x"`) also gives `null`, but the control gets an `invalidNumber` error, so it is never
  * taken for an empty field.
+ * While it is not being edited the amount shows its thousands (`20.000`); it gets the focus as plain digits, all selected,
+ * so typing replaces what it held.
  * Accepts `,` or `.` as decimal separator. `decimals` defaults to the backend money scale (4).
  */
 @Component({
@@ -44,9 +47,12 @@ import { parseDecimal, fromBig } from '@shared/util/decimal';
       [id]="inputId()"
       [attr.aria-label]="ariaLabel()"
       [placeholder]="placeholder()"
-      [value]="text()"
+      [value]="shown()"
       [disabled]="disabled()"
       (input)="onInput($any($event.target).value)"
+      (focus)="onFocus($any($event.target))"
+      (mousedown)="pressed = !focused()"
+      (mouseup)="onMouseUp($event)"
       (blur)="onBlur()"
     />
   `,
@@ -70,6 +76,14 @@ export class MoneyInputComponent implements ControlValueAccessor, Validator {
   readonly ariaLabel = input<string | null>(null);
 
   protected readonly text = signal('');
+  protected readonly focused = signal(false);
+  /** The click that gives the focus: releasing it must not undo the selection. */
+  protected pressed = false;
+  protected readonly shown = computed(() => {
+    const raw = this.text();
+    const big = this.focused() ? null : parseDecimal(raw);
+    return big ? this.grouped(big) : raw;
+  });
   protected readonly disabled = signal(false);
 
   private onChange: (v: string | null) => void = () => undefined;
@@ -99,10 +113,32 @@ export class MoneyInputComponent implements ControlValueAccessor, Validator {
     this.onChange(big ? fromBig(big, this.decimals()) : null);
   }
 
+  protected onFocus(el: HTMLInputElement): void {
+    this.focused.set(true);
+    el.value = this.text();
+    el.select();
+  }
+
+  protected onMouseUp(e: MouseEvent): void {
+    if (this.pressed) e.preventDefault();
+    this.pressed = false;
+  }
+
   protected onBlur(): void {
+    this.focused.set(false);
     const big = parseDecimal(this.text());
     if (big) this.text.set(this.display(big));
     this.onTouched();
+  }
+
+  private grouped(big: Big): string {
+    const plain = this.display(big);
+    const decimals = plain.split('.')[1]?.length ?? 0;
+    // Intl formats exact decimal strings without going through a double.
+    return new Intl.NumberFormat(this.settings.locale(), {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    }).format(plain as unknown as number);
   }
 
   /** Shows the currency's minor units unless the value carries more precision. */

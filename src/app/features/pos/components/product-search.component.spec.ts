@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { TestBed } from '@angular/core/testing';
 import { provideTransloco } from '@jsverse/transloco';
-import { Subject, of } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
+import { ApiError } from '@core/api/problem';
 import { PosVariant } from '../data/models';
 import { PosApi } from '../data/pos.api';
 import { ProductSearchComponent } from './product-search.component';
@@ -12,13 +13,18 @@ interface View {
   visible: () => PosVariant[];
   busy: () => boolean;
   emptyKey: () => string;
+  failed: () => string | false;
+  query: { set: (v: string) => void };
+  retry: () => void;
 }
 
 describe('ProductSearchComponent catalog', () => {
   let loads: Subject<PosVariant[]>[];
+  let search: ReturnType<typeof vi.fn<(term: string) => Observable<PosVariant[]>>>;
 
   function create() {
     loads = [];
+    search = vi.fn(() => of([]));
     TestBed.configureTestingModule({
       providers: [
         provideTransloco({ config: { availableLangs: ['es'], defaultLang: 'es', prodMode: true } }),
@@ -31,14 +37,18 @@ describe('ProductSearchComponent catalog', () => {
               return s;
             },
             categories: () => of([]),
-            search: () => of([]),
+            search,
           },
         },
       ],
     });
     const fixture = TestBed.createComponent(ProductSearchComponent);
     fixture.detectChanges();
-    return { cmp: fixture.componentInstance, view: fixture.componentInstance as unknown as View };
+    return {
+      fixture,
+      cmp: fixture.componentInstance,
+      view: fixture.componentInstance as unknown as View,
+    };
   }
 
   it('lists the catalog when the search box is empty', () => {
@@ -60,12 +70,52 @@ describe('ProductSearchComponent catalog', () => {
     expect(loads[1].observed).toBe(false);
   });
 
-  it('drops the retained list when a reload fails', () => {
+  it('drops the retained list when the catalog stops being available', () => {
     const { cmp, view } = create();
     loads[0].next([v('a')]);
     cmp.refresh();
-    loads[1].error(new Error('403'));
+    loads[1].error(new ApiError({ status: 403 }));
     expect(view.visible()).toEqual([]);
+    expect(view.failed()).toBe(false);
     expect(view.emptyKey()).toBe('pos.search.hint');
+  });
+
+  it('tells a catalog that failed to load from an empty one, and loads it again on retry', () => {
+    const { view } = create();
+    loads[0].error(new ApiError({ status: 0 }));
+    expect(view.failed()).toBe('pos.search.catalogFailed');
+    view.retry();
+    loads[1].next([v('a')]);
+    expect(view.failed()).toBe(false);
+    expect(view.visible().map((x) => x.id)).toEqual(['a']);
+  });
+
+  describe('search', () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    it('never reports a failed search as no results, and repeats it on retry', () => {
+      const { fixture, view } = create();
+      search.mockReturnValueOnce(throwError(() => new ApiError({ status: 0 })));
+      view.query.set('coca');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(300);
+      expect(view.failed()).toBe('pos.search.failed');
+
+      search.mockReturnValueOnce(of([v('coca')]));
+      view.retry();
+      fixture.detectChanges();
+      vi.advanceTimersByTime(300);
+      expect(view.failed()).toBe(false);
+      expect(view.visible().map((x) => x.id)).toEqual(['coca']);
+    });
+
+    it('searches for a code asked for from outside, any number of times', () => {
+      const { cmp, fixture } = create();
+      cmp.searchFor('SKU-1');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(300);
+      expect(search).toHaveBeenCalledWith('SKU-1', null);
+    });
   });
 });

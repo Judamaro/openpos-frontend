@@ -7,7 +7,6 @@ import {
   OnInit,
   computed,
   inject,
-  input,
   output,
   signal,
   viewChild,
@@ -31,6 +30,7 @@ import {
   switchMap,
   tap,
 } from 'rxjs';
+import { isApiError } from '@core/api/problem';
 import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { QtyPipe } from '@shared/pipes/qty.pipe';
 import { CategoryTreeSelectComponent } from '@shared/ui/category-tree-select/category-tree-select.component';
@@ -90,6 +90,19 @@ const BROWSE_PAGE = 60;
 
     @if (busy()) {
       <p class="hint">{{ 'common.loading' | transloco }}</p>
+    } @else if (failed(); as key) {
+      <div class="hint" role="alert" data-testid="pos-search-failed">
+        <p>{{ key | transloco }}</p>
+        <p-button
+          type="button"
+          icon="pi pi-refresh"
+          severity="secondary"
+          [outlined]="true"
+          [label]="'pos.search.retry' | transloco"
+          (onClick)="retry()"
+          data-testid="pos-search-retry"
+        />
+      </div>
     } @else if (visible().length === 0) {
       <p class="hint" data-testid="pos-search-empty">{{ emptyKey() | transloco }}</p>
     } @else {
@@ -218,8 +231,6 @@ export class ProductSearchComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
 
-  /** Initial query (a CODE_AMBIGUOUS scan searches by that code). */
-  readonly initialQuery = input('');
   readonly pick = output<PosVariant>();
 
   protected readonly query = signal('');
@@ -227,6 +238,10 @@ export class ProductSearchComponent implements OnInit {
   protected readonly categories = signal<PosCategory[]>([]);
   protected readonly results = signal<PosVariant[]>([]);
   protected readonly loading = signal(false);
+  private readonly searchFailed = signal(false);
+  /** The catalog could not be loaded for now (offline, server error), as opposed to not being available at all. */
+  private readonly catalogFailed = signal(false);
+  private readonly attempt = signal(0);
   protected readonly searched = computed(() => this.query().trim().length > 0);
   /** Whole sellable catalog for browsing; null until loaded or when it cannot be loaded. */
   private readonly catalog = signal<PosVariant[] | null>(null);
@@ -245,6 +260,12 @@ export class ProductSearchComponent implements OnInit {
   protected readonly busy = computed(() =>
     this.searched() ? this.loading() : this.catalogLoading() && this.catalog() === null,
   );
+  /** What could not be loaded: never shown as "no results", the product may well exist. */
+  protected readonly failed = computed(() =>
+    this.searched()
+      ? this.searchFailed() && 'pos.search.failed'
+      : this.catalogFailed() && 'pos.search.catalogFailed',
+  );
   protected readonly emptyKey = computed(() =>
     this.searched()
       ? 'pos.search.none'
@@ -256,19 +277,29 @@ export class ProductSearchComponent implements OnInit {
   );
 
   constructor() {
-    combineLatest([toObservable(this.query), toObservable(this.categoryId)])
+    combineLatest([
+      toObservable(this.query),
+      toObservable(this.categoryId),
+      toObservable(this.attempt),
+    ])
       .pipe(
         debounceTime(250),
-        distinctUntilChanged(([q1, c1], [q2, c2]) => q1.trim() === q2.trim() && c1 === c2),
+        distinctUntilChanged(
+          ([q1, c1, n1], [q2, c2, n2]) => q1.trim() === q2.trim() && c1 === c2 && n1 === n2,
+        ),
         switchMap(([q, c]) => {
           const term = q.trim();
+          this.searchFailed.set(false);
           if (!term) {
             this.results.set([]);
             return EMPTY;
           }
           this.loading.set(true);
           return this.api.search(term, c).pipe(
-            catchError(() => of([] as PosVariant[])),
+            catchError(() => {
+              this.searchFailed.set(true);
+              return of([] as PosVariant[]);
+            }),
             tap(() => this.loading.set(false)),
           );
         }),
@@ -278,7 +309,6 @@ export class ProductSearchComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    if (this.initialQuery()) this.query.set(this.initialQuery());
     this.refresh();
     // The category filter needs `catalog.read`; without it the POS simply has no filter.
     this.api
@@ -295,12 +325,17 @@ export class ProductSearchComponent implements OnInit {
   refresh(): void {
     this.catalogLoad?.unsubscribe();
     this.catalogLoading.set(true);
+    this.catalogFailed.set(false);
     this.catalogLoad = this.api
       .catalog()
       .pipe(
-        // Without it (older backend, no permission) the POS falls back to search only: a failed reload also drops
-        // the list loaded before, instead of showing stock that can no longer be checked.
-        catchError(() => of(null)),
+        // Without it (older backend, no permission) the POS falls back to search only; any other failure is told and
+        // can be retried. A failed reload also drops the list loaded before, instead of showing stock that can no
+        // longer be checked.
+        catchError((e: unknown) => {
+          this.catalogFailed.set(!(isApiError(e) && (e.status === 403 || e.status === 404)));
+          return of(null);
+        }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((list) => {
@@ -316,6 +351,17 @@ export class ProductSearchComponent implements OnInit {
 
   protected showMore(): void {
     this.shown.update((n) => n + BROWSE_PAGE);
+  }
+
+  /** Looks for `text` as if it had been typed (a scanned code that matches several products). */
+  searchFor(text: string): void {
+    this.categoryId.set(null);
+    this.query.set(text);
+  }
+
+  protected retry(): void {
+    if (this.searched()) this.attempt.update((n) => n + 1);
+    else this.refresh();
   }
 
   focus(): void {

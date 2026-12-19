@@ -1,5 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  output,
+  untracked,
+} from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
@@ -10,10 +21,12 @@ import { SaleLine } from '@shared/sales/sale.models';
 import { fromBig, isZero, toBig } from '@shared/util/decimal';
 import { PosStore } from '../state/pos.store';
 
-/** Quantity after pressing + / -: whole units for UNIT products, 0.1 steps for WEIGHT. */
-export function stepQuantity(line: Pick<SaleLine, 'quantity' | 'sell_by'>, dir: 1 | -1): string {
-  const step = line.sell_by === 'UNIT' ? '1' : '0.1';
-  return fromBig(toBig(line.quantity).plus(toBig(step).times(dir)), 3);
+/** Quantity after pressing + / -, in whole units; null for a WEIGHT product, whose measured weight is only typed. */
+export function stepQuantity(
+  line: Pick<SaleLine, 'quantity' | 'sell_by'>,
+  dir: 1 | -1,
+): string | null {
+  return line.sell_by === 'UNIT' ? fromBig(toBig(line.quantity).plus(dir), 3) : null;
 }
 
 /** The cart: lines with quantity controls, discounts, the server's totals and tax breakdown. */
@@ -38,6 +51,7 @@ export function stepQuantity(line: Pick<SaleLine, 'quantity' | 'sell_by'>, dir: 
               class="line"
               [class.selected]="l.id === store.selectedLineId()"
               [attr.data-testid]="'cart-line-' + l.sku"
+              [attr.data-line]="l.id"
               (click)="store.selectedLineId.set(l.id)"
               (keydown.enter)="store.selectedLineId.set(l.id)"
               tabindex="0"
@@ -78,27 +92,33 @@ export function stepQuantity(line: Pick<SaleLine, 'quantity' | 'sell_by'>, dir: 
               }
               <div class="line__actions">
                 <div class="qty" role="group" [attr.aria-label]="'pos.cart.quantity' | transloco">
-                  <p-button
-                    icon="pi pi-minus"
-                    severity="secondary"
-                    [text]="true"
-                    size="small"
-                    [disabled]="store.busy()"
-                    [ariaLabel]="'pos.cart.decrease' | transloco"
-                    data-testid="line-dec"
-                    (onClick)="step(l, -1); $event.stopPropagation()"
-                  />
+                  @if (l.sell_by === 'UNIT') {
+                    <p-button
+                      icon="pi pi-minus"
+                      severity="secondary"
+                      [text]="true"
+                      size="small"
+                      [disabled]="store.busy()"
+                      [ariaLabel]="'pos.cart.decrease' | transloco"
+                      data-testid="line-dec"
+                      (onClick)="step(l, -1); $event.stopPropagation()"
+                    />
+                  }
                   <span class="qty__value" data-testid="line-qty">{{ l.quantity | qty }}</span>
-                  <p-button
-                    icon="pi pi-plus"
-                    severity="secondary"
-                    [text]="true"
-                    size="small"
-                    [disabled]="store.busy()"
-                    [ariaLabel]="'pos.cart.increase' | transloco"
-                    data-testid="line-inc"
-                    (onClick)="step(l, 1); $event.stopPropagation()"
-                  />
+                  @if (l.sell_by === 'UNIT') {
+                    <p-button
+                      icon="pi pi-plus"
+                      severity="secondary"
+                      [text]="true"
+                      size="small"
+                      [disabled]="store.busy()"
+                      [ariaLabel]="'pos.cart.increase' | transloco"
+                      data-testid="line-inc"
+                      (onClick)="step(l, 1); $event.stopPropagation()"
+                    />
+                  } @else {
+                    <span class="muted">{{ l.uom }}</span>
+                  }
                 </div>
                 <span class="spacer"></span>
                 <p-button
@@ -128,13 +148,22 @@ export function stepQuantity(line: Pick<SaleLine, 'quantity' | 'sell_by'>, dir: 
                   [disabled]="store.busy()"
                   [ariaLabel]="'common.remove' | transloco"
                   data-testid="line-remove"
-                  (onClick)="store.removeLine(l); $event.stopPropagation()"
+                  (onClick)="removeLine.emit(l); $event.stopPropagation()"
                 />
               </div>
             </li>
           }
         </ul>
       }
+
+      <div class="pending" role="status" data-testid="cart-pending">
+        @if (store.busy()) {
+          <span class="pending__text">
+            <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+            {{ 'pos.cart.updating' | transloco }}
+          </span>
+        }
+      </div>
 
       @if (store.sale(); as s) {
         <dl class="totals" data-testid="cart-totals">
@@ -239,6 +268,33 @@ export function stepQuantity(line: Pick<SaleLine, 'quantity' | 'sell_by'>, dir: 
       overflow-y: auto;
       min-height: 0;
     }
+    /* Over the end of the list, so nothing moves; a quick answer never shows it. */
+    .pending {
+      position: relative;
+      height: 0;
+      margin-top: -0.5rem;
+    }
+    .pending__text {
+      position: absolute;
+      inset: auto 0 0.25rem 0;
+      width: fit-content;
+      margin-inline: auto;
+      padding: 0.25rem 0.75rem;
+      border: 1px solid var(--p-content-border-color);
+      border-radius: var(--p-border-radius-md, 8px);
+      background: var(--p-content-background);
+      color: var(--p-text-color);
+      font-size: 0.85rem;
+      animation: appear 1ms 400ms both;
+    }
+    @keyframes appear {
+      from {
+        visibility: hidden;
+      }
+      to {
+        visibility: visible;
+      }
+    }
     .line {
       padding: 0.5rem 0.25rem;
       border-bottom: 1px solid var(--p-content-border-color);
@@ -326,6 +382,8 @@ export class CartComponent {
 
   readonly editLine = output<SaleLine>();
   readonly discountLine = output<SaleLine>();
+  readonly removeLine = output<SaleLine>();
+  readonly quantity = output<{ line: SaleLine; dir: 1 | -1 }>();
   readonly discountDoc = output<void>();
   readonly customer = output<void>();
 
@@ -333,6 +391,34 @@ export class CartComponent {
   /** The lines with their own controls; modifier sub-lines (CAT-05) are listed under them. */
   protected readonly parents = computed(() => this.grouped().parents);
   protected readonly modifiers = computed(() => this.grouped().modifiers);
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  constructor() {
+    effect(() => {
+      const added = this.store.lastAdded();
+      if (added) untracked(() => this.reveal(added.lineId, true));
+    });
+  }
+
+  /** Brings a line into view once it is rendered; `flash` marks the one a product was just added to. */
+  reveal(lineId: string | null = this.store.selectedLineId(), flash = false): void {
+    if (!lineId) return;
+    afterNextRender(
+      () => {
+        const el = this.host.nativeElement.querySelector<HTMLElement>(`[data-line="${lineId}"]`);
+        el?.scrollIntoView?.({ block: 'nearest' });
+        if (!flash || !el?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches)
+          return;
+        el.animate(
+          [{ backgroundColor: 'color-mix(in srgb, var(--p-primary-color) 40%, transparent)' }, {}],
+          { duration: 700, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+        );
+      },
+      { injector: this.injector },
+    );
+  }
 
   protected zero(v: string): boolean {
     return isZero(v);
@@ -348,6 +434,6 @@ export class CartComponent {
   }
 
   protected step(line: SaleLine, dir: 1 | -1): void {
-    void this.store.setQuantity(line, stepQuantity(line, dir));
+    this.quantity.emit({ line, dir });
   }
 }

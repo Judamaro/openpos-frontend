@@ -229,6 +229,38 @@ test.describe('pos', () => {
     await expect(page.getByTestId('total-total')).toContainText('10.000');
   });
 
+  test('a scanned SKU with a hyphen adds the product: its hyphen is not the "-" shortcut', async () => {
+    const line = page.getByTestId(`cart-line-${SKU}`);
+    await scan(page, SKU);
+    await expect(line.getByTestId('line-qty')).toHaveText('3', { timeout: 15_000 });
+
+    // On its own, "-" still takes one unit off the selected line.
+    await page.keyboard.press('-');
+    await expect(line.getByTestId('line-qty')).toHaveText('2', { timeout: 15_000 });
+  });
+
+  test('a removed line can be put back', async () => {
+    const line = page.getByTestId(`cart-line-${SKU}`);
+    await line.getByTestId('line-remove').click();
+    await expect(page.getByTestId('cart-empty')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('pos-undo').click();
+    await expect(line.getByTestId('line-qty')).toHaveText('2', { timeout: 15_000 });
+  });
+
+  test('a scan over the amount received neither changes it nor charges the sale', async () => {
+    await page.getByTestId('pos-pay').click();
+    const amount = page.getByTestId('checkout-amount-0').locator('input');
+    await amount.click();
+    await expect(amount).toHaveValue('10000');
+    await page.keyboard.type(BARCODE, { delay: 2 });
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(BARCODE)).toBeVisible();
+    await expect(amount).toHaveValue('10000');
+    await expect(page.getByTestId('checkout-confirm').locator('button')).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('checkout-total')).toBeHidden();
+  });
+
   test('cash sale with change: 20.000 received for 10.000 gives 10.000 back', async () => {
     await expect(page.getByTestId('pos-pay').locator('button')).toBeEnabled();
     await page.getByTestId('pos-pay').click();
