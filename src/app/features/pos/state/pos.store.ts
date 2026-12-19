@@ -35,6 +35,9 @@ const SPLIT_KEY = 'openpos.pos.split';
 /** The system customer "Consumidor final" (backend `CustomerIds.ConsumidorFinal`): a sale always has a customer. */
 export const FINAL_CUSTOMER_ID = '01930000-0000-7000-8000-00000000c001';
 
+/** Errors that change the screen (see `notify`): they always have their own toast. */
+const SCREEN_CODES = ['NO_OPEN_CASH_SESSION', 'CASH_SESSION_CLOSED', 'SALE_NOT_EDITABLE'];
+
 /** What `addCode` found. */
 export type ScanResult =
   | { kind: 'added'; sale: Sale }
@@ -43,7 +46,8 @@ export type ScanResult =
   | { kind: 'modifiers'; variant: PosVariant; code: string; embedded: boolean }
   | { kind: 'notFound'; code: string }
   | { kind: 'ambiguous'; code: string }
-  | { kind: 'failed' };
+  /** Nothing was added. `code` comes when the cashier has not been told yet: the page shows it with a way to retry. */
+  | { kind: 'failed'; code?: string; reason?: string };
 
 export interface PendingCustomer {
   id: string;
@@ -123,6 +127,11 @@ export class PosStore {
   readonly selectedLineId = signal<string | null>(null);
   /** The line last added to or stepped, also when only its quantity changed (a new object each time). */
   readonly lastAdded = signal<{ lineId: string } | null>(null);
+  /**
+   * Products of this sale whose stock is checked when charging, as they were when added (by variant): the cart warns
+   * about the ones that will not go through.
+   */
+  readonly checkedStock = signal<Record<string, PosVariant>>({});
   readonly pending = signal(0);
   /** Last error of a mutation (dialogs that show errors inline read it). */
   readonly lastError = signal<unknown>(null);
@@ -208,6 +217,16 @@ export class PosStore {
   private showSale(s: Sale): void {
     this.screen++;
     this.setSale(s);
+    if (!this.selectedLine()) this.selectLast();
+  }
+
+  /** Selects the last line, the one + and - act on. */
+  selectLast(): void {
+    this.selectedLineId.set(
+      this.lines()
+        .filter((l) => !l.is_modifier)
+        .at(-1)?.id ?? null,
+    );
   }
 
   /**
@@ -255,8 +274,8 @@ export class PosStore {
     }
   }
 
-  /** Shows an error as a toast and handles the codes that change the state of the screen. */
-  notify(e: unknown): void {
+  /** Shows an error as a toast (unless `quiet`) and handles the codes that change the state of the screen. */
+  notify(e: unknown, quiet = false): void {
     this.lastError.set(e);
     if (isApiError(e)) {
       if (e.code === 'NO_OPEN_CASH_SESSION' || e.code === 'CASH_SESSION_CLOSED') {
@@ -266,6 +285,7 @@ export class PosStore {
         this.dropSale();
       }
     }
+    if (quiet) return;
     this.toast.add({
       severity: isVersionConflict(e) ? 'warn' : 'error',
       summary: this.i18n.translate(isVersionConflict(e) ? 'pos.versionConflict' : 'pos.error'),
@@ -337,6 +357,11 @@ export class PosStore {
 
   // ---- cart operations ----------------------------------------------------------------------------------------------
 
+  private rememberStock(v: PosVariant): void {
+    if (!v.track_stock || v.allow_negative_stock) return;
+    this.checkedStock.update((m) => ({ ...m, [v.id]: v }));
+  }
+
   private selectAdded(sale: Sale | null, variantId: string): void {
     if (!sale) return;
     const line = [...sale.lines]
@@ -368,6 +393,7 @@ export class PosStore {
         ),
       { create: true, same },
     );
+    if (sale) this.rememberStock(variant);
     this.selectAdded(sale, variant.id);
     return !!sale;
   }
@@ -388,6 +414,7 @@ export class PosStore {
     const same = screen ?? this.onScreen();
     return this.enqueue<ScanResult>(async () => {
       if (!same()) return { kind: 'failed' };
+      let sent: { sale: Sale; variant: PosVariant } | null = null;
       try {
         const found = await firstValueFrom(this.pos.lookup(code));
         // Checked first: a code reassigned while the picker was open never leads to another prompt or add.
@@ -417,6 +444,7 @@ export class PosStore {
           return { kind: 'modifiers', variant: found.variant, code, embedded };
         }
         const base = await this.ensureSale();
+        sent = { sale: base, variant: found.variant };
         const next = await firstValueFrom(
           this.sales.addLine(base.id, base.version, {
             code,
@@ -424,14 +452,36 @@ export class PosStore {
           }),
         );
         this.setSale(next);
+        this.rememberStock(found.variant);
         this.selectAdded(next, found.variant.id);
         return { kind: 'added', sale: next };
       } catch (e) {
         if (isApiError(e) && e.code === 'CODE_NOT_FOUND') return { kind: 'notFound', code };
         if (isApiError(e) && e.code === 'CODE_AMBIGUOUS') return { kind: 'ambiguous', code };
-        if (isVersionConflict(e)) await this.reload();
-        this.notify(e);
-        return { kind: 'failed' };
+        const conflict = isVersionConflict(e);
+        if (conflict || (sent && isOutcomeUnknown(e))) await this.reload();
+        // The answer was lost but the line went in: this cashier's sale is exactly one change ahead. Offering to retry
+        // would charge the product twice.
+        const now = this.sale();
+        if (
+          !conflict &&
+          sent &&
+          now?.id === sent.sale.id &&
+          now.version === sent.sale.version + 1
+        ) {
+          this.rememberStock(sent.variant);
+          this.selectAdded(now, sent.variant.id);
+          return { kind: 'added', sale: now };
+        }
+        const ownToast = conflict || (isApiError(e) && SCREEN_CODES.includes(e.code ?? ''));
+        this.notify(e, !ownToast);
+        return {
+          kind: 'failed',
+          code,
+          reason: conflict
+            ? this.i18n.translate('pos.versionConflict')
+            : apiErrorMessage(this.i18n, e),
+        };
       }
     });
   }
@@ -886,6 +936,7 @@ export class PosStore {
     this.dropSale();
     this.pendingCustomer.set(null);
     this.completed.set(null);
+    this.checkedStock.set({});
     this.createAttempt.reset();
     this.completeAttempt.reset();
     this.completeFingerprint = '';

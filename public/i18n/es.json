@@ -1741,7 +1741,12 @@
       "createProduct": "Crear producto",
       "ambiguous": "El código {{code}} coincide con varios productos: elige uno.",
       "dialogOpen": "El código {{code}} no se agregó: termina o cierra la ventana abierta y escanéalo otra vez.",
-      "receiptOpen": "El código {{code}} no se agregó: termina con el recibo y escanéalo otra vez."
+      "receiptOpen": "El código {{code}} no se agregó: termina con el recibo y escanéalo otra vez.",
+      "notAdded": "El código {{code}} no se agregó. {{reason}}",
+      "notAddedMany": "Estos códigos no se agregaron: {{code}}. {{reason}}",
+      "sound": "Sonido cuando un escaneo no se agrega",
+      "soundOn": "Activar sonido de error",
+      "soundOff": "Silenciar sonido de error"
     },
     "tabs": {
       "label": "Vista del punto de venta",
@@ -1848,7 +1853,24 @@
       "print": "Imprimir ticket",
       "confirm": "Confirmar cobro",
       "insufficient": "Los pagos no cubren la venta: faltan {{pending}}.",
-      "unlikelyChange": "El cambio sería {{change}}. Confirma que recibiste {{received}}."
+      "unlikelyChange": "El cambio sería {{change}}. Confirma que recibiste {{received}}.",
+      "shortage": "No hay existencias suficientes de {{name}}: pediste {{requested}}, hay {{available}}.",
+      "showLine": "Ir a la línea",
+      "mixHint": "Para pagar con dos medios, baja el monto y elige el otro.",
+      "issue": {
+        "empty": "Elige un medio de pago.",
+        "tooMany": "Son demasiados pagos: quita alguno.",
+        "amount": "Escribe el monto de {{method}}.",
+        "reference": "Escribe la referencia de {{method}} (4 a 12 caracteres).",
+        "pan": "Cambia la referencia: parece un número de tarjeta.",
+        "last4": "Corrige los últimos 4 dígitos de la tarjeta.",
+        "insufficient": "Faltan {{remaining}} por cubrir.",
+        "overpaid": "Los pagos se pasan del total en {{overpaid}}: baja un monto.",
+        "cashNotNeeded": "Los otros medios ya cubren el total: quita el efectivo.",
+        "unlikelyChange": "Confirma el cambio para poder cobrar.",
+        "customer": "Elige un cliente para el separado.",
+        "method": "Este cobro no admite crédito de tienda: elige otro medio."
+      }
     },
     "receipt": {
       "title": "Venta completada",
@@ -1910,7 +1932,8 @@
       "fullyPaid": "Los pagos cubren toda la venta: cóbrala como venta normal.",
       "confirm": "Separar con este abono",
       "depositTooLow": "El abono es menor que el mínimo del separado ({{minimum}}).",
-      "unresolved": "No se supo si el abono anterior se registró: confirma de nuevo con los mismos pagos (no se cobrará dos veces)."
+      "unresolved": "No se supo si el abono anterior se registró: confirma de nuevo con los mismos pagos (no se cobrará dos veces).",
+      "useMinimum": "Abonar {{minimum}}"
     },
     "layaways": {
       "open": "Separados",
@@ -1961,6 +1984,10 @@
       "pay": "Cobrar",
       "close": "Cerrar la ventana abierta",
       "help": "Ver estos atajos"
+    },
+    "stock": {
+      "none": "Sin existencias",
+      "only": "Solo hay {{available}}"
     }
   },
   "receipt": {

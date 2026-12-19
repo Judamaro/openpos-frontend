@@ -42,6 +42,8 @@ import { isZero } from '@shared/util/decimal';
       [modal]="true"
       [closable]="false"
       [closeOnEscape]="false"
+      [focusOnShow]="false"
+      (onShow)="focusButton('done')"
       [header]="title() | transloco"
       [style]="{ width: '26rem' }"
       [breakpoints]="breakpoints"
@@ -63,7 +65,7 @@ import { isZero } from '@shared/util/decimal';
         <p>{{ 'common.loading' | transloco }}</p>
       }
       <ng-template #footer>
-        <div class="actions">
+        <div #footerActions class="actions">
           @if (directFailed()) {
             <p-button
               type="button"
@@ -85,14 +87,18 @@ import { isZero } from '@shared/util/decimal';
             [disabled]="!receipt()"
             [loading]="printing()"
             data-testid="receipt-print"
+            data-focus="print"
             (onClick)="print()"
           />
           <p-button
             type="button"
             [icon]="doneIcon()"
             [label]="doneLabel() | transloco"
+            [loading]="leaving()"
             data-testid="receipt-new-sale"
-            (onClick)="newSale.emit()"
+            data-focus="done"
+            (keydown.enter)="onEnter($event)"
+            (onClick)="leave()"
           />
         </div>
       </ng-template>
@@ -154,6 +160,9 @@ export class ReceiptDialogComponent {
     () => !this.printPending() && !this.printing() && !this.directFailed() && !this.printFailed(),
   );
   private readonly printFailed = signal(false);
+  /** The cashier is done, but the ticket asked for is still on its way to the printer: the dialog closes after it. */
+  protected readonly leaving = signal(false);
+  private readonly footerActions = viewChild<ElementRef<HTMLElement>>('footerActions');
   private request = 0;
   private readonly width = computed(() => this.receipt()?.template?.paper_width ?? 80);
 
@@ -173,6 +182,7 @@ export class ReceiptDialogComponent {
     this.error.set(null);
     this.directFailed.set(false);
     this.printFailed.set(false);
+    this.leaving.set(false);
     this.printPending.set(this.autoPrint());
     try {
       const doc = await firstValueFrom(this.sales.receipt(s.id));
@@ -184,7 +194,25 @@ export class ReceiptDialogComponent {
       this.error.set(apiErrorMessage(this.i18n, e));
       this.printFailed.set(this.printPending());
       this.printPending.set(false);
+      this.leaving.set(false);
     }
+  }
+
+  /** Enter goes on to the next customer; after a failed print, it tries again. */
+  protected focusButton(which: 'done' | 'print'): void {
+    this.footerActions()
+      ?.nativeElement.querySelector<HTMLElement>(`[data-focus="${which}"] button`)
+      ?.focus();
+  }
+
+  /** Enter still held down from confirming the payment must not skip the change to give back. */
+  protected onEnter(e: Event): void {
+    if ((e as KeyboardEvent).repeat) e.preventDefault();
+  }
+
+  protected leave(): void {
+    if (this.printPending()) this.leaving.set(true);
+    else this.newSale.emit();
   }
 
   protected async print(): Promise<void> {
@@ -211,6 +239,10 @@ export class ReceiptDialogComponent {
   private report(outcome: PrintOutcome): void {
     this.printPending.set(false);
     this.printFailed.set(!outcome.ok);
+    const leaving = this.leaving();
+    this.leaving.set(false);
+    if (!outcome.ok) setTimeout(() => this.focusButton('print'));
+    else if (leaving) this.newSale.emit();
     if (!outcome.ok && this.printer.isDirect()) this.directFailed.set(true);
     if (!outcome.ok) {
       this.toast.add({

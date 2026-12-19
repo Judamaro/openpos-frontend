@@ -104,6 +104,49 @@ describe('PosStore', () => {
     expect(sales['addLine'].mock.calls[0][2]).toEqual({ code: '7702004003508' });
   });
 
+  describe('a scan that fails', () => {
+    const found = {
+      variant: { id: 'v1', sell_by: 'UNIT', track_stock: true, stock_available: null },
+      embedded_quantity: null,
+      embedded_price: null,
+    };
+    const offline = () => throwError(() => new ApiError({ status: 0 }));
+
+    it('hands over its code, so the page can offer to retry it', async () => {
+      pos['lookup'].mockReturnValue(offline());
+      const r = await store.addCode('7701');
+      expect(r).toMatchObject({ kind: 'failed', code: '7701' });
+      expect(TestBed.inject(MessageService).add).not.toHaveBeenCalled();
+    });
+
+    it('counts as added when only the answer was lost: a retry would charge it twice', async () => {
+      pos['lookup'].mockReturnValue(of(found));
+      sales['addLine'].mockReturnValue(offline());
+      sales['get'].mockReturnValue(
+        of(sale({ version: 2, lines: [{ id: 'l1', variant_id: 'v1' } as SaleLine] })),
+      );
+      const r = await store.addCode('7701');
+      expect(r.kind).toBe('added');
+      expect(store.selectedLineId()).toBe('l1');
+      expect(store.checkedStock()['v1']).toBeDefined();
+    });
+
+    it('is not taken as added when the sale did not change', async () => {
+      pos['lookup'].mockReturnValue(of(found));
+      sales['addLine'].mockReturnValue(offline());
+      sales['get'].mockReturnValue(of(sale({ version: 1 })));
+      expect((await store.addCode('7701')).kind).toBe('failed');
+    });
+  });
+
+  it('a sale brought back has its last product selected, for + and -', async () => {
+    sessionStorage.setItem('openpos.pos.sale', 's1');
+    const lines = [{ id: 'l1' }, { id: 'l2' }, { id: 'm1', is_modifier: true }] as SaleLine[];
+    sales['get'].mockReturnValue(of(sale({ lines })));
+    await store.restore();
+    expect(store.selectedLineId()).toBe('l2');
+  });
+
   it('a barcode with an embedded weight is added by code so the backend applies it', async () => {
     pos['lookup'].mockReturnValue(
       of({

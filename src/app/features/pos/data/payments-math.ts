@@ -92,7 +92,7 @@ export type PaymentIssue =
   | 'unlikelyChange';
 
 /** The checks of each row, shared by a sale and a layaway. */
-function validateRows(drafts: readonly PaymentDraft[]): PaymentIssue | null {
+export function validateRows(drafts: readonly PaymentDraft[]): PaymentIssue | null {
   if (drafts.length === 0) return 'empty';
   if (drafts.length > MAX_PAYMENTS) return 'tooMany';
   for (const d of drafts) {

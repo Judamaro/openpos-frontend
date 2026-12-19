@@ -81,6 +81,17 @@ export function stepQuantity(
                     "
                   />
                 }
+                @if (shortage(l); as s) {
+                  <p-tag
+                    severity="danger"
+                    [value]="
+                      s === 'none'
+                        ? ('pos.stock.none' | transloco)
+                        : ('pos.stock.only' | transloco: { available: (s | qty) })
+                    "
+                    data-testid="line-stock"
+                  />
+                }
               </div>
               @if (modifiers().get(l.id); as mods) {
                 <ul class="mods" data-testid="line-modifiers">
@@ -472,6 +483,15 @@ export class CartComponent {
 
   protected pct(rate: string): string {
     return `${Number(toBig(rate).times(100).toFixed(2))}%`;
+  }
+
+  /** What is missing to charge this line, as far as was known when it was added: 'none', or the units there are. */
+  protected shortage(l: SaleLine): string | null {
+    const v = this.store.checkedStock()[l.variant_id];
+    if (!v) return null;
+    const available = toBig(v.stock_available);
+    if (available.gte(toBig(l.quantity))) return null;
+    return available.lte(0) ? 'none' : fromBig(available, 3);
   }
 
   protected step(line: SaleLine, dir: 1 | -1): void {

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { ChangeDetectionStrategy, Component, model } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
 
@@ -20,7 +22,7 @@ const SHORTCUTS: readonly { keys: readonly string[]; text: string }[] = [
 /** The keyboard shortcuts of the POS (`?`). */
 @Component({
   selector: 'app-shortcuts-dialog',
-  imports: [TranslocoPipe, DialogModule],
+  imports: [FormsModule, TranslocoPipe, CheckboxModule, DialogModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p-dialog
@@ -44,6 +46,15 @@ const SHORTCUTS: readonly { keys: readonly string[]; text: string }[] = [
           </div>
         }
       </dl>
+      <label class="sound" for="pos-scan-sound">
+        <p-checkbox
+          [binary]="true"
+          [(ngModel)]="sound"
+          inputId="pos-scan-sound"
+          data-testid="shortcuts-sound"
+        />
+        {{ 'pos.scan.sound' | transloco }}
+      </label>
     </p-dialog>
   `,
   styles: `
@@ -52,6 +63,14 @@ const SHORTCUTS: readonly { keys: readonly string[]; text: string }[] = [
       display: flex;
       flex-direction: column;
       gap: 0.6rem;
+    }
+    .sound {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--p-content-border-color);
     }
     dl div {
       display: grid;
@@ -80,6 +99,8 @@ const SHORTCUTS: readonly { keys: readonly string[]; text: string }[] = [
 })
 export class ShortcutsDialogComponent {
   readonly visible = model(false);
+  /** A scan that adds nothing is heard. */
+  readonly sound = model(true);
 
   protected readonly breakpoints = DIALOG_BREAKPOINTS;
   protected readonly shortcuts = SHORTCUTS;

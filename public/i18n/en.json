@@ -1741,7 +1741,12 @@
       "createProduct": "Create product",
       "ambiguous": "Code {{code}} matches several products: pick one.",
       "dialogOpen": "Code {{code}} was not added: finish or close the open window and scan it again.",
-      "receiptOpen": "Code {{code}} was not added: finish with the receipt and scan it again."
+      "receiptOpen": "Code {{code}} was not added: finish with the receipt and scan it again.",
+      "notAdded": "Code {{code}} was not added. {{reason}}",
+      "notAddedMany": "These codes were not added: {{code}}. {{reason}}",
+      "sound": "Sound when a scan is not added",
+      "soundOn": "Turn on error sound",
+      "soundOff": "Mute error sound"
     },
     "tabs": {
       "label": "Point of sale view",
@@ -1848,7 +1853,24 @@
       "print": "Print receipt",
       "confirm": "Confirm payment",
       "insufficient": "The payments do not cover the sale: {{pending}} is missing.",
-      "unlikelyChange": "The change would be {{change}}. Confirm that you received {{received}}."
+      "unlikelyChange": "The change would be {{change}}. Confirm that you received {{received}}.",
+      "shortage": "Not enough stock of {{name}}: you asked for {{requested}}, there are {{available}}.",
+      "showLine": "Go to line",
+      "mixHint": "To pay with two methods, lower the amount and choose the other one.",
+      "issue": {
+        "empty": "Choose a payment method.",
+        "tooMany": "Too many payments: remove one.",
+        "amount": "Enter the amount for {{method}}.",
+        "reference": "Enter the reference for {{method}} (4 to 12 characters).",
+        "pan": "Change the reference: it looks like a card number.",
+        "last4": "Correct the last 4 digits of the card.",
+        "insufficient": "{{remaining}} still to be covered.",
+        "overpaid": "The payments exceed the total by {{overpaid}}: lower an amount.",
+        "cashNotNeeded": "The other methods already cover the total: remove the cash.",
+        "unlikelyChange": "Confirm the change to continue.",
+        "customer": "Choose a customer for the layaway.",
+        "method": "Store credit is not accepted here: choose another method."
+      }
     },
     "receipt": {
       "title": "Sale completed",
@@ -1910,7 +1932,8 @@
       "fullyPaid": "The payments cover the whole sale: charge it as a normal sale.",
       "confirm": "Start layaway with this deposit",
       "depositTooLow": "The deposit is below the layaway minimum ({{minimum}}).",
-      "unresolved": "It is not known whether the previous payment was recorded: confirm again with the same payments (it will not be charged twice)."
+      "unresolved": "It is not known whether the previous payment was recorded: confirm again with the same payments (it will not be charged twice).",
+      "useMinimum": "Deposit {{minimum}}"
     },
     "layaways": {
       "open": "Layaways",
@@ -1961,6 +1984,10 @@
       "pay": "Pay",
       "close": "Close the open window",
       "help": "Show these shortcuts"
+    },
+    "stock": {
+      "none": "Out of stock",
+      "only": "Only {{available}} left"
     }
   },
   "receipt": {

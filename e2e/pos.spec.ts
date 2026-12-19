@@ -339,6 +339,36 @@ test.describe('pos', () => {
     await expect(page.getByTestId('checkout-total')).toBeHidden();
   });
 
+  test('changing the payment method keeps one payment and says in sight what is missing', async () => {
+    await page.getByTestId('pos-pay').click();
+    await expect(page.getByTestId('checkout-amount-0')).toBeVisible();
+    const methods = page.getByTestId('checkout-dialog');
+    await methods.getByRole('button', { name: 'Tarjeta datáfono' }).click();
+    await methods.getByRole('button', { name: 'Transferencia' }).click();
+    await expect(page.getByTestId('checkout-rows').locator('> li')).toHaveCount(1);
+    await expect(page.getByTestId('checkout-issue')).toContainText('referencia');
+    await expect(page.getByTestId('checkout-issue')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('checkout-confirm')).toBeInViewport({ ratio: 1 });
+    await page.getByTestId('checkout-reference-0').fill('1234');
+    await expect(page.getByTestId('checkout-issue')).toBeHidden();
+    await expect(page.getByTestId('checkout-confirm').locator('button')).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('checkout-total')).toBeHidden();
+  });
+
+  test('a scan without connection stays on screen until it is retried', async () => {
+    const line = page.getByTestId(`cart-line-${SKU}`);
+    await page.route('**/pos/lookup**', (r) => r.abort());
+    await scan(page, BARCODE);
+    await expect(page.getByTestId('pos-not-added')).toContainText(BARCODE);
+    await page.unroute('**/pos/lookup**');
+    await page.getByTestId('pos-not-added-retry').click();
+    await expect(line.getByTestId('line-qty')).toHaveText('3', { timeout: 15_000 });
+    await expect(page.getByTestId('pos-not-added')).toHaveCount(0);
+    await line.getByTestId('line-dec').click();
+    await expect(line.getByTestId('line-qty')).toHaveText('2', { timeout: 15_000 });
+  });
+
   test('cash sale with change: 20.000 received for 10.000 gives 10.000 back', async () => {
     await expect(page.getByTestId('pos-pay').locator('button')).toBeEnabled();
     await page.getByTestId('pos-pay').click();
@@ -357,7 +387,9 @@ test.describe('pos', () => {
     await expect(page.getByTestId('receipt-ticket')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('receipt-total')).toContainText('10.000');
 
-    await page.getByTestId('receipt-new-sale').click();
+    // Enter goes on with the next customer.
+    await expect(page.getByTestId('receipt-new-sale').locator('button')).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(page.getByTestId('receipt-new-sale')).toBeHidden();
     await expect(page.getByTestId('cart-empty')).toBeVisible();
   });

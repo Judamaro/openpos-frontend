@@ -57,6 +57,7 @@ import { hasFinePointer } from '../components/list-keys';
 import { PosVariant } from '../data/models';
 import { readPrintFlag } from '../data/print-flag';
 import { PosStore, ScanResult, canRestoreLine } from '../state/pos.store';
+import { playScanError, readScanSound, writeScanSound } from '../data/scan-sound';
 import { ScannerMode, ScannerService } from '../state/scanner.service';
 
 /**
@@ -285,7 +286,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
       <div
         class="body"
         [class.show-cart]="tab() === 'cart'"
-        [class.has-notice]="notFound() !== null"
+        [class.has-notice]="notFound() !== null || !!notAdded()"
       >
         <section class="catalog" [attr.aria-label]="'pos.tabs.products' | transloco">
           <app-product-search #search (pick)="onPick($event)" />
@@ -309,21 +310,48 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
             (onClick)="pay()"
           />
         </section>
-        @if (notFound(); as code) {
-          <p-message
-            class="notice"
-            severity="warn"
-            [closable]="true"
-            (onClose)="notFound.set(null)"
-            data-testid="pos-not-found"
-          >
-            {{ 'pos.scan.notFound' | transloco: { code } }}
-            @if (auth.hasPermission('catalog.products.create')) {
-              <a routerLink="/catalog/products/new" class="inline-link">
-                {{ 'pos.scan.createProduct' | transloco }}
-              </a>
+        @if (notFound() !== null || notAdded()) {
+          <div class="notice">
+            @if (notAdded(); as f) {
+              <p-message
+                severity="error"
+                [closable]="true"
+                (onClose)="notAdded.set(null)"
+                data-testid="pos-not-added"
+              >
+                {{
+                  (f.codes.length === 1 ? 'pos.scan.notAdded' : 'pos.scan.notAddedMany')
+                    | transloco: { code: f.codes.join(', '), reason: f.reason }
+                }}
+                <p-button
+                  type="button"
+                  icon="pi pi-refresh"
+                  size="small"
+                  severity="danger"
+                  [outlined]="true"
+                  [label]="'pos.search.retry' | transloco"
+                  [disabled]="store.busy()"
+                  data-testid="pos-not-added-retry"
+                  (onClick)="retryScans()"
+                />
+              </p-message>
             }
-          </p-message>
+            @if (notFound(); as code) {
+              <p-message
+                severity="warn"
+                [closable]="true"
+                (onClose)="notFound.set(null)"
+                data-testid="pos-not-found"
+              >
+                {{ 'pos.scan.notFound' | transloco: { code } }}
+                @if (auth.hasPermission('catalog.products.create')) {
+                  <a routerLink="/catalog/products/new" class="inline-link">
+                    {{ 'pos.scan.createProduct' | transloco }}
+                  </a>
+                }
+              </p-message>
+            }
+          </div>
         }
       </div>
       <nav class="tabs" [attr.aria-label]="'pos.tabs.label' | transloco">
@@ -394,13 +422,18 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
       [extrasOnly]="modifiersExtrasOnly()"
       (confirmed)="onModifiers($event)"
     />
-    <app-shortcuts-dialog [(visible)]="shortcutsOpen" />
+    <app-shortcuts-dialog
+      [(visible)]="shortcutsOpen"
+      [sound]="scanSound()"
+      (soundChange)="setScanSound($event)"
+    />
     <app-park-dialog [(visible)]="parkOpen" />
     <app-parked-sales-dialog [(visible)]="parkedOpen" />
     <app-split-dialog [(visible)]="splitOpen" />
     <app-checkout-dialog
       [(visible)]="checkoutOpen"
       (completed)="onCompleted($event)"
+      (showLine)="showLineFromCheckout($event)"
       (chooseCustomer)="chooseCustomerFromCheckout()"
     />
     <app-layaways-dialog [(visible)]="layawaysOpen" (action)="onLayawayAction($event)" />
@@ -555,6 +588,15 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
         width: auto;
       }
     }
+    .notice p-button {
+      display: inline-block;
+      margin-left: 0.5rem;
+    }
+    .notice {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
     .inline-link {
       margin-left: 0.5rem;
       color: var(--p-primary-color);
@@ -692,6 +734,9 @@ export class PosPage implements OnInit, OnDestroy {
   protected readonly modifiersExtrasOnly = signal(false);
   protected readonly notFound = signal<string | null>(null);
   private notFoundAt = 0;
+  /** Codes of this sale that could not be added (offline, server error): they stay until retried or dismissed. */
+  protected readonly notAdded = signal<{ codes: string[]; reason: string } | null>(null);
+  protected readonly scanSound = signal(readScanSound());
   /** What a screen reader hears after a product goes in or its quantity changes. */
   protected readonly announcement = signal('');
   /** The question before discarding the sale is open. */
@@ -760,6 +805,15 @@ export class PosPage implements OnInit, OnDestroy {
       icon: 'pi pi-wallet',
       routerLink: '/cash',
     });
+    if (!this.keyboard && this.cash.hasOpenSession())
+      items.push(
+        item(
+          'sound',
+          this.scanSound() ? 'pos.scan.soundOff' : 'pos.scan.soundOn',
+          this.scanSound() ? 'pi-volume-off' : 'pi-volume-up',
+          () => this.setScanSound(!this.scanSound()),
+        ),
+      );
     if (this.keyboard && this.cash.hasOpenSession())
       items.push(
         item('shortcuts', 'pos.shortcuts.title', 'pi-question-circle', () =>
@@ -825,6 +879,13 @@ export class PosPage implements OnInit, OnDestroy {
         this.announce(added.lineId);
         if (Date.now() - this.notFoundAt > NOTICE_MIN_MS) this.notFound.set(null);
       });
+    });
+    let onScreen: string | null = null;
+    effect(() => {
+      // The codes that failed belong to the sale they were scanned for, not to the one that takes its place.
+      const id = this.store.sale()?.id ?? null;
+      if (onScreen && id !== onScreen) untracked(() => this.notAdded.set(null));
+      onScreen = id;
     });
     this.focusReturn.fallback = () => this.rest();
     effect(() => {
@@ -918,7 +979,20 @@ export class PosPage implements OnInit, OnDestroy {
     return true;
   }
 
+  protected async retryScans(): Promise<void> {
+    const codes = this.notAdded()?.codes ?? [];
+    this.notAdded.set(null);
+    for (const code of codes) await this.onScan(code);
+    this.toSearch();
+  }
+
+  protected setScanSound(on: boolean): void {
+    this.scanSound.set(on);
+    writeScanSound(on);
+  }
+
   private warnScan(key: string, code: string): void {
+    playScanError();
     this.toast.clear('pos-scan');
     this.toast.add({
       key: 'pos-scan',
@@ -941,8 +1015,20 @@ export class PosPage implements OnInit, OnDestroy {
       case 'notFound':
         this.notFound.set(r.code);
         this.notFoundAt = Date.now();
+        playScanError();
         break;
+      case 'failed': {
+        playScanError();
+        const { code, reason } = r;
+        if (code)
+          this.notAdded.update((f) => ({
+            codes: [...(f?.codes ?? []), code],
+            reason: reason ?? '',
+          }));
+        break;
+      }
       case 'ambiguous':
+        playScanError();
         this.search()?.searchFor(r.code);
         this.tab.set('catalog');
         this.toast.add({
@@ -1076,6 +1162,13 @@ export class PosPage implements OnInit, OnDestroy {
     this.checkoutOpen.set(true);
   }
 
+  /** The charge was refused because of this line (no stock): back to the cart, with the line selected. */
+  protected showLineFromCheckout(lineId: string): void {
+    this.checkoutOpen.set(false);
+    this.store.selectedLineId.set(lineId);
+    this.showCart();
+  }
+
   /** A layaway needs a customer: the finder opens; the cashier pays again once one is chosen. */
   protected chooseCustomerFromCheckout(): void {
     this.checkoutOpen.set(false);
@@ -1173,6 +1266,7 @@ export class PosPage implements OnInit, OnDestroy {
 
   protected async newSale(): Promise<void> {
     this.receiptOpen.set(false);
+    this.search()?.clear();
     this.tab.set('catalog');
     await this.store.newSale();
     this.toSearch();
@@ -1233,14 +1327,24 @@ export class PosPage implements OnInit, OnDestroy {
       case '+':
       case '-': {
         if (isTyping(e.target)) {
-          if (!this.search()?.idle() || !this.store.selectedLine()) return;
+          if (!this.search()?.idle() || !this.store.lines().length) return;
           e.preventDefault(); // it is not typed into the search box
         }
         const dir = e.key === '+' ? 1 : -1;
+        const held = e.repeat;
         // Read when it runs: not at all if the key belongs to a scanned code.
         this.scanner.shortcut(() => {
           const line = this.store.selectedLine();
-          if (line && !this.dialogOpen()) this.onStep(line, dir);
+          if (this.dialogOpen()) return;
+          if (!line) {
+            // The selected line was removed: the first press shows which one the next will change.
+            if (held) return;
+            this.store.selectLast();
+            this.cart()?.reveal();
+            return;
+          }
+          if (held && dir < 0 && Number(line.quantity) <= 1) return; // a held key never removes lines
+          this.onStep(line, dir);
         });
         return;
       }

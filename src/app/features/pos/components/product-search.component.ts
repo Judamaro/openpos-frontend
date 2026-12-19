@@ -126,7 +126,7 @@ const BROWSE_PAGE = 60;
               [tabindex]="i === active() ? 0 : -1"
               (focus)="active.set(i)"
               [attr.data-testid]="'pos-product-' + v.sku"
-              (click)="pick.emit(v)"
+              (click)="choose(v)"
             >
               <span class="card__name">{{ v.display_name }}</span>
               <span class="card__sku">{{ v.sku }}</span>
@@ -137,6 +137,8 @@ const BROWSE_PAGE = 60;
                     [severity]="lowStock(v) ? 'danger' : 'secondary'"
                     [value]="(v.stock_available | qty) + ' ' + (v.uom | uom)"
                   />
+                } @else if (v.track_stock && !v.allow_negative_stock) {
+                  <p-tag severity="danger" [value]="'pos.stock.none' | transloco" />
                 }
               </span>
             </button>
@@ -406,11 +408,20 @@ export class ProductSearchComponent implements OnInit {
     const found =
       list.find((v) => v.sku.toLowerCase() === term) ?? (list.length === 1 ? list[0] : null);
     if (found) {
-      this.query.set(''); // a second Enter does not add it again
-      this.pick.emit(found);
+      this.choose(found); // a second Enter does not add it again
     } else if (list.length) {
       afterNextRender(() => this.focusCard(0), { injector: this.injector });
     }
+  }
+
+  /** Hands over a product; what was typed to find it is done with, whether it was chosen with Enter or a click. */
+  protected choose(v: PosVariant): void {
+    this.clear();
+    this.pick.emit(v);
+  }
+
+  clear(): void {
+    this.query.set('');
   }
 
   protected focusCard(i: number): void {

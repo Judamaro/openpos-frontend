@@ -27,11 +27,12 @@ import { SelectModule } from 'primeng/select';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import Big from 'big.js';
 import { firstValueFrom } from 'rxjs';
-import { isApiError } from '@core/api/problem';
+import { ApiError, isApiError } from '@core/api/problem';
 import { AuthStore } from '@core/auth/auth.store';
 import { BusinessSettingsStore } from '@core/settings/business-settings.store';
 import { apiErrorMessage, isVersionConflict } from '@shared/forms/api-error-message';
 import { MoneyPipe, formatMoney } from '@shared/pipes/money.pipe';
+import { QtyPipe } from '@shared/pipes/qty.pipe';
 import { BRAND_LABELS } from '@shared/sales/card-label';
 import { CARD_BRANDS, CardBrand, Sale } from '@shared/sales/sale.models';
 import { SalesApi } from '@shared/sales/sales.api';
@@ -55,6 +56,7 @@ import {
   toPaymentRequests,
   validateInstallment,
   validatePayments,
+  validateRows,
 } from '../data/payments-math';
 import { readPrintFlag, writePrintFlag } from '../data/print-flag';
 import { hasFinePointer } from './list-keys';
@@ -63,6 +65,14 @@ import { PosStore } from '../state/pos.store';
 
 /** Backend `LayawayRules.MaxDays`: the furthest expiry of a layaway. */
 const LAYAWAY_MAX_DAYS = 365;
+
+interface Shortage {
+  name: string;
+  requested: string;
+  available: string;
+  /** The line of the cart to go to, when the sale is the one on screen. */
+  lineId: string | null;
+}
 
 export type CheckoutMode = 'sale' | 'layaway';
 
@@ -91,6 +101,7 @@ export type CheckoutMode = 'sale' | 'layaway';
     SelectButtonModule,
     MoneyInputComponent,
     MoneyPipe,
+    QtyPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -180,7 +191,50 @@ export type CheckoutMode = 'sale' | 'layaway';
           }
 
           @if (error(); as e) {
-            <p-message severity="error" data-testid="checkout-error">{{ e }}</p-message>
+            <p-message severity="error" data-testid="checkout-error">
+              @if (shortages().length) {
+                <ul class="shortages" data-testid="checkout-shortages">
+                  @for (s of shortages(); track $index) {
+                    <li>
+                      <span>{{
+                        'pos.checkout.shortage'
+                          | transloco
+                            : {
+                                name: s.name,
+                                requested: (s.requested | qty),
+                                available: (s.available | qty),
+                              }
+                      }}</span>
+                      @if (s.lineId; as id) {
+                        <p-button
+                          type="button"
+                          size="small"
+                          severity="danger"
+                          [outlined]="true"
+                          [label]="'pos.checkout.showLine' | transloco"
+                          [ariaLabel]="('pos.checkout.showLine' | transloco) + ': ' + s.name"
+                          data-testid="checkout-show-line"
+                          (onClick)="showLine.emit(id)"
+                        />
+                      }
+                    </li>
+                  }
+                </ul>
+              } @else {
+                {{ e }}
+                @if (serverMinimum(); as min) {
+                  <p-button
+                    type="button"
+                    size="small"
+                    severity="danger"
+                    [outlined]="true"
+                    [label]="'pos.layaway.useMinimum' | transloco: { minimum: (min | money) }"
+                    data-testid="checkout-use-minimum"
+                    (onClick)="useMinimum(min)"
+                  />
+                }
+              }
+            </p-message>
           }
 
           <div class="methods" role="group" [attr.aria-label]="'pos.checkout.methods' | transloco">
@@ -196,6 +250,11 @@ export type CheckoutMode = 'sale' | 'layaway';
               />
             }
           </div>
+          @if (canMix()) {
+            <small class="hint" data-testid="checkout-mix-hint">{{
+              'pos.checkout.mixHint' | transloco
+            }}</small>
+          }
 
           <ul class="rows" data-testid="checkout-rows">
             @for (d of drafts(); track d.id; let i = $index) {
@@ -292,20 +351,25 @@ export type CheckoutMode = 'sale' | 'layaway';
                   }
                   @if (needsReference(d)) {
                     <div class="form-field">
-                      <label [for]="'pay-ref-' + i">{{
-                        'pos.checkout.reference' | transloco
-                      }}</label>
+                      <label [for]="'pay-ref-' + i"
+                        >{{ 'pos.checkout.reference' | transloco }}
+                        <span class="required-mark" aria-hidden="true">*</span></label
+                      >
                       <input
                         pInputText
                         [id]="'pay-ref-' + i"
                         autocomplete="off"
+                        aria-required="true"
+                        [attr.aria-describedby]="'pay-ref-hint-' + i"
                         [maxLength]="refMax"
                         [ngModel]="d.reference"
                         (ngModelChange)="setReference(i, $event)"
                         [ngModelOptions]="{ standalone: true }"
                         [attr.data-testid]="'checkout-reference-' + i"
                       />
-                      <small class="hint">{{ 'pos.checkout.referenceHint' | transloco }}</small>
+                      <small class="hint" [id]="'pay-ref-hint-' + i">{{
+                        'pos.checkout.referenceHint' | transloco
+                      }}</small>
                     </div>
                   }
                 }
@@ -339,11 +403,7 @@ export type CheckoutMode = 'sale' | 'layaway';
               </div>
             }
           </dl>
-          @if (layaway() && issue() === 'fullyPaid') {
-            <small class="hint" data-testid="checkout-layaway-fully-paid">{{
-              'pos.layaway.fullyPaid' | transloco
-            }}</small>
-          }
+          <p class="sr-only" role="status" data-testid="checkout-status">{{ spoken() }}</p>
 
           @if (unlikelyChange()) {
             <p-message severity="warn" data-testid="checkout-unlikely-change">
@@ -381,6 +441,9 @@ export type CheckoutMode = 'sale' | 'layaway';
           </label>
 
           <div class="actions">
+            @if (issueText(); as why) {
+              <span class="why" data-testid="checkout-issue">{{ why }}</span>
+            }
             <p-button
               type="button"
               severity="secondary"
@@ -471,6 +534,24 @@ export type CheckoutMode = 'sale' | 'layaway';
       grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
       gap: 0.5rem;
     }
+    .why {
+      flex: 1 1 14rem;
+      align-self: center;
+    }
+    .shortages {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .shortages li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem 0.75rem;
+    }
     .err {
       color: var(--app-danger-text);
     }
@@ -505,6 +586,7 @@ export type CheckoutMode = 'sale' | 'layaway';
     }
     .actions {
       display: flex;
+      flex-wrap: wrap;
       justify-content: flex-end;
       gap: 0.5rem;
     }
@@ -519,16 +601,19 @@ export type CheckoutMode = 'sale' | 'layaway';
         grid-template-columns: minmax(0, 1fr);
       }
     }
-    /* On phones the buttons stay in sight while the rest scrolls. */
+    /* The buttons, and why they cannot be used yet, stay in sight while the rest scrolls. */
+    .actions {
+      --pad: var(--p-dialog-content-padding-bottom, var(--p-overlay-modal-padding));
+      position: sticky;
+      bottom: calc(-1 * var(--pad)); /* over the padding of the dialog, too */
+      z-index: 1;
+      margin-bottom: calc(-1 * var(--pad));
+      padding-block: 0.75rem var(--pad);
+      background: var(--p-dialog-background);
+    }
     @media (max-width: 767px) {
-      .actions {
-        --pad: var(--p-dialog-content-padding-bottom, var(--p-overlay-modal-padding));
-        position: sticky;
-        bottom: calc(-1 * var(--pad)); /* over the padding of the dialog, too */
-        z-index: 1;
-        margin-bottom: calc(-1 * var(--pad));
-        padding-block: 0.75rem var(--pad);
-        background: var(--p-dialog-background);
+      .why {
+        flex-basis: 100%;
       }
     }
   `,
@@ -549,6 +634,8 @@ export class CheckoutDialogComponent {
   readonly completed = output<Sale>();
   /** A layaway needs an identified customer: the page closes this dialog and opens the customer finder. */
   readonly chooseCustomer = output<void>();
+  /** Closes this dialog and goes to a line of the cart (the one without stock). */
+  readonly showLine = output<string>();
   /** The layaway of `payFor` changed meanwhile (412): the page reads it again; the payments typed are kept. */
   readonly layawayChanged = output<string>();
 
@@ -563,6 +650,10 @@ export class CheckoutDialogComponent {
   protected readonly print = signal(readPrintFlag());
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** The lines the server refused for lack of stock, named as in the cart. */
+  protected readonly shortages = signal<Shortage[]>([]);
+  /** The minimum deposit the server asked for when it refused the one typed. */
+  protected readonly serverMinimum = signal<string | null>(null);
   private readonly serverRowErrors = signal<Record<number, string>>({});
   protected readonly mode = signal<CheckoutMode>('sale');
   /** A payment on an existing layaway (`payFor`). */
@@ -636,7 +727,7 @@ export class CheckoutDialogComponent {
   protected readonly changeAccepted = signal(false);
   /** The cash row whose amount was entered with the bill buttons: the next bill adds to it. */
   private readonly billsRow = signal<string | null>(null);
-  /** The cash row suggested when the dialog opens, while its amount is untouched. */
+  /** The only payment, suggested by the dialog, while its amount is untouched. */
   private readonly suggestedRow = signal<string | null>(null);
   private readonly form = viewChild<ElementRef<HTMLElement>>('form');
   private readonly injector = inject(Injector);
@@ -661,6 +752,41 @@ export class CheckoutDialogComponent {
     }
     return validatePayments(this.drafts(), this.summary());
   });
+  /** Why the payment cannot be confirmed yet, in words; next to the button it explains. */
+  protected readonly issueText = computed(() => {
+    const issue = this.issue();
+    if (!issue || !this.methods().length) return null;
+    if (issue === 'fullyPaid') return this.i18n.translate('pos.layaway.fullyPaid');
+    const drafts = this.drafts();
+    const pan = drafts.some((_, i) => this.panRow(i));
+    const row =
+      issue === 'amount' || issue === 'reference'
+        ? drafts.find((d) => validateRows([d]) === issue)
+        : undefined;
+    const money = (v: string) =>
+      formatMoney(
+        v,
+        this.target()?.currency ?? this.business.currency(),
+        this.business.minorUnits(),
+        this.business.locale(),
+      );
+    return this.i18n.translate(`pos.checkout.issue.${pan ? 'pan' : issue}`, {
+      method: row ? this.methodName(row) : '',
+      remaining: money(this.summary().remaining),
+      overpaid: money(this.summary().overpaid),
+    });
+  });
+  /** One payment already covers everything: how to pay with two is not obvious. */
+  protected readonly canMix = computed(
+    () =>
+      !this.layaway() &&
+      !this.installment() &&
+      this.drafts().length === 1 &&
+      isZero(this.summary().remaining) &&
+      this.usableMethods().length > 1,
+  );
+  /** What a screen reader hears once the amounts settle: what is missing, or the change to give back. */
+  protected readonly spoken = signal('');
 
   /** The sale the payments were entered for; null while closed. */
   private openedFor: string | null = null;
@@ -676,6 +802,24 @@ export class CheckoutDialogComponent {
   private readonly unresolved = new Map<string, { version: number; drafts: PaymentDraft[] }>();
 
   constructor() {
+    effect((onCleanup) => {
+      const s = this.summary();
+      const why = this.issueText();
+      const text =
+        !this.visible() || !this.drafts().length
+          ? ''
+          : (why ??
+            (isZero(s.change)
+              ? ''
+              : `${this.i18n.translate('pos.checkout.change')} ${formatMoney(
+                  s.change,
+                  this.target()?.currency ?? this.business.currency(),
+                  this.business.minorUnits(),
+                  this.business.locale(),
+                )}`));
+      const timer = setTimeout(() => this.spoken.set(text), 700);
+      onCleanup(() => clearTimeout(timer));
+    });
     // The payments belong to the sale the dialog was opened for: if another one takes its place (e.g. a conflict
     // reload finds the bill was split and the next bill comes up), the dialog closes and is opened again for it.
     effect(() => {
@@ -763,11 +907,23 @@ export class CheckoutDialogComponent {
     );
   }
 
-  /** A method picked: it takes the place of the suggested cash if nobody touched it, or is one more payment. */
+  /**
+   * A method picked. With something left to pay it is one more payment; with nothing left the customer changed their mind,
+   * so it takes the place of the last one, for the same part of the bill. An amount nobody touched is replaced too.
+   */
   protected pickMethod(m: PosPaymentMethod): void {
-    if (this.drafts().length === 1 && this.drafts()[0].id === this.suggestedRow())
-      this.drafts.set([]);
-    this.addRow(m);
+    const rows = this.drafts();
+    const last = rows.at(-1);
+    const untouched = rows.length === 1 && last?.id === this.suggestedRow();
+    if (last && (untouched || isZero(this.summary().remaining))) {
+      if (last.methodId !== m.id) {
+        this.removeRow(rows.length - 1);
+        this.billsRow.set(null);
+        this.addRow(m);
+        if (untouched) this.suggestedRow.set(this.drafts().at(-1)?.id ?? null);
+      }
+    } else this.addRow(m);
+    this.error.set(null);
     this.focusAmount(this.drafts().length - 1);
   }
 
@@ -932,6 +1088,15 @@ export class CheckoutDialogComponent {
       }
     } finally {
       this.submitting.set(false);
+      // The button was disabled while it waited and lost the focus: without one, Esc would not close the dialog.
+      afterNextRender(
+        () => {
+          const { activeElement, body } = this.doc;
+          if (this.visible() && (!activeElement || activeElement === body))
+            this.form()?.nativeElement.focus();
+        },
+        { injector: this.injector },
+      );
     }
   }
 
@@ -943,10 +1108,13 @@ export class CheckoutDialogComponent {
   }
 
   private describe(e: unknown): string {
+    this.shortages.set([]);
+    this.serverMinimum.set(null);
     if (isApiError(e)) {
+      if (e.code === 'INSUFFICIENT_STOCK') this.shortages.set(this.shortagesOf(e));
       if (e.code === 'DEPOSIT_TOO_LOW') {
         const minimum = e.extra<string>('minimum');
-        if (minimum) this.minimumFromServer(minimum);
+        if (minimum && this.drafts().length === 1) this.serverMinimum.set(minimum);
         return this.i18n.translate('pos.layaway.depositTooLow', {
           minimum: formatMoney(
             minimum,
@@ -971,9 +1139,28 @@ export class CheckoutDialogComponent {
     return apiErrorMessage(this.i18n, e);
   }
 
-  /** The server told the minimum deposit: the first payment row is set to it so the cashier only has to confirm. */
-  private minimumFromServer(minimum: string): void {
-    if (this.drafts().length === 1) this.setAmount(0, minimum);
+  /** The products the server names by SKU, with the name the cashier sees and, for the sale on screen, their line. */
+  private shortagesOf(e: ApiError): Shortage[] {
+    const lines = this.target()?.lines ?? [];
+    const items =
+      e.extra<{ variant_id?: string; sku: string; requested: string; available: string }[]>(
+        'variants',
+      );
+    return (Array.isArray(items) ? items : []).map((v) => {
+      const line = lines.find((l) => l.variant_id === v.variant_id || l.sku === v.sku);
+      return {
+        name: line?.name ?? v.sku,
+        requested: v.requested,
+        available: v.available,
+        lineId: this.installment() ? null : (line?.parent_line_id ?? line?.id ?? null),
+      };
+    });
+  }
+
+  /** The deposit is what the customer hands over: it only becomes the minimum if the cashier says so. */
+  protected useMinimum(minimum: string): void {
+    this.setAmount(0, minimum);
+    this.focusAmount(0);
   }
 }
 
