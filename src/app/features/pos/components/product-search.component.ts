@@ -185,6 +185,11 @@ const BROWSE_PAGE = 60;
       flex: 1 1 10rem;
       max-width: 18rem;
     }
+    @media (max-width: 479px) {
+      .bar__cat {
+        max-width: none;
+      }
+    }
     .hint {
       color: var(--p-text-muted-color);
       text-align: center;

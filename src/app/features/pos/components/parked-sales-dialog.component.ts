@@ -138,7 +138,7 @@ function contentsOf(s: Sale): ParkedContents {
       display: flex;
       flex-direction: column;
     }
-    .info .muted {
+    .muted {
       color: var(--p-text-muted-color);
       font-size: 0.85rem;
     }

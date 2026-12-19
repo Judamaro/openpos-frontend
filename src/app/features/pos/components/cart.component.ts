@@ -186,7 +186,7 @@ export function stepQuantity(
         }
       </div>
 
-      @if (store.sale(); as s) {
+      @if (store.lines().length ? store.sale() : null; as s) {
         <dl class="totals" data-testid="cart-totals">
           <div>
             <dt>{{ 'pos.totals.subtotal' | transloco }}</dt>

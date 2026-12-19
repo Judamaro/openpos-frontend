@@ -388,7 +388,7 @@ export type CheckoutMode = 'sale' | 'layaway';
                 <dt>{{ 'pos.layaway.deposit' | transloco }}</dt>
                 <dd data-testid="checkout-deposit">{{ deposit() | money }}</dd>
               </div>
-              <div class="change">
+              <div>
                 <dt>{{ 'pos.layaway.balance' | transloco }}</dt>
                 <dd data-testid="checkout-balance">{{ summary().remaining | money }}</dd>
               </div>

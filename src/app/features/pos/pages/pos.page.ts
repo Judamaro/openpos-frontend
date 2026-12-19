@@ -957,9 +957,13 @@ export class PosPage implements OnInit, OnDestroy {
     });
     let onScreen: string | null = null;
     effect(() => {
-      // The codes that failed belong to the sale they were scanned for, not to the one that takes its place.
+      // The codes that failed and the line that can be put back belong to their sale, not to the one that takes its place.
       const id = this.store.sale()?.id ?? null;
-      if (onScreen && id !== onScreen) untracked(() => this.notAdded.set(null));
+      if (onScreen && id !== onScreen)
+        untracked(() => {
+          this.notAdded.set(null);
+          this.toast.clear('pos-undo');
+        });
       onScreen = id;
     });
     this.focusReturn.fallback = () => this.rest();
