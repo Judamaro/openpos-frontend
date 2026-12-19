@@ -168,6 +168,9 @@ export class PosStore {
     return c ? !c.is_system : !!this.pendingCustomer() && !this.pendingCustomer()?.isSystem;
   });
 
+  /** Grows when this till parks or resumes a sale: the count of parked ones changed. */
+  readonly parkedChanges = signal(0);
+
   private tail: Promise<unknown> = Promise.resolve();
   private readonly createAttempt = new SubmitAttempt();
   private readonly completeAttempt = new SubmitAttempt();
@@ -700,6 +703,7 @@ export class PosStore {
       if (!s) return false;
       try {
         await firstValueFrom(this.sales.park(s.id, s.version, label?.trim() || null));
+        this.parkedChanges.update((n) => n + 1);
         this.dropSale();
         this.pendingCustomer.set(null);
         this.toast.add({
@@ -729,6 +733,7 @@ export class PosStore {
       try {
         parked = await firstValueFrom(this.sales.get(id));
         const resumed = await firstValueFrom(this.sales.resume(id, parked.version));
+        this.parkedChanges.update((n) => n + 1);
         this.pendingCustomer.set(null);
         this.showSale(resumed);
         return true;
@@ -752,6 +757,7 @@ export class PosStore {
         s.cashier_id === this.auth.user()?.id &&
         s.version === parked.version + 1;
       if (!mine) return false;
+      this.parkedChanges.update((n) => n + 1);
       this.pendingCustomer.set(null);
       this.showSale(s);
       return true;

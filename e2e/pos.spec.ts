@@ -434,9 +434,11 @@ test.describe('pos', () => {
     await expect(page.getByTestId('park-dialog')).toBeHidden({ timeout: 15_000 });
     await expect(page.getByTestId('cart-empty')).toBeVisible();
 
+    await expect(page.getByTestId('pos-parked')).toContainText('(1)', { timeout: 15_000 });
     await page.getByTestId('pos-parked').click();
     const row = page.getByTestId('parked-row').filter({ hasText: label });
     await expect(row).toBeVisible({ timeout: 15_000 });
+    await expect(row.getByTestId('parked-contents')).toBeVisible({ timeout: 15_000 });
     await expect(row).toContainText('4.000');
     await row.getByTestId('parked-resume').click();
     await expect(page.getByTestId('parked-dialog')).toBeHidden({ timeout: 15_000 });

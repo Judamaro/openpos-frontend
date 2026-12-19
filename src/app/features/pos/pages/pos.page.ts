@@ -55,6 +55,7 @@ import { WeightDialogComponent } from '../components/weight-dialog.component';
 import { ModifierChoice, ModifiersDialogComponent } from '../components/modifiers-dialog.component';
 import { hasFinePointer } from '../components/list-keys';
 import { PosVariant } from '../data/models';
+import { readRegisterName } from '../data/register-name';
 import { readPrintFlag } from '../data/print-flag';
 import { PosStore, ScanResult, canRestoreLine } from '../state/pos.store';
 import { playScanError, readScanSound, writeScanSound } from '../data/scan-sound';
@@ -112,6 +113,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
           data-testid="pos-session-status"
         />
       }
+      <span class="who" data-testid="pos-who">{{ who() }}</span>
       @if (store.splitInfo(); as sp) {
         <span class="split-tag" data-testid="pos-split-info">
           {{ 'pos.split.progress' | transloco: { part: sp.part, total: sp.total } }}
@@ -141,33 +143,8 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
       />
       @if (cash.hasOpenSession() && !unboundSession() && !cash.takenByOther()) {
         <p-button
-          icon="pi pi-clone"
-          [label]="'pos.split.open' | transloco"
-          [ariaLabel]="'pos.split.open' | transloco"
-          styleClass="top__btn"
-          severity="secondary"
-          [text]="true"
-          size="small"
-          [disabled]="!canSplit()"
-          data-testid="pos-split"
-          (onClick)="splitOpen.set(true)"
-        />
-        <p-button
-          icon="pi pi-pause"
-          [label]="'pos.park.open' | transloco"
-          [ariaLabel]="'pos.park.open' | transloco"
-          styleClass="top__btn"
-          severity="secondary"
-          [text]="true"
-          size="small"
-          [disabled]="!canPark()"
-          data-testid="pos-park"
-          (onClick)="parkOpen.set(true)"
-        />
-        <p-button
           icon="pi pi-list"
-          [label]="'pos.parked.open' | transloco"
-          [ariaLabel]="'pos.parked.open' | transloco"
+          [label]="parkedLabel()"
           styleClass="top__btn"
           severity="secondary"
           [text]="true"
@@ -185,19 +162,6 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
           size="small"
           data-testid="pos-layaways"
           (onClick)="layawaysOpen.set(true)"
-        />
-      }
-      @if (cash.hasOpenSession()) {
-        <p-button
-          icon="pi pi-times"
-          [label]="'pos.discard' | transloco"
-          styleClass="top__btn"
-          severity="secondary"
-          [text]="true"
-          size="small"
-          [disabled]="!canDiscard()"
-          data-testid="pos-discard"
-          (onClick)="discard()"
         />
       }
       <a
@@ -292,6 +256,40 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
           <app-product-search #search (pick)="onPick($event)" />
         </section>
         <section class="cart" [attr.aria-label]="'pos.tabs.cart' | transloco">
+          <div class="sale-actions" role="group" [attr.aria-label]="'pos.saleActions' | transloco">
+            <p-button
+              icon="pi pi-clone"
+              [label]="'pos.split.open' | transloco"
+              [ariaLabel]="'pos.split.open' | transloco"
+              severity="secondary"
+              [text]="true"
+              size="small"
+              [disabled]="!canSplit()"
+              data-testid="pos-split"
+              (onClick)="splitOpen.set(true)"
+            />
+            <p-button
+              icon="pi pi-pause"
+              [label]="'pos.park.open' | transloco"
+              [ariaLabel]="'pos.park.open' | transloco"
+              severity="secondary"
+              [text]="true"
+              size="small"
+              [disabled]="!canPark()"
+              data-testid="pos-park"
+              (onClick)="parkOpen.set(true)"
+            />
+            <p-button
+              icon="pi pi-times"
+              [label]="'pos.discard' | transloco"
+              severity="secondary"
+              [text]="true"
+              size="small"
+              [disabled]="!canDiscard()"
+              data-testid="pos-discard"
+              (onClick)="discard()"
+            />
+          </div>
           <app-cart
             (editLine)="openLine($event)"
             (discountLine)="openLineDiscount($event)"
@@ -428,7 +426,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
       (soundChange)="setScanSound($event)"
     />
     <app-park-dialog [(visible)]="parkOpen" />
-    <app-parked-sales-dialog [(visible)]="parkedOpen" />
+    <app-parked-sales-dialog #parkedSales [(visible)]="parkedOpen" />
     <app-split-dialog [(visible)]="splitOpen" />
     <app-checkout-dialog
       [(visible)]="checkoutOpen"
@@ -463,6 +461,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
       [(visible)]="receiptOpen"
       [sale]="store.completed()"
       [split]="store.splitInfo()"
+      (registerName)="registerName.set($event)"
       [autoPrint]="autoPrint()"
       (newSale)="newSale()"
     />
@@ -495,8 +494,24 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
     .top .spacer {
       flex: 1;
     }
+    .top .who {
+      flex: 0 10 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--p-text-muted-color);
+      font-size: 0.9rem;
+    }
     .top__menu {
       display: none;
+    }
+    /* What is done to the whole sale, at its head; the header keeps what goes beyond it. */
+    .sale-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.25rem;
     }
     .top__title {
       margin: 0;
@@ -605,7 +620,15 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
     .tabs {
       display: none;
     }
+    @media (min-width: 1600px) {
+      .body {
+        grid-template-columns: minmax(0, 1fr) 34rem;
+      }
+    }
     @media (max-width: 991px) {
+      .sale-actions {
+        display: none;
+      }
       .body {
         grid-template-columns: minmax(0, 1fr);
         padding: 0.5rem;
@@ -658,6 +681,13 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
       .top app-status-tag {
         display: none;
       }
+      /* No room for both: who is selling says more than the name of the page, still there for screen readers. */
+      .top .top__title {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        clip-path: inset(50%);
+      }
     }
     /* Fingers: nothing smaller than 44 px, in the page or in its dialogs (they render inside it). */
     @media (pointer: coarse) {
@@ -696,6 +726,7 @@ export class PosPage implements OnInit, OnDestroy {
   private readonly search = viewChild<ProductSearchComponent>('search');
   private readonly cart = viewChild(CartComponent);
   private readonly ticket = viewChild.required<ReceiptDialogComponent>('ticket');
+  private readonly parkedSales = viewChild.required<ParkedSalesDialogComponent>('parkedSales');
   private readonly layawayTicket = viewChild.required<ReceiptDialogComponent>('layawayTicket');
 
   /** Key names are shown only where there is likely a keyboard. */
@@ -748,6 +779,8 @@ export class PosPage implements OnInit, OnDestroy {
   /** The next sale being started by a scan over the receipt: later scans wait for it. */
   private advancing: Promise<void> | null = null;
   protected readonly autoPrint = signal(false);
+  /** Told by a receipt of this visit; before one, the name remembered from earlier receipts is shown. */
+  protected readonly registerName = signal<string | null>(null);
 
   /**
    * This browser is paired, but the user signed in before it was (or on another terminal): the backend takes the
@@ -769,6 +802,18 @@ export class PosPage implements OnInit, OnDestroy {
   protected readonly canDiscard = computed(
     () => !!this.store.sale() || !!this.store.pendingCustomer(),
   );
+  protected readonly parkedLabel = computed(() => {
+    this.lang();
+    const count = this.parkedSales().count();
+    return count
+      ? this.i18n.translate('pos.parked.openCount', { count })
+      : this.i18n.translate('pos.parked.open');
+  });
+  /** Who is selling and on which register: the sales and the cash of the session go to them. */
+  protected readonly who = computed(() => {
+    const register = this.registerName() ?? readRegisterName(this.cash.registerId());
+    return [register, this.auth.user()?.full_name].filter(Boolean).join(' · ');
+  });
   /** The header on narrow screens: the same actions, named. */
   protected readonly menuItems = computed<MenuItem[]>(() => {
     this.lang();
@@ -792,7 +837,10 @@ export class PosPage implements OnInit, OnDestroy {
             !this.canSplit(),
           ),
           item('park', 'pos.park.open', 'pi-pause', () => this.parkOpen.set(true), !this.canPark()),
-          item('parked', 'pos.parked.open', 'pi-list', () => this.parkedOpen.set(true)),
+          {
+            ...item('parked', 'pos.parked.open', 'pi-list', () => this.parkedOpen.set(true)),
+            label: this.parkedLabel(),
+          },
           item('layaways', 'pos.layaways.open', 'pi-bookmark', () => this.layawaysOpen.set(true)),
         );
       items.push(

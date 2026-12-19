@@ -27,6 +27,7 @@ import { PrintOutcome, ReceiptPrinter } from '@shared/sales/receipt/receipt-prin
 import { SalesApi } from '@shared/sales/sales.api';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
 import { isZero } from '@shared/util/decimal';
+import { writeRegisterName } from '../data/register-name';
 
 /**
  * TIC-01: the completed sale's ticket on screen, `window.print()` + print-status, and "Nueva venta". Also the receipt of
@@ -52,7 +53,7 @@ import { isZero } from '@shared/util/decimal';
       @if (sale(); as s) {
         @if (!isZero(s.change_total)) {
           <div class="change" data-testid="receipt-change-big">
-            {{ 'pos.checkout.change' | transloco }}: <strong>{{ s.change_total | money }}</strong>
+            {{ 'pos.checkout.change' | transloco }} <strong>{{ s.change_total | money }}</strong>
           </div>
         }
       }
@@ -115,7 +116,10 @@ import { isZero } from '@shared/util/decimal';
       margin-bottom: 0.5rem;
     }
     .change strong {
-      font-size: 1.8rem;
+      display: block;
+      font-size: 3rem;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
       color: var(--p-primary-color);
     }
     .paper {
@@ -147,6 +151,7 @@ export class ReceiptDialogComponent {
   /** The sale is a bill of a split (POS-05): which one, and of how many. */
   readonly split = input<{ part: number; total: number } | null>(null);
   readonly newSale = output<void>();
+  readonly registerName = output<string>();
 
   protected readonly breakpoints = DIALOG_BREAKPOINTS;
   protected readonly receipt = signal<ReceiptDocument | null>(null);
@@ -201,6 +206,7 @@ export class ReceiptDialogComponent {
       const doc = await firstValueFrom(this.sales.receipt(s.id));
       if (!current()) return;
       this.receipt.set(doc);
+      this.rememberRegister(doc);
       if (this.autoPrint()) setTimeout(() => current() && void this.print(), 150);
     } catch (e) {
       if (!current()) return;
@@ -226,6 +232,13 @@ export class ReceiptDialogComponent {
   protected leave(): void {
     if (this.printPending()) this.leaving.set(true);
     else this.newSale.emit();
+  }
+
+  private rememberRegister(r: ReceiptDocument): void {
+    const s = this.sale();
+    if (!s || !r.register_name || r.sale_id !== s.id) return;
+    writeRegisterName(s.register_id, r.register_name);
+    this.registerName.emit(r.register_name);
   }
 
   protected async print(): Promise<void> {

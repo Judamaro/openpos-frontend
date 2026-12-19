@@ -1898,7 +1898,11 @@
       "empty": "No hay ventas aparcadas en esta caja.",
       "noLabel": "Sin etiqueta",
       "resume": "Retomar",
-      "busy": "Aparca o descarta la venta en curso para retomar otra."
+      "busy": "Aparca o descarta la venta en curso para retomar otra.",
+      "openCount": "Aparcadas ({{count}})",
+      "one": "{{name}}",
+      "andOne": "{{name}} y 1 producto más",
+      "andMore": "{{name}} y {{count}} productos más"
     },
     "split": {
       "open": "Dividir",
@@ -1991,7 +1995,8 @@
     "stock": {
       "none": "Sin existencias",
       "only": "Solo hay {{available}}"
-    }
+    },
+    "saleActions": "Acciones de la venta"
   },
   "receipt": {
     "title": "Ticket de venta",

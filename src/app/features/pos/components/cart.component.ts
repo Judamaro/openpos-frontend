@@ -59,7 +59,7 @@ export function stepQuantity(
                   type="button"
                   class="line__name"
                   [attr.aria-pressed]="l.id === store.selectedLineId()"
-                  (click)="store.selectedLineId.set(l.id)"
+                  (click)="select(l.id)"
                 >
                   {{ l.name }}
                 </button>
@@ -69,6 +69,10 @@ export function stepQuantity(
               </div>
               <div class="line__sub">
                 <span class="muted">
+                  @if (l.id !== store.selectedLineId()) {
+                    <span class="line__qty" data-testid="line-qty">{{ l.quantity | qty }}</span>
+                    {{ l.sell_by === 'WEIGHT' ? l.uom + ' ×' : '×' }}
+                  }
                   {{ l.unit_price | money }}{{ l.sell_by === 'WEIGHT' ? ' / ' + l.uom : '' }}
                   @if (l.unit_price_overridden) {
                     <p-tag severity="warn" [value]="'pos.cart.manualPrice' | transloco" />
@@ -108,64 +112,66 @@ export function stepQuantity(
                   }
                 </ul>
               }
-              <div class="line__actions">
-                <div class="qty" role="group" [attr.aria-label]="'pos.cart.quantity' | transloco">
-                  @if (l.sell_by === 'UNIT') {
-                    <p-button
-                      icon="pi pi-minus"
-                      severity="secondary"
-                      [text]="true"
-                      size="small"
-                      [ariaLabel]="('pos.cart.decrease' | transloco) + ': ' + l.name"
-                      data-testid="line-dec"
-                      (onClick)="step(l, -1)"
-                    />
-                  }
-                  <span class="qty__value" data-testid="line-qty">{{ l.quantity | qty }}</span>
-                  @if (l.sell_by === 'UNIT') {
-                    <p-button
-                      icon="pi pi-plus"
-                      severity="secondary"
-                      [text]="true"
-                      size="small"
-                      [ariaLabel]="('pos.cart.increase' | transloco) + ': ' + l.name"
-                      data-testid="line-inc"
-                      (onClick)="step(l, 1)"
-                    />
-                  } @else {
-                    <span class="muted">{{ l.uom }}</span>
-                  }
+              @if (l.id === store.selectedLineId()) {
+                <div class="line__actions">
+                  <div class="qty" role="group" [attr.aria-label]="'pos.cart.quantity' | transloco">
+                    @if (l.sell_by === 'UNIT') {
+                      <p-button
+                        icon="pi pi-minus"
+                        severity="secondary"
+                        [text]="true"
+                        size="small"
+                        [ariaLabel]="('pos.cart.decrease' | transloco) + ': ' + l.name"
+                        data-testid="line-dec"
+                        (onClick)="step(l, -1)"
+                      />
+                    }
+                    <span class="qty__value" data-testid="line-qty">{{ l.quantity | qty }}</span>
+                    @if (l.sell_by === 'UNIT') {
+                      <p-button
+                        icon="pi pi-plus"
+                        severity="secondary"
+                        [text]="true"
+                        size="small"
+                        [ariaLabel]="('pos.cart.increase' | transloco) + ': ' + l.name"
+                        data-testid="line-inc"
+                        (onClick)="step(l, 1)"
+                      />
+                    } @else {
+                      <span class="muted">{{ l.uom }}</span>
+                    }
+                  </div>
+                  <span class="spacer"></span>
+                  <p-button
+                    severity="secondary"
+                    [text]="true"
+                    size="small"
+                    [label]="'common.edit' | transloco"
+                    [ariaLabel]="('pos.cart.edit' | transloco) + ': ' + l.name"
+                    data-testid="line-edit"
+                    (onClick)="editLine.emit(l)"
+                  />
+                  <p-button
+                    severity="secondary"
+                    [text]="true"
+                    size="small"
+                    [disabled]="l.no_discount"
+                    [label]="'pos.cart.docDiscountBtn' | transloco"
+                    [ariaLabel]="('pos.cart.discount' | transloco) + ': ' + l.name"
+                    data-testid="line-discount"
+                    (onClick)="discountLine.emit(l)"
+                  />
+                  <p-button
+                    severity="danger"
+                    [text]="true"
+                    size="small"
+                    [label]="'common.remove' | transloco"
+                    [ariaLabel]="('common.remove' | transloco) + ': ' + l.name"
+                    data-testid="line-remove"
+                    (onClick)="removeLine.emit(l)"
+                  />
                 </div>
-                <span class="spacer"></span>
-                <p-button
-                  icon="pi pi-pencil"
-                  severity="secondary"
-                  [text]="true"
-                  size="small"
-                  [ariaLabel]="('pos.cart.edit' | transloco) + ': ' + l.name"
-                  data-testid="line-edit"
-                  (onClick)="editLine.emit(l)"
-                />
-                <p-button
-                  icon="pi pi-percentage"
-                  severity="secondary"
-                  [text]="true"
-                  size="small"
-                  [disabled]="l.no_discount"
-                  [ariaLabel]="('pos.cart.discount' | transloco) + ': ' + l.name"
-                  data-testid="line-discount"
-                  (onClick)="discountLine.emit(l)"
-                />
-                <p-button
-                  icon="pi pi-trash"
-                  severity="danger"
-                  [text]="true"
-                  size="small"
-                  [ariaLabel]="('common.remove' | transloco) + ': ' + l.name"
-                  data-testid="line-remove"
-                  (onClick)="removeLine.emit(l)"
-                />
-              </div>
+              }
             </li>
           }
         </ul>
@@ -324,7 +330,8 @@ export function stepQuantity(
     }
     .line {
       position: relative;
-      padding: 0.5rem 0.25rem;
+      padding: 0.375rem 0.25rem;
+      line-height: 1.3;
       border-bottom: 1px solid var(--p-content-border-color);
       cursor: pointer;
     }
@@ -372,8 +379,17 @@ export function stepQuantity(
       position: relative;
       z-index: 1;
     }
+    .line__qty {
+      color: var(--p-text-color);
+      font-weight: 600;
+    }
     .line__total {
       font-variant-numeric: tabular-nums;
+    }
+    .line__actions {
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      margin-top: 0.25rem;
     }
     .line__sub {
       font-size: 0.85rem;
@@ -431,6 +447,12 @@ export function stepQuantity(
       align-items: center;
       gap: 0.5rem;
     }
+    @media (min-width: 1600px) {
+      .totals .grand {
+        font-size: 2.4rem;
+        line-height: 1.2;
+      }
+    }
     @media (pointer: coarse) {
       kbd {
         display: none;
@@ -438,8 +460,13 @@ export function stepQuantity(
       .customer {
         min-height: 2.75rem;
       }
+      /* One row at 360 px, with every button at 44 px or more. */
       .line__actions {
         gap: 0;
+        --p-button-sm-padding-x: 0.35rem;
+      }
+      .qty__value {
+        min-width: 2rem;
       }
     }
   `,
@@ -485,6 +512,12 @@ export class CartComponent {
       },
       { injector: this.injector },
     );
+  }
+
+  /** The line opens with its controls: at the end of the list they would be out of sight. */
+  protected select(lineId: string): void {
+    this.store.selectedLineId.set(lineId);
+    this.reveal(lineId);
   }
 
   protected zero(v: string): boolean {

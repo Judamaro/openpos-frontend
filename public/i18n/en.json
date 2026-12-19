@@ -1898,7 +1898,11 @@
       "empty": "There are no parked sales on this register.",
       "noLabel": "No label",
       "resume": "Resume",
-      "busy": "Park or discard the sale in progress to resume another one."
+      "busy": "Park or discard the sale in progress to resume another one.",
+      "one": "{{name}}",
+      "andOne": "{{name}} and 1 more product",
+      "andMore": "{{name}} and {{count}} more products",
+      "openCount": "Parked ({{count}})"
     },
     "split": {
       "open": "Split",
@@ -1991,7 +1995,8 @@
     "stock": {
       "none": "Out of stock",
       "only": "Only {{available}} left"
-    }
+    },
+    "saleActions": "Sale actions"
   },
   "receipt": {
     "title": "Sale receipt",
