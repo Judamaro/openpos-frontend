@@ -17,6 +17,14 @@ const msg = (hue: string) => ({
   simple: { color: `light-dark({${hue}.700}, {${hue}.400})` },
 });
 
+/** Titles and icons of the toasts: Aura's 600 shades give 2.8:1 (yellow) and 4.4:1 (red) over their tints. */
+const toast = (hue: string) => ({ color: `light-dark({${hue}.700}, {${hue}.400})` });
+
+/** Edge of fields, checkboxes and switches: at least 3:1 (WCAG 1.4.11) over the page and over panels. */
+const FIELD_EDGE =
+  'light-dark(color-mix(in srgb, {surface.400}, {surface.500} 40%), {surface.500})';
+const FIELD_EDGE_HOVER = 'light-dark({surface.500}, {surface.400})';
+
 /**
  * Accessible severity colors: Aura's 500 shades give 2.3-3.8:1 against white text/background in the light theme;
  * the 700 shades reach >= 4.5:1 (WCAG AA). Dark theme values are untouched in spirit (400 over dark surfaces).
@@ -49,6 +57,17 @@ export const A11yOverrides = {
       warn: msg('yellow'),
       error: msg('red'),
     },
+    toast: {
+      info: toast('blue'),
+      success: toast('green'),
+      warn: toast('yellow'),
+      error: toast('red'),
+    },
+    // A switch that is off is told from the page by its track alone.
+    toggleswitch: {
+      root: { background: FIELD_EDGE, hoverBackground: FIELD_EDGE_HOVER },
+      handle: { background: '{surface.0}', hoverBackground: '{surface.0}' },
+    },
   },
 };
 
@@ -73,6 +92,12 @@ export const OpenPosPreset = definePreset(Aura, {
       color: 'light-dark({primary.700}, {primary.400})',
       hoverColor: 'light-dark({primary.800}, {primary.300})',
       activeColor: 'light-dark({primary.900}, {primary.200})',
+    },
+    formField: {
+      borderColor: FIELD_EDGE,
+      hoverBorderColor: FIELD_EDGE_HOVER,
+      invalidBorderColor: 'light-dark({red.600}, {red.300})',
+      iconColor: 'light-dark({surface.500}, {surface.400})',
     },
     colorScheme: {
       light: {
