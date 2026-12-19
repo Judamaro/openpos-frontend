@@ -448,6 +448,16 @@ export function stepQuantity(
       align-items: center;
       gap: 0.5rem;
     }
+    /* Short windows (a phone on its side, a laptop at 200 %): the list has its full height and the panel scrolls. */
+    @media (max-height: 37.5rem) and (max-width: 991px), (max-height: 28rem) {
+      .cart {
+        height: auto;
+      }
+      .lines {
+        flex: none;
+        overflow: visible;
+      }
+    }
     @media (min-width: 1600px) {
       .totals .grand {
         font-size: 2.4rem;

@@ -683,6 +683,25 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
         display: none;
       }
     }
+    /* Short windows: the whole cart scrolls, and only charging stays in sight (the phone tab has the total). */
+    @media (max-height: 37.5rem) and (max-width: 991px), (max-height: 28rem) {
+      .body .cart {
+        --pad: 0.75rem;
+        overflow-y: auto;
+        scroll-padding-bottom: 5rem;
+      }
+      .cart app-cart {
+        flex: 1 0 auto;
+      }
+      .cart > p-button {
+        position: sticky;
+        bottom: calc(-1 * var(--pad));
+        z-index: 2;
+        margin-bottom: calc(-1 * var(--pad));
+        padding-block: 0.5rem var(--pad);
+        background: var(--p-content-background);
+      }
+    }
     /* An open session goes without saying here: without one there is a notice instead of the till. */
     @media (max-width: 479px) {
       .top app-status-tag {

@@ -428,23 +428,23 @@ export type CheckoutMode = 'sale' | 'layaway';
             </p-message>
           }
 
-          <label class="print" for="pos-print">
-            <p-checkbox
-              [binary]="true"
-              [ngModel]="print()"
-              (ngModelChange)="setPrint($event)"
-              [ngModelOptions]="{ standalone: true }"
-              inputId="pos-print"
-              data-testid="checkout-print"
-            />
-            {{ 'pos.checkout.print' | transloco }}
-          </label>
-
           <div class="actions">
+            <label class="print" for="pos-print">
+              <p-checkbox
+                [binary]="true"
+                [ngModel]="print()"
+                (ngModelChange)="setPrint($event)"
+                [ngModelOptions]="{ standalone: true }"
+                inputId="pos-print"
+                data-testid="checkout-print"
+              />
+              {{ 'pos.checkout.print' | transloco }}
+            </label>
             @if (issueText(); as why) {
               <span class="why" data-testid="checkout-issue">{{ why }}</span>
             }
             <p-button
+              class="cancel"
               type="button"
               severity="secondary"
               [outlined]="true"
@@ -535,8 +535,17 @@ export type CheckoutMode = 'sale' | 'layaway';
       gap: 0.5rem;
     }
     .why {
-      flex: 1 1 14rem;
+      flex: 1 1 10rem;
       align-self: center;
+      font-size: 0.9rem;
+      line-height: 1.3;
+    }
+    .print {
+      margin-right: auto;
+    }
+    /* A field that takes the focus is not left under the buttons. */
+    form ::ng-deep input {
+      scroll-margin-block: 3rem 9rem;
     }
     .shortages {
       list-style: none;
@@ -600,8 +609,12 @@ export type CheckoutMode = 'sale' | 'layaway';
       .card-fields {
         grid-template-columns: minmax(0, 1fr);
       }
+      /* One row for the ticket and the charge; the X of the dialog cancels. */
+      .cancel {
+        display: none;
+      }
     }
-    /* The buttons, and why they cannot be used yet, stay in sight while the rest scrolls. */
+    /* The buttons, the ticket and what is missing to confirm stay in sight while the rest scrolls. */
     .actions {
       --pad: var(--p-dialog-content-padding-bottom, var(--p-overlay-modal-padding));
       position: sticky;
@@ -614,6 +627,7 @@ export type CheckoutMode = 'sale' | 'layaway';
     @media (max-width: 767px) {
       .why {
         flex-basis: 100%;
+        order: -1;
       }
     }
   `,
