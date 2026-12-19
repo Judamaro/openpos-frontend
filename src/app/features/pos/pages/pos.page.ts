@@ -501,7 +501,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
       text-overflow: ellipsis;
       white-space: nowrap;
       color: var(--p-text-muted-color);
-      font-size: 0.9rem;
+      font-size: 0.85rem;
     }
     .top__menu {
       display: none;
@@ -518,6 +518,8 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
       font-size: 1.05rem;
     }
     .top__link {
+      font-size: 0.875rem; /* as the small buttons next to it */
+      font-weight: 500;
       display: inline-flex;
       align-items: center;
       gap: 0.35rem;
@@ -650,12 +652,17 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
         position: fixed;
         inset: auto 0 0 0;
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        /* Halves, unless a long total needs more to stay on one line. */
+        grid-template-columns: repeat(2, minmax(max-content, 1fr));
         background: var(--p-content-background);
         border-top: 1px solid var(--p-content-border-color);
         z-index: 5;
       }
       .tabs button {
+        font: inherit;
+        font-size: 0.9rem;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
         padding: 0.9rem 0.5rem;
         border: 0;
         background: transparent;

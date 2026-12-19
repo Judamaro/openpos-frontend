@@ -240,6 +240,7 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
       overflow-y: auto;
     }
     .row {
+      font: inherit;
       width: 100%;
       display: flex;
       flex-direction: column;

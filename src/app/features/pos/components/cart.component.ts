@@ -266,6 +266,7 @@ export function stepQuantity(
       height: 100%;
     }
     .customer {
+      font: inherit;
       display: flex;
       align-items: center;
       gap: 0.5rem;
@@ -281,7 +282,7 @@ export function stepQuantity(
       flex: 1;
     }
     kbd {
-      font-size: 0.7rem;
+      font-size: 0.75rem;
       border: 1px solid var(--p-content-border-color);
       border-radius: 4px;
       padding: 0 0.3rem;

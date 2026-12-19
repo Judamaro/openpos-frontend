@@ -76,7 +76,6 @@ const BROWSE_PAGE = 60;
           pInputText
           type="search"
           autocomplete="off"
-          class="w-full"
           [placeholder]="('pos.search.placeholder' | transloco) + (keyboard ? ' (F2)' : '')"
           [attr.aria-label]="'pos.search.placeholder' | transloco"
           [ngModel]="query()"
@@ -177,10 +176,13 @@ const BROWSE_PAGE = 60;
       flex-wrap: wrap;
     }
     .bar__search {
-      flex: 1 1 14rem;
+      flex: 3 1 18rem;
+    }
+    .bar__search input {
+      width: 100%;
     }
     .bar__cat {
-      flex: 1 1 12rem;
+      flex: 1 1 10rem;
       max-width: 18rem;
     }
     .hint {
@@ -198,6 +200,7 @@ const BROWSE_PAGE = 60;
       overflow-y: auto;
     }
     .card {
+      font: inherit;
       width: 100%;
       height: 100%;
       min-height: 5.5rem;
@@ -221,11 +224,12 @@ const BROWSE_PAGE = 60;
       outline-offset: 2px;
     }
     .card__name {
+      font-size: 0.95rem;
       font-weight: 600;
       line-height: 1.2;
     }
     .card__sku {
-      font-size: 0.75rem;
+      font-size: 0.85rem;
       color: var(--p-text-muted-color);
     }
     .card__row {
