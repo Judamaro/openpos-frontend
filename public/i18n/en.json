@@ -27,7 +27,8 @@
     "download": "Download",
     "skipToContent": "Skip to main content",
     "version": "Version",
-    "serverVersion": "Server"
+    "serverVersion": "Server",
+    "unit": "ea."
   },
   "theme": {
     "label": "Theme",
@@ -332,7 +333,30 @@
     "pin": "Supervisor PIN",
     "authorize": "Authorize",
     "invalid": "The supervisor could not authorize this action (wrong username, PIN or permission).",
-    "locked": "Too many failed attempts. Try again later."
+    "locked": "Too many failed attempts. Try again later.",
+    "detail": {
+      "price": "{{name}}: from {{from}} to {{to}}",
+      "lineDiscount": "{{name}} ({{gross}}): {{discount}} discount",
+      "saleDiscount": "Sale of {{subtotal}}: {{discount}} discount"
+    },
+    "actions": {
+      "catalog_prices_update": "Change catalog prices",
+      "inventory_adjust": "Adjust stock",
+      "inventory_adjust_approve": "Approve a stock adjustment",
+      "inventory_count_approve": "Approve a stock count",
+      "sales_price_override": "Change the price of a product in the sale",
+      "sales_discount_apply_above_limit": "Apply a discount above the limit",
+      "sales_line_remove_after_print": "Remove a product from the sale",
+      "sales_void": "Void a sale",
+      "sales_void_closed_session": "Void a sale of a closed cash session",
+      "sales_layaway_cancel": "Cancel a layaway",
+      "cash_movement_approve": "Approve a cash movement",
+      "cash_difference_approve": "Close the cash session with a difference",
+      "customers_delete": "Anonymize a customer",
+      "customers_credit_manage": "Manage a customer's credit",
+      "purchasing_receipts_over_receive": "Receive more than was ordered",
+      "other": "A restricted action"
+    }
   },
   "setup": {
     "title": "Initial setup",
@@ -1692,7 +1716,7 @@
   "pos": {
     "title": "Point of sale",
     "discard": "Discard",
-    "discardConfirm": "Discard the sale in progress? Its lines will be lost.",
+    "discardConfirm": "All the products in the sale ({{total}}) will be lost. This cannot be undone.",
     "pay": "Pay",
     "versionConflict": "The sale changed on another device",
     "screenChanged": "The sale on screen changed before the action was applied. Check it and try again.",
@@ -1771,7 +1795,8 @@
       "updating": "Updating…",
       "removed": "{{name}} removed",
       "undo": "Undo",
-      "announce": "{{name}}: {{quantity}}. Total {{total}}"
+      "announce": "{{name}}: {{quantity}}. Total {{total}}",
+      "priceNotAuthorized": "The changes were not saved: the new price was not authorized. Ask for authorization again or keep the previous price."
     },
     "totals": {
       "subtotal": "Subtotal",
@@ -1791,7 +1816,11 @@
       "reasonPlaceholder": "Choose a reason",
       "clear": "Remove discount",
       "apply": "Apply",
-      "limitExceeded": "The discount ({{requested}} %) is above your limit ({{limit}} %) and was not authorized."
+      "limitExceeded": "The discount ({{requested}} %) is above your limit ({{limit}} %) and was not authorized.",
+      "needPercent": "Enter the discount percentage.",
+      "needAmount": "Enter the discount amount.",
+      "percentTooHigh": "The percentage cannot be above 100.",
+      "needReason": "Choose a reason to apply the discount."
     },
     "weight": {
       "label": "Quantity",
@@ -1917,7 +1946,22 @@
       "productChanged": "Code {{code}} now belongs to another product: it was not added. Scan it again.",
       "extrasPrice": "Extras per unit"
     },
-    "menu": "Menu"
+    "menu": "Menu",
+    "discardTitle": "Discard sale",
+    "discardEmpty": "The chosen customer will be removed to start over.",
+    "discardKeep": "Keep selling",
+    "shortcuts": {
+      "title": "Keyboard shortcuts",
+      "search": "Search for a product",
+      "add": "Add the product searched for",
+      "arrows": "Move through the products",
+      "quantity": "Change the quantity of the selected line",
+      "customer": "Choose the customer",
+      "discount": "Discount the sale",
+      "pay": "Pay",
+      "close": "Close the open window",
+      "help": "Show these shortcuts"
+    }
   },
   "receipt": {
     "title": "Sale receipt",

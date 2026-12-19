@@ -18,6 +18,8 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { TextareaModule } from 'primeng/textarea';
 import { AuthStore } from '@core/auth/auth.store';
+import { isApiError } from '@core/api/problem';
+import { UomPipe } from '@shared/pipes/uom.pipe';
 import { apiErrorMessage } from '@shared/forms/api-error-message';
 import { SaleLine, UpdateLineRequest } from '@shared/sales/sale.models';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
@@ -41,6 +43,7 @@ export function quantityProblem(
 @Component({
   selector: 'app-line-edit-dialog',
   imports: [
+    UomPipe,
     FormsModule,
     TranslocoPipe,
     ButtonModule,
@@ -66,7 +69,9 @@ export function quantityProblem(
           <p-message severity="error" data-testid="line-error">{{ e }}</p-message>
         }
         <div class="form-field">
-          <label for="ln-qty">{{ 'pos.cart.quantity' | transloco }} ({{ line()?.uom }})</label>
+          <label for="ln-qty"
+            >{{ 'pos.cart.quantity' | transloco }} ({{ line()?.uom | uom }})</label
+          >
           <input
             pInputText
             id="ln-qty"
@@ -171,6 +176,13 @@ export class LineEditDialogComponent {
     });
   }
 
+  /** Without the permission, the 403 left after the supervisor did not authorize is about the price. */
+  private describe(e: unknown, patch: UpdateLineRequest): string | null {
+    if (patch.unit_price !== undefined && isApiError(e) && e.code === 'FORBIDDEN')
+      return this.i18n.translate('pos.cart.priceNotAuthorized');
+    return apiErrorMessage(this.i18n, e);
+  }
+
   protected async save(): Promise<void> {
     const l = this.line();
     if (!l || this.quantityError()) return;
@@ -187,6 +199,6 @@ export class LineEditDialogComponent {
     this.error.set(null);
     const sale = await this.store.patchLine(l, patch, { inline: true });
     if (sale) this.visible.set(false);
-    else this.error.set(apiErrorMessage(this.i18n, this.store.lastError()));
+    else this.error.set(this.describe(this.store.lastError(), patch));
   }
 }

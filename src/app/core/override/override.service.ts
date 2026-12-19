@@ -33,6 +33,8 @@ export interface WithOverrideOptions {
   permission?: string;
   /** Free-form context stored with the override audit record (e.g. `{ sale_id }`). */
   context?: unknown;
+  /** Already translated: what is being authorized (product, amounts), shown to the supervisor. */
+  detail?: string;
   /**
    * Whether the action still belongs on screen (its page is open, its user signed in). When it returns false the
    * supervisor is not asked and nothing is retried: the original error propagates.
@@ -48,6 +50,8 @@ export interface WithOverrideOptions {
 export interface OverridePrompt {
   permission: string;
   context?: unknown;
+  /** See `WithOverrideOptions.detail`. */
+  detail?: string;
   /** See `WithOverrideOptions.active`: an inactive prompt is never shown nor authorized. */
   active?: () => boolean;
   /** See `WithOverrideOptions.asUser`. */
@@ -81,9 +85,10 @@ export class OverrideService {
     context?: unknown,
     active?: () => boolean,
     asUser?: string,
+    detail?: string,
   ): Promise<string | null> {
     return new Promise<string | null>((resolve) => {
-      const p: OverridePrompt = { permission, context, active, asUser, resolve };
+      const p: OverridePrompt = { permission, context, detail, active, asUser, resolve };
       if (this.prompt()) this.waiting.push(p);
       else this.show(p);
     });
@@ -146,8 +151,8 @@ export class OverrideService {
             const active = opts.active ?? (() => true);
             if (!permission || !active()) return throwError(() => err);
             return from(
-              opts.active || opts.asUser
-                ? this.request(permission, opts.context, opts.active, opts.asUser)
+              opts.active || opts.asUser || opts.detail
+                ? this.request(permission, opts.context, opts.active, opts.asUser, opts.detail)
                 : this.request(permission, opts.context),
             ).pipe(
               switchMap((token) =>

@@ -9,6 +9,7 @@ import {
   input,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { UomPipe } from '@shared/pipes/uom.pipe';
 import { formatMoney } from '@shared/pipes/money.pipe';
 import { parseDecimal } from '@shared/util/decimal';
 import { cardLabel } from '../card-label';
@@ -20,7 +21,7 @@ import { ReceiptDocument } from '../sale.models';
  */
 @Component({
   selector: 'app-receipt',
-  imports: [TranslocoPipe],
+  imports: [UomPipe, TranslocoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   template: `
@@ -101,7 +102,7 @@ import { ReceiptDocument } from '../sale.models';
           <div class="rcpt__line">
             <div>{{ l.name }}</div>
             <div class="rcpt__row rcpt__muted">
-              <span>{{ qty(l.quantity) }} {{ l.uom ?? '' }} x {{ money(l.unit_price) }}</span>
+              <span>{{ qty(l.quantity) }} {{ l.uom | uom }} x {{ money(l.unit_price) }}</span>
               <span>{{ money(l.total) }}</span>
             </div>
             @if (isPositive(l.discount_amount)) {

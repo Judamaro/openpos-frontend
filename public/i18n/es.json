@@ -27,7 +27,8 @@
     "download": "Descargar",
     "skipToContent": "Saltar al contenido principal",
     "version": "Versión",
-    "serverVersion": "Servidor"
+    "serverVersion": "Servidor",
+    "unit": "un."
   },
   "theme": {
     "label": "Tema",
@@ -332,7 +333,30 @@
     "pin": "PIN del supervisor",
     "authorize": "Autorizar",
     "invalid": "El supervisor no pudo autorizar esta acción (usuario, PIN o permiso incorrectos).",
-    "locked": "Demasiados intentos fallidos. Intenta de nuevo más tarde."
+    "locked": "Demasiados intentos fallidos. Intenta de nuevo más tarde.",
+    "detail": {
+      "price": "{{name}}: de {{from}} a {{to}}",
+      "lineDiscount": "{{name}} ({{gross}}): descuento de {{discount}}",
+      "saleDiscount": "Venta de {{subtotal}}: descuento de {{discount}}"
+    },
+    "actions": {
+      "catalog_prices_update": "Cambiar precios del catálogo",
+      "inventory_adjust": "Ajustar existencias",
+      "inventory_adjust_approve": "Aprobar un ajuste de inventario",
+      "inventory_count_approve": "Aprobar un conteo de inventario",
+      "sales_price_override": "Cambiar el precio de un producto en la venta",
+      "sales_discount_apply_above_limit": "Aplicar un descuento por encima del límite",
+      "sales_line_remove_after_print": "Quitar un producto de la venta",
+      "sales_void": "Anular una venta",
+      "sales_void_closed_session": "Anular una venta de una caja ya cerrada",
+      "sales_layaway_cancel": "Cancelar un separado",
+      "cash_movement_approve": "Aprobar un movimiento de caja",
+      "cash_difference_approve": "Cerrar la caja con una diferencia",
+      "customers_delete": "Anonimizar un cliente",
+      "customers_credit_manage": "Administrar el crédito de un cliente",
+      "purchasing_receipts_over_receive": "Recibir más de lo pedido",
+      "other": "Una acción restringida"
+    }
   },
   "setup": {
     "title": "Configuración inicial",
@@ -1692,7 +1716,7 @@
   "pos": {
     "title": "Punto de venta",
     "discard": "Descartar",
-    "discardConfirm": "¿Descartar la venta en curso? Se perderán sus líneas.",
+    "discardConfirm": "Se perderán todos los productos de la venta ({{total}}). No se puede deshacer.",
     "pay": "Cobrar",
     "versionConflict": "La venta cambió en otro dispositivo",
     "screenChanged": "La venta en pantalla cambió antes de aplicar la acción. Revísala y vuelve a intentarlo.",
@@ -1771,7 +1795,8 @@
       "updating": "Actualizando…",
       "removed": "Se quitó {{name}}",
       "undo": "Deshacer",
-      "announce": "{{name}}: {{quantity}}. Total {{total}}"
+      "announce": "{{name}}: {{quantity}}. Total {{total}}",
+      "priceNotAuthorized": "No se guardaron los cambios: el precio nuevo no se autorizó. Pide la autorización de nuevo o deja el precio anterior."
     },
     "totals": {
       "subtotal": "Subtotal",
@@ -1791,7 +1816,11 @@
       "reasonPlaceholder": "Elige un motivo",
       "clear": "Quitar descuento",
       "apply": "Aplicar",
-      "limitExceeded": "El descuento ({{requested}} %) supera tu límite ({{limit}} %) y no se autorizó."
+      "limitExceeded": "El descuento ({{requested}} %) supera tu límite ({{limit}} %) y no se autorizó.",
+      "needPercent": "Escribe el porcentaje del descuento.",
+      "needAmount": "Escribe el monto del descuento.",
+      "percentTooHigh": "El porcentaje no puede pasar de 100.",
+      "needReason": "Elige un motivo para aplicar el descuento."
     },
     "weight": {
       "label": "Cantidad",
@@ -1917,7 +1946,22 @@
       "productChanged": "El código {{code}} ahora corresponde a otro producto: no se agregó. Escanéalo de nuevo.",
       "extrasPrice": "Extras por unidad"
     },
-    "menu": "Menú"
+    "menu": "Menú",
+    "discardTitle": "Descartar venta",
+    "discardEmpty": "Se quitará el cliente elegido y se empezará de nuevo.",
+    "discardKeep": "Seguir vendiendo",
+    "shortcuts": {
+      "title": "Atajos de teclado",
+      "search": "Buscar un producto",
+      "add": "Agregar el producto buscado",
+      "arrows": "Moverse por los productos",
+      "quantity": "Cambiar la cantidad de la línea seleccionada",
+      "customer": "Elegir el cliente",
+      "discount": "Descuento de la venta",
+      "pay": "Cobrar",
+      "close": "Cerrar la ventana abierta",
+      "help": "Ver estos atajos"
+    }
   },
   "receipt": {
     "title": "Ticket de venta",

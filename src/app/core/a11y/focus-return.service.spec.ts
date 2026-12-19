@@ -59,6 +59,24 @@ describe('FocusReturnService', () => {
     expect(service.fallback).toHaveBeenCalledOnce();
   });
 
+  it('goes back to the overlay below when one opened over another closes', async () => {
+    TestBed.inject(FocusReturnService);
+    const open = () => {
+      const mask = document.createElement('div');
+      mask.className = 'p-dialog-mask';
+      const inner = document.createElement('button');
+      mask.appendChild(inner);
+      document.body.appendChild(mask);
+      inner.focus();
+      return { mask, inner };
+    };
+    const first = open();
+    const second = open();
+    second.mask.remove();
+    await flush();
+    expect(document.activeElement).toBe(first.inner);
+  });
+
   it('does not steal focus when the user already moved it elsewhere', async () => {
     const opener = document.createElement('button');
     const other = document.createElement('button');

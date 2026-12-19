@@ -35,6 +35,7 @@ import {
   tap,
 } from 'rxjs';
 import { isApiError } from '@core/api/problem';
+import { UomPipe } from '@shared/pipes/uom.pipe';
 import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { QtyPipe } from '@shared/pipes/qty.pipe';
 import { CategoryTreeSelectComponent } from '@shared/ui/category-tree-select/category-tree-select.component';
@@ -53,6 +54,7 @@ const BROWSE_PAGE = 60;
 @Component({
   selector: 'app-product-search',
   imports: [
+    UomPipe,
     FormsModule,
     TranslocoPipe,
     IconFieldModule,
@@ -133,7 +135,7 @@ const BROWSE_PAGE = 60;
                 @if (v.track_stock && v.stock_available !== null) {
                   <p-tag
                     [severity]="lowStock(v) ? 'danger' : 'secondary'"
-                    [value]="(v.stock_available | qty) + ' ' + v.uom"
+                    [value]="(v.stock_available | qty) + ' ' + (v.uom | uom)"
                   />
                 }
               </span>

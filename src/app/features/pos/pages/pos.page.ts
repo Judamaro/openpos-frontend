@@ -49,6 +49,7 @@ import { ParkDialogComponent } from '../components/park-dialog.component';
 import { ParkedSalesDialogComponent } from '../components/parked-sales-dialog.component';
 import { ProductSearchComponent } from '../components/product-search.component';
 import { ReceiptDialogComponent } from '../components/receipt-dialog.component';
+import { ShortcutsDialogComponent } from '../components/shortcuts-dialog.component';
 import { SplitDialogComponent } from '../components/split-dialog.component';
 import { WeightDialogComponent } from '../components/weight-dialog.component';
 import { ModifierChoice, ModifiersDialogComponent } from '../components/modifiers-dialog.component';
@@ -68,7 +69,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
  * payment on one (the payment that reaches the balance completes it) or cancels it with a refund. Paying or cancelling
  * a layaway leaves the sale on screen alone.
  *
- * Shortcuts: F2 search, F4 customer, F8 document discount, F9 / F12 pay, +/- quantity of the selected line, Esc closes dialogs.
+ * Shortcuts (listed for the cashier in `ShortcutsDialogComponent`, `?`): F2 search, F4 customer, F8 document discount, F9 / F12 pay, +/- quantity of the selected line, Esc closes dialogs.
  */
 @Component({
   selector: 'app-pos-page',
@@ -94,6 +95,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
     ParkedSalesDialogComponent,
     ProductSearchComponent,
     ReceiptDialogComponent,
+    ShortcutsDialogComponent,
     SplitDialogComponent,
     WeightDialogComponent,
     ModifiersDialogComponent,
@@ -215,6 +217,18 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
           <i class="pi pi-home" aria-hidden="true"></i>
           <span class="top__link-text">{{ 'nav.dashboard' | transloco }}</span>
         </a>
+      }
+      @if (keyboard && cash.hasOpenSession()) {
+        <p-button
+          icon="pi pi-question-circle"
+          styleClass="top__btn"
+          severity="secondary"
+          [rounded]="true"
+          [text]="true"
+          [ariaLabel]="'pos.shortcuts.title' | transloco"
+          data-testid="pos-shortcuts"
+          (onClick)="shortcutsOpen.set(true)"
+        />
       }
       <app-theme-toggle />
     </header>
@@ -380,6 +394,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
       [extrasOnly]="modifiersExtrasOnly()"
       (confirmed)="onModifiers($event)"
     />
+    <app-shortcuts-dialog [(visible)]="shortcutsOpen" />
     <app-park-dialog [(visible)]="parkOpen" />
     <app-parked-sales-dialog [(visible)]="parkedOpen" />
     <app-split-dialog [(visible)]="splitOpen" />
@@ -650,6 +665,7 @@ export class PosPage implements OnInit, OnDestroy {
   protected readonly modifiersOpen = signal(false);
   protected readonly checkoutOpen = signal(false);
   protected readonly receiptOpen = signal(false);
+  protected readonly shortcutsOpen = signal(false);
   protected readonly parkOpen = signal(false);
   protected readonly parkedOpen = signal(false);
   protected readonly splitOpen = signal(false);
@@ -744,6 +760,12 @@ export class PosPage implements OnInit, OnDestroy {
       icon: 'pi pi-wallet',
       routerLink: '/cash',
     });
+    if (this.keyboard && this.cash.hasOpenSession())
+      items.push(
+        item('shortcuts', 'pos.shortcuts.title', 'pi-question-circle', () =>
+          this.shortcutsOpen.set(true),
+        ),
+      );
     if (this.auth.hasPermission('reports.dashboard.read'))
       items.push({ label: t('nav.dashboard'), icon: 'pi pi-home', routerLink: '/dashboard' });
     return items;
@@ -759,6 +781,7 @@ export class PosPage implements OnInit, OnDestroy {
       this.weightOpen() ||
       this.modifiersOpen() ||
       this.checkoutOpen() ||
+      this.shortcutsOpen() ||
       this.parkOpen() ||
       this.parkedOpen() ||
       this.splitOpen() ||
@@ -851,14 +874,16 @@ export class PosPage implements OnInit, OnDestroy {
       this.i18n.translate('pos.cart.announce', {
         name: line.name,
         quantity: Number(line.quantity),
-        total: formatMoney(
-          sale.total,
-          sale.currency,
-          this.business.minorUnits(),
-          this.business.locale(),
-        ),
+        total: this.saleTotal(),
       }),
     );
+  }
+
+  private saleTotal(): string {
+    const s = this.store.sale();
+    return s
+      ? formatMoney(s.total, s.currency, this.business.minorUnits(), this.business.locale())
+      : '';
   }
 
   // ---- actions -----------------------------------------------------------------------------------------------------
@@ -1156,7 +1181,16 @@ export class PosPage implements OnInit, OnDestroy {
   protected async discard(): Promise<void> {
     this.confirming.set(true);
     const ok = await this.confirm
-      .ask({ message: this.i18n.translate('pos.discardConfirm'), danger: true })
+      .ask({
+        header: this.i18n.translate('pos.discardTitle'),
+        message: this.store.lines().length
+          ? this.i18n.translate('pos.discardConfirm', { total: this.saleTotal() })
+          : this.i18n.translate('pos.discardEmpty'),
+        acceptLabel: this.i18n.translate('pos.discardTitle'),
+        rejectLabel: this.i18n.translate('pos.discardKeep'),
+        focusReject: true,
+        danger: true,
+      })
       .finally(() => this.confirming.set(false));
     if (ok) await this.store.discard();
   }
@@ -1187,6 +1221,14 @@ export class PosPage implements OnInit, OnDestroy {
       case 'F12':
         e.preventDefault();
         this.pay();
+        return;
+      case '?':
+        if (isTyping(e.target) && !this.search()?.idle()) return;
+        e.preventDefault();
+        // Not if it is a character of a scanned code.
+        this.scanner.shortcut(() => {
+          if (!this.dialogOpen()) this.shortcutsOpen.set(true);
+        });
         return;
       case '+':
       case '-': {

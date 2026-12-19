@@ -7,6 +7,7 @@ import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { isApiError } from '@core/api/problem';
+import { overrideActionKey } from './override-actions';
 import { OverrideService } from './override.service';
 
 /** Modal asking a supervisor for username + PIN. Mounted once in the app root. */
@@ -33,10 +34,13 @@ import { OverrideService } from './override.service';
       [style]="{ width: 'min(94vw, 26rem)' }"
     >
       <form [formGroup]="form" (ngSubmit)="submit()" class="ov">
-        <p class="ov__intro">
-          {{ 'override.intro' | transloco }}
-          <code>{{ service.prompt()?.permission }}</code>
-        </p>
+        <div class="ov__intro">
+          <p>{{ 'override.intro' | transloco }}</p>
+          <strong data-testid="override-action">{{ action() | transloco }}</strong>
+          @if (service.prompt()?.detail; as detail) {
+            <p class="ov__detail" data-testid="override-detail">{{ detail }}</p>
+          }
+        </div>
         <label class="ov__field">
           <span>{{ 'override.supervisor' | transloco }}</span>
           <input
@@ -89,8 +93,16 @@ import { OverrideService } from './override.service';
       gap: 0.9rem;
     }
     .ov__intro {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    .ov__intro p {
       margin: 0;
       color: var(--p-text-muted-color);
+    }
+    .ov__intro .ov__detail {
+      color: var(--p-text-color);
     }
     .ov__field {
       display: flex;
@@ -108,6 +120,8 @@ export class OverrideDialogComponent {
   protected readonly service = inject(OverrideService);
   private readonly i18n = inject(TranslocoService);
 
+  /** The action in words; the code of a permission says nothing to whoever is at the till. */
+  protected readonly action = computed(() => overrideActionKey(this.service.prompt()?.permission));
   protected readonly open = computed(() => this.service.prompt() !== null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);

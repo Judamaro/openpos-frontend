@@ -114,6 +114,9 @@ import { PosStore } from '../state/pos.store';
             data-testid="discount-reason"
           />
         </div>
+        @if (missing(); as key) {
+          <p class="muted" id="dsc-missing" data-testid="discount-missing">{{ key | transloco }}</p>
+        }
         <div class="actions">
           @if (hasCurrent()) {
             <p-button
@@ -183,11 +186,16 @@ export class DiscountDialogComponent implements OnInit {
     { label: this.i18n.translate('pos.discount.kindAmount'), value: 'AMOUNT' },
   ]);
   protected readonly maxPercent = computed(() => this.auth.limits()?.max_discount_percent ?? null);
-  protected readonly canApply = computed(() => {
+  /** What keeps it from being applied, next to the disabled button; null when it can be. */
+  protected readonly missing = computed(() => {
     const v = parseDecimal(this.value());
-    const reasonOk = !!this.reason() || !this.settings.requireDiscountReason();
-    return !!v && v.gt(0) && (this.kind() !== 'PERCENT' || v.lte(100)) && reasonOk;
+    const percent = this.kind() === 'PERCENT';
+    if (!v || !v.gt(0)) return percent ? 'pos.discount.needPercent' : 'pos.discount.needAmount';
+    if (percent && v.gt(100)) return 'pos.discount.percentTooHigh';
+    if (!this.reason() && this.settings.requireDiscountReason()) return 'pos.discount.needReason';
+    return null;
   });
+  protected readonly canApply = computed(() => this.missing() === null);
   protected readonly hasCurrent = computed(
     () => !!(this.line() ? this.line()?.discount : this.store.sale()?.document_discount),
   );

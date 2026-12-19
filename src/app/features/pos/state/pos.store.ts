@@ -7,6 +7,8 @@ import { isApiError, isTransientError } from '@core/api/problem';
 import { AuthStore } from '@core/auth/auth.store';
 import { OverrideService } from '@core/override/override.service';
 import { BusinessSettingsLoader } from '@core/settings/business-settings.loader';
+import { BusinessSettingsStore } from '@core/settings/business-settings.store';
+import { formatMoney } from '@shared/pipes/money.pipe';
 import { CurrentCashSessionStore } from '@shared/cash/current-cash-session.store';
 import { apiErrorMessage, isVersionConflict } from '@shared/forms/api-error-message';
 import {
@@ -109,6 +111,7 @@ export class PosStore {
   private readonly i18n = inject(TranslocoService);
   private readonly cash = inject(CurrentCashSessionStore);
   private readonly settings = inject(BusinessSettingsLoader);
+  private readonly business = inject(BusinessSettingsStore);
   private readonly auth = inject(AuthStore);
 
   /** The DRAFT in progress (null until the first line is added). */
@@ -444,12 +447,25 @@ export class PosStore {
                 {
                   permission: 'sales.price.override',
                   context: { sale_id: s.id, line_id: line.id },
+                  detail: this.i18n.translate('override.detail.price', {
+                    name: line.name,
+                    from: this.money(line.unit_price, s),
+                    to: this.money(patch.unit_price, s),
+                  }),
                 },
               )
             : this.sales.updateLine(s.id, line.id, s.version, patch),
         ),
       opts,
     );
+  }
+
+  private money(value: string, sale: Sale): string {
+    return formatMoney(value, sale.currency, this.business.minorUnits(), this.business.locale());
+  }
+
+  private discountText(d: DiscountRequest, sale: Sale): string {
+    return d.type === 'PERCENT' ? `${Number(d.value)} %` : this.money(d.value, sale);
   }
 
   /** Sets the quantity (decimal string, 3 places on the wire); a quantity of 0 or less removes the line. */
@@ -486,7 +502,11 @@ export class PosStore {
       firstValueFrom(
         this.overrides.run(
           (overrideToken) => this.sales.removeLine(s.id, line.id, s.version, { overrideToken }),
-          { permission: 'sales.line.remove_after_print', context: { sale_id: s.id } },
+          {
+            permission: 'sales.line.remove_after_print',
+            context: { sale_id: s.id },
+            detail: `${line.name} · ${this.money(line.total, s)}`,
+          },
         ),
       ),
     );
@@ -532,6 +552,11 @@ export class PosStore {
             {
               permission: 'sales.discount.apply_above_limit',
               context: { sale_id: s.id, line_id: line.id },
+              detail: this.i18n.translate('override.detail.lineDiscount', {
+                name: line.name,
+                gross: this.money(line.gross_amount, s),
+                discount: this.discountText(body, s),
+              }),
             },
           ),
         ),
@@ -552,7 +577,14 @@ export class PosStore {
           this.overrides.run(
             (overrideToken) =>
               this.sales.setDocumentDiscount(s.id, s.version, body, { overrideToken }),
-            { permission: 'sales.discount.apply_above_limit', context: { sale_id: s.id } },
+            {
+              permission: 'sales.discount.apply_above_limit',
+              context: { sale_id: s.id },
+              detail: this.i18n.translate('override.detail.saleDiscount', {
+                subtotal: this.money(s.subtotal, s),
+                discount: this.discountText(body, s),
+              }),
+            },
           ),
         ),
       { inline: true },

@@ -280,6 +280,21 @@ test.describe('pos', () => {
     }
   });
 
+  test('? lists the shortcuts, and a stray Enter does not discard the sale', async () => {
+    await page.getByTestId('pos-search').focus();
+    await page.keyboard.press('?');
+    const help = page.getByTestId('shortcuts-dialog').getByRole('dialog');
+    await expect(help).toContainText('F12');
+    await page.keyboard.press('Escape');
+    await expect(help).toHaveCount(0);
+
+    await page.getByTestId('pos-discard').click();
+    await expect(page.getByRole('button', { name: 'Seguir vendiendo' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Seguir vendiendo' })).toHaveCount(0);
+    await expect(page.getByTestId(`cart-line-${SKU}`)).toBeVisible();
+  });
+
   test('on a phone the header fits and its actions are in a menu, with their names', async () => {
     const desktop = page.viewportSize()!;
     await page.setViewportSize({ width: 360, height: 800 });
@@ -354,6 +369,7 @@ test.describe('pos', () => {
 
     await line.getByTestId('line-discount').click();
     await expect(page.getByTestId('discount-value')).toBeVisible();
+    await expect(page.getByTestId('discount-missing')).toContainText('porcentaje');
     await page.getByTestId('discount-value').locator('input').fill('20');
     await page.getByTestId('discount-reason').click();
     await page.getByRole('option').first().click();
@@ -362,6 +378,10 @@ test.describe('pos', () => {
 
     // 20 % > 5 %: the API answers DISCOUNT_LIMIT_EXCEEDED and the supervisor dialog opens.
     await expect(page.getByTestId('override-username')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('override-action')).toHaveText(
+      'Aplicar un descuento por encima del límite',
+    );
+    await expect(page.getByTestId('override-detail')).toContainText('20 %');
     await page.getByTestId('override-username').fill(SUPERVISOR.username);
     await page.getByTestId('override-pin').fill(SUPERVISOR.pin);
     await page.getByTestId('override-submit').click();
@@ -390,10 +410,7 @@ test.describe('pos', () => {
     await expect(page.getByTestId('total-total')).toContainText('4.000');
 
     await page.getByTestId('pos-discard').click();
-    await page
-      .locator('.p-confirmdialog')
-      .getByRole('button', { name: /Aceptar|Accept/ })
-      .click();
+    await page.locator('.p-confirmdialog').getByRole('button', { name: 'Descartar venta' }).click();
     await expect(page.getByTestId('cart-empty')).toBeVisible({ timeout: 15_000 });
   });
 
