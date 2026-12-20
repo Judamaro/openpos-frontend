@@ -483,6 +483,10 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
       background: var(--p-content-background);
       border-bottom: 1px solid var(--p-content-border-color);
     }
+    .top,
+    .sale-actions {
+      --p-button-sm-font-size: 0.875rem;
+    }
     .top > * {
       flex: none;
     }
@@ -526,7 +530,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
       display: inline-flex;
       align-items: center;
       gap: 0.35rem;
-      color: var(--p-text-color);
+      color: var(--p-button-text-secondary-color);
       text-decoration: none;
       padding: 0.3rem 0.5rem;
       border-radius: var(--p-border-radius-md, 8px);

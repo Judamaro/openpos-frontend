@@ -39,7 +39,10 @@ export function stepQuantity(
     <div class="cart" data-testid="cart">
       <button type="button" class="customer" data-testid="cart-customer" (click)="customer.emit()">
         <i class="pi pi-user" aria-hidden="true"></i>
-        <span>{{ store.customerName() ?? ('pos.customer.final' | transloco) }}</span>
+        <span class="customer__name">{{
+          store.customerName() ?? ('pos.customer.final' | transloco)
+        }}</span>
+        <span class="customer__change">{{ 'pos.customer.change' | transloco }}</span>
         <kbd>F4</kbd>
       </button>
 
@@ -286,15 +289,25 @@ export function stepQuantity(
       align-items: center;
       gap: 0.5rem;
       padding: 0.5rem 0.75rem;
-      border: 1px dashed var(--p-content-border-color);
+      border: 1px solid var(--p-content-border-color);
       border-radius: var(--p-border-radius-md, 8px);
       background: transparent;
       color: var(--p-text-color);
       cursor: pointer;
       text-align: left;
     }
-    .customer span {
+    .customer:hover {
+      background: var(--p-content-hover-background);
+    }
+    .customer__name {
       flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .customer__change {
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--p-primary-color);
     }
     kbd {
       font-size: 0.75rem;
@@ -308,6 +321,7 @@ export function stepQuantity(
       text-align: center;
       padding: 2rem 1rem;
       flex: 1;
+      text-wrap: balance;
     }
     .lines {
       list-style: none;
@@ -346,7 +360,7 @@ export function stepQuantity(
     }
     .line {
       position: relative;
-      padding: 0.375rem 0.25rem;
+      padding: 0.375rem 0.5rem;
       line-height: 1.3;
       border-bottom: 1px solid var(--p-content-border-color);
       cursor: pointer;

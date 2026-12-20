@@ -52,7 +52,7 @@ export const PARK_LABEL_MAX = 40;
           <p-button
             type="button"
             severity="secondary"
-            [text]="true"
+            [outlined]="true"
             [label]="'common.cancel' | transloco"
             (onClick)="visible.set(false)"
           />
