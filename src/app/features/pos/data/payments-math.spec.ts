@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
+  isUnlikelyChange,
   MAX_PAYMENTS,
   PaymentDraft,
   summarizePayments,
@@ -187,5 +188,28 @@ describe('payments math', () => {
       );
       expect(validateInstallment([], summarizePayments('40000', '0', []), 'payment')).toBe('empty');
     });
+  });
+});
+
+describe('isUnlikelyChange', () => {
+  const bills = ['2000.0000', '50000.0000', '100000.0000'];
+  const paying = (total: string, amount: string) =>
+    summarizePayments(total, '0', [
+      { id: 'a', methodId: 'm', kind: 'CASH', requiresReference: false, amount, reference: '' },
+    ]);
+
+  it('accepts the change of the largest bill, even for a tiny sale', () => {
+    expect(isUnlikelyChange(paying('100.0000', '100000.0000'), bills)).toBe(false);
+    expect(isUnlikelyChange(paying('13500.0000', '13500.0000'), bills)).toBe(false);
+  });
+
+  it('flags a change above any bill: a digit too many or a scanned code', () => {
+    expect(isUnlikelyChange(paying('13500.0000', '200000.0000'), bills)).toBe(true);
+    expect(isUnlikelyChange(paying('2200.0000', '7702004003508.0000'), bills)).toBe(true);
+  });
+
+  it('without the bills of the currency, compares with what is due', () => {
+    expect(isUnlikelyChange(paying('10.0000', '100.0000'), [])).toBe(false);
+    expect(isUnlikelyChange(paying('10.0000', '1000.0000'), [])).toBe(true);
   });
 });

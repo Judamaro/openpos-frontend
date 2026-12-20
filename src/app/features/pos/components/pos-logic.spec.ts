@@ -5,10 +5,10 @@ import { previewRequest } from './checkout-dialog.component';
 import { quantityProblem } from './line-edit-dialog.component';
 
 describe('cart quantity helpers', () => {
-  it('+/- step whole units for UNIT and 0.1 for WEIGHT, as 3-decimal strings', () => {
+  it('+/- step whole units as 3-decimal strings, and never change a measured weight', () => {
     expect(stepQuantity({ quantity: '2.000', sell_by: 'UNIT' }, 1)).toBe('3.000');
     expect(stepQuantity({ quantity: '1.000', sell_by: 'UNIT' }, -1)).toBe('0.000');
-    expect(stepQuantity({ quantity: '0.350', sell_by: 'WEIGHT' }, 1)).toBe('0.450');
+    expect(stepQuantity({ quantity: '0.735', sell_by: 'WEIGHT' }, -1)).toBeNull();
   });
 
   it('UNIT quantities must be whole; WEIGHT allows 3 decimals; max 99999', () => {

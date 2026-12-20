@@ -4,13 +4,16 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   inject,
-  input,
+  linkedSignal,
   output,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -31,10 +34,13 @@ import {
   switchMap,
   tap,
 } from 'rxjs';
+import { isApiError } from '@core/api/problem';
+import { UomPipe } from '@shared/pipes/uom.pipe';
 import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { QtyPipe } from '@shared/pipes/qty.pipe';
 import { CategoryTreeSelectComponent } from '@shared/ui/category-tree-select/category-tree-select.component';
 import { browseCatalog } from '../data/catalog-browse';
+import { arrowTarget, hasFinePointer } from './list-keys';
 import { PosCategory, PosVariant } from '../data/models';
 import { PosApi } from '../data/pos.api';
 
@@ -48,6 +54,7 @@ const BROWSE_PAGE = 60;
 @Component({
   selector: 'app-product-search',
   imports: [
+    UomPipe,
     FormsModule,
     TranslocoPipe,
     IconFieldModule,
@@ -69,11 +76,12 @@ const BROWSE_PAGE = 60;
           pInputText
           type="search"
           autocomplete="off"
-          class="w-full"
-          [placeholder]="'pos.search.placeholder' | transloco"
+          [placeholder]="('pos.search.placeholder' | transloco) + (keyboard ? ' (F2)' : '')"
           [attr.aria-label]="'pos.search.placeholder' | transloco"
           [ngModel]="query()"
           (ngModelChange)="query.set($event)"
+          (keydown.enter)="onEnter($event)"
+          (keydown.arrowdown)="$event.preventDefault(); focusCard(active())"
           data-testid="pos-search"
         />
       </p-iconfield>
@@ -90,27 +98,64 @@ const BROWSE_PAGE = 60;
 
     @if (busy()) {
       <p class="hint">{{ 'common.loading' | transloco }}</p>
+    } @else if (failed(); as key) {
+      <div class="hint" role="alert" data-testid="pos-search-failed">
+        <p>{{ key | transloco }}</p>
+        <p-button
+          type="button"
+          icon="pi pi-refresh"
+          severity="secondary"
+          [outlined]="true"
+          [label]="'pos.search.retry' | transloco"
+          (onClick)="retry()"
+          data-testid="pos-search-retry"
+        />
+      </div>
     } @else if (visible().length === 0) {
-      <p class="hint" data-testid="pos-search-empty">{{ emptyKey() | transloco }}</p>
+      <div class="hint" data-testid="pos-search-empty">
+        <p>{{ emptyKey() | transloco: { term: query().trim() } }}</p>
+        @if (searched() && isCode()) {
+          <p-button
+            type="button"
+            icon="pi pi-barcode"
+            severity="secondary"
+            [outlined]="true"
+            [label]="'pos.search.asCode' | transloco"
+            (onClick)="code.emit(query().trim())"
+            data-testid="pos-search-as-code"
+          />
+        }
+      </div>
     } @else {
       <ul class="grid" data-testid="pos-results">
-        @for (v of visible(); track v.id) {
+        @for (v of visible(); track v.id; let i = $index) {
           <li>
             <button
+              #card
+              (keydown)="onGridKey($event)"
               type="button"
               class="card"
+              [tabindex]="i === active() ? 0 : -1"
+              (focus)="active.set(i)"
               [attr.data-testid]="'pos-product-' + v.sku"
-              (click)="pick.emit(v)"
+              (click)="choose(v)"
             >
-              <span class="card__name">{{ v.display_name }}</span>
+              <span class="card__name" [title]="v.display_name">{{ v.display_name }}</span>
               <span class="card__sku">{{ v.sku }}</span>
               <span class="card__row">
-                <strong class="card__price">{{ v.price | money }}</strong>
+                <span>
+                  <strong class="card__price">{{ v.price | money }}</strong>
+                  @if (v.sell_by === 'WEIGHT') {
+                    <span class="card__unit">/ {{ v.uom }}</span>
+                  }
+                </span>
                 @if (v.track_stock && v.stock_available !== null) {
                   <p-tag
                     [severity]="lowStock(v) ? 'danger' : 'secondary'"
-                    [value]="(v.stock_available | qty) + ' ' + v.uom"
+                    [value]="(v.stock_available | qty) + ' ' + (v.uom | uom)"
                   />
+                } @else if (v.track_stock && !v.allow_negative_stock) {
+                  <p-tag severity="danger" [value]="'pos.stock.none' | transloco" />
                 }
               </span>
             </button>
@@ -144,16 +189,28 @@ const BROWSE_PAGE = 60;
       flex-wrap: wrap;
     }
     .bar__search {
-      flex: 1 1 14rem;
+      flex: 3 1 18rem;
+    }
+    .bar__search input {
+      width: 100%;
     }
     .bar__cat {
-      flex: 1 1 12rem;
+      flex: 1 1 10rem;
       max-width: 18rem;
+    }
+    @media (max-width: 479px) {
+      .bar__cat {
+        max-width: none;
+      }
     }
     .hint {
       color: var(--p-text-muted-color);
       text-align: center;
       padding: 2rem 1rem;
+    }
+    /* In the middle of the panel: at its top the messages of the till would cover it. */
+    .hint[role='alert'] {
+      margin-block: auto;
     }
     .grid {
       list-style: none;
@@ -164,7 +221,14 @@ const BROWSE_PAGE = 60;
       gap: 0.5rem;
       overflow-y: auto;
     }
+    /* Phones: two columns, twice the products in sight. */
+    @media (max-width: 479px) {
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
     .card {
+      font: inherit;
       width: 100%;
       height: 100%;
       min-height: 5.5rem;
@@ -185,14 +249,21 @@ const BROWSE_PAGE = 60;
     }
     .card:focus-visible {
       outline: 2px solid var(--p-primary-color);
-      outline-offset: 2px;
+      outline-offset: -2px; /* inside: the list clips what goes past its edges */
     }
     .card__name {
+      font-size: 0.95rem;
       font-weight: 600;
-      line-height: 1.2;
+      line-height: 1.35; /* less would cut the descenders of the last line */
+      /* One long name would stretch its whole row. */
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      overflow: hidden;
+      overflow-wrap: anywhere;
     }
     .card__sku {
-      font-size: 0.75rem;
+      font-size: 0.85rem;
       color: var(--p-text-muted-color);
     }
     .card__row {
@@ -208,6 +279,10 @@ const BROWSE_PAGE = 60;
       justify-content: center;
       padding: 0.5rem 0;
     }
+    .card__unit {
+      margin-left: 0.25rem;
+      color: var(--p-text-muted-color);
+    }
     .card__price {
       font-variant-numeric: tabular-nums;
     }
@@ -215,18 +290,29 @@ const BROWSE_PAGE = 60;
 })
 export class ProductSearchComponent implements OnInit {
   private readonly api = inject(PosApi);
+  private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cards = viewChildren<ElementRef<HTMLButtonElement>>('card');
   private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
 
-  /** Initial query (a CODE_AMBIGUOUS scan searches by that code). */
-  readonly initialQuery = input('');
   readonly pick = output<PosVariant>();
+  /** A code typed by hand (a label the scanner cannot read): names and SKUs do not have it, its barcode may. */
+  readonly code = output<string>();
 
+  protected readonly keyboard = hasFinePointer();
   protected readonly query = signal('');
   protected readonly categoryId = signal<string | null>(null);
   protected readonly categories = signal<PosCategory[]>([]);
   protected readonly results = signal<PosVariant[]>([]);
   protected readonly loading = signal(false);
+  private readonly searchFailed = signal(false);
+  /** The catalog could not be loaded for now (offline, server error), as opposed to not being available at all. */
+  private readonly catalogFailed = signal(false);
+  private readonly attempt = signal(0);
+  /** What the results on screen were searched with. */
+  private searchedFor = '';
+  /** Enter was pressed before the results of this text arrived. */
+  private enterFor: string | null = null;
   protected readonly searched = computed(() => this.query().trim().length > 0);
   /** Whole sellable catalog for browsing; null until loaded or when it cannot be loaded. */
   private readonly catalog = signal<PosVariant[] | null>(null);
@@ -239,12 +325,21 @@ export class ProductSearchComponent implements OnInit {
   protected readonly visible = computed(() =>
     this.searched() ? this.results() : this.browse().slice(0, this.shown()),
   );
+  /** The one card in the tab order: the arrow keys move through the rest. Back to the first with every new list. */
+  protected readonly active = linkedSignal({ source: this.visible, computation: () => 0 });
   protected readonly remaining = computed(() =>
     this.searched() ? 0 : Math.max(0, this.browse().length - this.shown()),
   );
   protected readonly busy = computed(() =>
     this.searched() ? this.loading() : this.catalogLoading() && this.catalog() === null,
   );
+  /** What could not be loaded: never shown as "no results", the product may well exist. */
+  protected readonly failed = computed(() =>
+    this.searched()
+      ? this.searchFailed() && 'pos.search.failed'
+      : this.catalogFailed() && 'pos.search.catalogFailed',
+  );
+  protected readonly isCode = computed(() => looksLikeCode(this.query().trim()));
   protected readonly emptyKey = computed(() =>
     this.searched()
       ? 'pos.search.none'
@@ -256,29 +351,47 @@ export class ProductSearchComponent implements OnInit {
   );
 
   constructor() {
-    combineLatest([toObservable(this.query), toObservable(this.categoryId)])
+    combineLatest([
+      toObservable(this.query),
+      toObservable(this.categoryId),
+      toObservable(this.attempt),
+    ])
       .pipe(
         debounceTime(250),
-        distinctUntilChanged(([q1, c1], [q2, c2]) => q1.trim() === q2.trim() && c1 === c2),
+        distinctUntilChanged(
+          ([q1, c1, n1], [q2, c2, n2]) => q1.trim() === q2.trim() && c1 === c2 && n1 === n2,
+        ),
         switchMap(([q, c]) => {
           const term = q.trim();
+          this.searchFailed.set(false);
           if (!term) {
+            this.searchedFor = '';
             this.results.set([]);
             return EMPTY;
           }
           this.loading.set(true);
           return this.api.search(term, c).pipe(
-            catchError(() => of([] as PosVariant[])),
-            tap(() => this.loading.set(false)),
+            catchError(() => {
+              this.searchFailed.set(true);
+              return of([] as PosVariant[]);
+            }),
+            tap(() => {
+              this.loading.set(false);
+              this.searchedFor = term;
+            }),
           );
         }),
         takeUntilDestroyed(),
       )
-      .subscribe((list) => this.results.set(list));
+      .subscribe((list) => {
+        this.results.set(list);
+        const wanted = this.enterFor !== null && this.enterFor === this.query().trim();
+        this.enterFor = null;
+        if (wanted) this.pickFound();
+      });
   }
 
   ngOnInit(): void {
-    if (this.initialQuery()) this.query.set(this.initialQuery());
     this.refresh();
     // The category filter needs `catalog.read`; without it the POS simply has no filter.
     this.api
@@ -295,12 +408,17 @@ export class ProductSearchComponent implements OnInit {
   refresh(): void {
     this.catalogLoad?.unsubscribe();
     this.catalogLoading.set(true);
+    this.catalogFailed.set(false);
     this.catalogLoad = this.api
       .catalog()
       .pipe(
-        // Without it (older backend, no permission) the POS falls back to search only: a failed reload also drops
-        // the list loaded before, instead of showing stock that can no longer be checked.
-        catchError(() => of(null)),
+        // Without it (older backend, no permission) the POS falls back to search only; any other failure is told and
+        // can be retried. A failed reload also drops the list loaded before, instead of showing stock that can no
+        // longer be checked.
+        catchError((e: unknown) => {
+          this.catalogFailed.set(!(isApiError(e) && (e.status === 403 || e.status === 404)));
+          return of(null);
+        }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((list) => {
@@ -318,6 +436,84 @@ export class ProductSearchComponent implements OnInit {
     this.shown.update((n) => n + BROWSE_PAGE);
   }
 
+  /** Looks for `text` as if it had been typed (a scanned code that matches several products). */
+  searchFor(text: string): void {
+    this.categoryId.set(null);
+    this.query.set(text);
+  }
+
+  /** Enter adds what was typed, once its results are in: nobody has to wait for them nor reach for the mouse. */
+  protected onEnter(e: Event): void {
+    e.preventDefault();
+    const term = this.query().trim();
+    if (!term) return;
+    if (!this.loading() && this.searchedFor === term) this.pickFound();
+    else this.enterFor = term;
+  }
+
+  /** The exact SKU or the only result is added; with several, the first one gets the focus to choose with the arrows. */
+  private pickFound(): void {
+    const list = this.results();
+    const term = this.query().trim().toLowerCase();
+    const found =
+      list.find((v) => v.sku.toLowerCase() === term) ?? (list.length === 1 ? list[0] : null);
+    if (found) {
+      this.choose(found); // a second Enter does not add it again
+    } else if (list.length) {
+      afterNextRender(() => this.focusCard(0), { injector: this.injector });
+    } else if (!this.searchFailed() && this.isCode()) {
+      this.code.emit(this.query().trim());
+    }
+  }
+
+  /** Hands over a product; what was typed to find it is done with, whether it was chosen with Enter or a click. */
+  protected choose(v: PosVariant): void {
+    this.clear();
+    this.pick.emit(v);
+  }
+
+  clear(): void {
+    this.query.set('');
+  }
+
+  protected focusCard(i: number): void {
+    this.cards()[i]?.nativeElement.focus();
+  }
+
+  protected onGridKey(e: KeyboardEvent): void {
+    const cards = this.cards().map((c) => c.nativeElement);
+    const to = arrowTarget(cards, cards.indexOf(e.target as HTMLButtonElement), e.key);
+    if (to === null) return;
+    e.preventDefault();
+    if (to < 0) this.focus();
+    else this.focusCard(to);
+  }
+
+  focused(): boolean {
+    const el = this.box().nativeElement;
+    return el.ownerDocument.activeElement === el;
+  }
+
+  /** The search box has the focus with nothing to keep: empty, or all selected so that typing replaces it. */
+  idle(): boolean {
+    const el = this.box().nativeElement;
+    return (
+      el.ownerDocument.activeElement === el &&
+      el.selectionStart === 0 &&
+      el.selectionEnd === el.value.length
+    );
+  }
+
+  protected retry(): void {
+    if (this.searched()) this.attempt.update((n) => n + 1);
+    else this.refresh();
+  }
+
+  /** What is in the box: a quantity, when `*` follows it. */
+  typed(): string {
+    return this.query().trim();
+  }
+
   focus(): void {
     const el = this.box().nativeElement;
     el.focus();
@@ -327,4 +523,9 @@ export class ProductSearchComponent implements OnInit {
   protected lowStock(v: PosVariant): boolean {
     return Number(v.stock_available ?? 1) <= 0 && !v.allow_negative_stock;
   }
+}
+
+/** One word with digits, long enough to be a barcode: `7702001000015`, not `leche` nor `12`. */
+export function looksLikeCode(text: string): boolean {
+  return /^(?=.*\d)[\w.-]{4,}$/.test(text);
 }

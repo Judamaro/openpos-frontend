@@ -11,6 +11,10 @@ export interface ConfirmOptions {
   /** Style the accept button as destructive. */
   danger?: boolean;
   acceptLabel?: string;
+  /** Already translated; defaults to `common.cancel`. */
+  rejectLabel?: string;
+  /** Opens with the focus on the button that changes nothing: a stray Enter does no harm. */
+  focusReject?: boolean;
 }
 
 /**
@@ -30,7 +34,8 @@ export class ConfirmService {
         message: o.message,
         icon: o.danger ? 'pi pi-exclamation-triangle' : 'pi pi-question-circle',
         acceptLabel: o.acceptLabel ?? this.i18n.translate('common.accept'),
-        rejectLabel: this.i18n.translate('common.cancel'),
+        rejectLabel: o.rejectLabel ?? this.i18n.translate('common.cancel'),
+        defaultFocus: o.focusReject ? 'reject' : 'accept',
         acceptButtonProps: { severity: o.danger ? 'danger' : 'primary' },
         rejectButtonProps: { severity: 'secondary', outlined: true },
         accept: () => resolve(true),

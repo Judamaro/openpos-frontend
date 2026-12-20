@@ -8,10 +8,10 @@ import { AuthStore } from '@core/auth/auth.store';
 import { OverrideService } from '@core/override/override.service';
 import { BusinessSettingsLoader } from '@core/settings/business-settings.loader';
 import { CurrentCashSessionStore } from '@shared/cash/current-cash-session.store';
-import { Sale } from '@shared/sales/sale.models';
+import { Sale, SaleLine } from '@shared/sales/sale.models';
 import { SalesApi } from '@shared/sales/sales.api';
 import { PosApi } from '../data/pos.api';
-import { PosStore } from './pos.store';
+import { FINAL_CUSTOMER_ID, PosStore, canRestoreLine } from './pos.store';
 
 const sale = (over: Partial<Sale> = {}): Sale =>
   ({
@@ -102,6 +102,49 @@ describe('PosStore', () => {
     expect(sales['create']).toHaveBeenCalledTimes(1);
     expect(sales['addLine'].mock.calls.map((c) => c[1])).toEqual([1, 2]);
     expect(sales['addLine'].mock.calls[0][2]).toEqual({ code: '7702004003508' });
+  });
+
+  describe('a scan that fails', () => {
+    const found = {
+      variant: { id: 'v1', sell_by: 'UNIT', track_stock: true, stock_available: null },
+      embedded_quantity: null,
+      embedded_price: null,
+    };
+    const offline = () => throwError(() => new ApiError({ status: 0 }));
+
+    it('hands over its code, so the page can offer to retry it', async () => {
+      pos['lookup'].mockReturnValue(offline());
+      const r = await store.addCode('7701');
+      expect(r).toMatchObject({ kind: 'failed', code: '7701' });
+      expect(TestBed.inject(MessageService).add).not.toHaveBeenCalled();
+    });
+
+    it('counts as added when only the answer was lost: a retry would charge it twice', async () => {
+      pos['lookup'].mockReturnValue(of(found));
+      sales['addLine'].mockReturnValue(offline());
+      sales['get'].mockReturnValue(
+        of(sale({ version: 2, lines: [{ id: 'l1', variant_id: 'v1' } as SaleLine] })),
+      );
+      const r = await store.addCode('7701');
+      expect(r.kind).toBe('added');
+      expect(store.selectedLineId()).toBe('l1');
+      expect(store.checkedStock()['v1']).toBeDefined();
+    });
+
+    it('is not taken as added when the sale did not change', async () => {
+      pos['lookup'].mockReturnValue(of(found));
+      sales['addLine'].mockReturnValue(offline());
+      sales['get'].mockReturnValue(of(sale({ version: 1 })));
+      expect((await store.addCode('7701')).kind).toBe('failed');
+    });
+  });
+
+  it('a sale brought back has its last product selected, for + and -', async () => {
+    sessionStorage.setItem('openpos.pos.sale', 's1');
+    const lines = [{ id: 'l1' }, { id: 'l2' }, { id: 'm1', is_modifier: true }] as SaleLine[];
+    sales['get'].mockReturnValue(of(sale({ lines })));
+    await store.restore();
+    expect(store.selectedLineId()).toBe('l2');
   });
 
   it('a barcode with an embedded weight is added by code so the backend applies it', async () => {
@@ -662,6 +705,73 @@ describe('PosStore', () => {
       sales['get'].mockReturnValue(throwError(() => new ApiError({ status: 404 })));
       await expect(store.startLayaway(deposit)).rejects.toBeDefined();
       expect(store.sale()).toBeNull();
+    });
+  });
+
+  describe('undo and customer', () => {
+    const removed = {
+      id: 'l1',
+      variant_id: 'v1',
+      quantity: '2.000',
+      note: null,
+      discount: null,
+      unit_price_overridden: false,
+    } as SaleLine;
+
+    it('quick steps add up from the quantity of their turn, and never remove the line', async () => {
+      const line = (quantity: string) => ({ ...removed, quantity }) as SaleLine;
+      sales['addLine'].mockReturnValue(of(sale({ version: 2, lines: [line('1.000')] })));
+      sales['updateLine'].mockImplementation((...a: unknown[]) =>
+        of(
+          sale({
+            version: (a[2] as number) + 1,
+            lines: [line((a[3] as { quantity: string }).quantity)],
+          }),
+        ),
+      );
+      await store.addVariant(variant);
+      const shown = store.lines()[0];
+      await Promise.all([store.stepLine(shown, 1), store.stepLine(shown, 1)]);
+      expect(store.lines()[0].quantity).toBe('3.000');
+      await Promise.all([1, 2, 3].map(() => store.stepLine(shown, -1)));
+      expect(store.lines()[0].quantity).toBe('1.000');
+      expect(sales['updateLine']).toHaveBeenCalledTimes(4);
+    });
+
+    it('adds a removed line back with its quantity and modifiers', async () => {
+      await store.addVariant(variant);
+      await store.restoreLine(
+        removed,
+        [{ modifier_option_id: 'o1' } as SaleLine],
+        store.onScreen(),
+      );
+      expect(sales['addLine'].mock.calls[1]).toEqual([
+        's1',
+        2,
+        { variant_id: 'v1', quantity: '2.000', modifiers: ['o1'] },
+      ]);
+    });
+
+    it('does not add it back to another sale', async () => {
+      await store.addVariant(variant);
+      const same = store.onScreen();
+      store.reset();
+      await store.addVariant(variant);
+      expect(await store.restoreLine(removed, [], same)).toBe(false);
+      expect(sales['addLine']).toHaveBeenCalledTimes(2);
+    });
+
+    it('a manual price or a discount is not restored without asking', () => {
+      expect(canRestoreLine(removed)).toBe(true);
+      expect(canRestoreLine({ ...removed, unit_price_overridden: true })).toBe(false);
+      expect(canRestoreLine({ ...removed, discount: {} as SaleLine['discount'] })).toBe(false);
+    });
+
+    it('taking the customer off sends the system customer', async () => {
+      sales['setCustomer'] = vi.fn(() => of(sale({ version: 3 })));
+      await store.addVariant(variant);
+      await store.setCustomer(null);
+      expect(sales['setCustomer']).toHaveBeenCalledWith('s1', 2, FINAL_CUSTOMER_ID);
     });
   });
 });

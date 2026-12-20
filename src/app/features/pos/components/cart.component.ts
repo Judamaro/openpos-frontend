@@ -1,19 +1,33 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  output,
+  untracked,
+} from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
 import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { QtyPipe } from '@shared/pipes/qty.pipe';
 import { groupModifierLines } from '@shared/sales/modifier-lines';
-import { SaleLine } from '@shared/sales/sale.models';
+import { SaleLine, TaxBreakdownEntry } from '@shared/sales/sale.models';
+import { grossTotal, lineAmount, taxLabel } from '@shared/sales/sale-totals';
 import { fromBig, isZero, toBig } from '@shared/util/decimal';
 import { PosStore } from '../state/pos.store';
 
-/** Quantity after pressing + / -: whole units for UNIT products, 0.1 steps for WEIGHT. */
-export function stepQuantity(line: Pick<SaleLine, 'quantity' | 'sell_by'>, dir: 1 | -1): string {
-  const step = line.sell_by === 'UNIT' ? '1' : '0.1';
-  return fromBig(toBig(line.quantity).plus(toBig(step).times(dir)), 3);
+/** Quantity after pressing + / -, in whole units; null for a WEIGHT product, whose measured weight is only typed. */
+export function stepQuantity(
+  line: Pick<SaleLine, 'quantity' | 'sell_by'>,
+  dir: 1 | -1,
+): string | null {
+  return line.sell_by === 'UNIT' ? fromBig(toBig(line.quantity).plus(dir), 3) : null;
 }
 
 /** The cart: lines with quantity controls, discounts, the server's totals and tax breakdown. */
@@ -38,17 +52,28 @@ export function stepQuantity(line: Pick<SaleLine, 'quantity' | 'sell_by'>, dir: 
               class="line"
               [class.selected]="l.id === store.selectedLineId()"
               [attr.data-testid]="'cart-line-' + l.sku"
-              (click)="store.selectedLineId.set(l.id)"
-              (keydown.enter)="store.selectedLineId.set(l.id)"
-              tabindex="0"
+              [attr.data-line]="l.id"
             >
               <div class="line__main">
-                <span class="line__name">{{ l.name }}</span>
-                <strong class="line__total" data-testid="line-total">{{ l.total | money }}</strong>
+                <button
+                  type="button"
+                  class="line__name"
+                  [attr.aria-pressed]="l.id === store.selectedLineId()"
+                  (click)="select(l.id)"
+                >
+                  {{ l.name }}
+                </button>
+                <strong class="line__total" data-testid="line-total">{{
+                  amountOf(l) | money
+                }}</strong>
               </div>
               <div class="line__sub">
                 <span class="muted">
-                  {{ l.unit_price | money }}
+                  @if (l.id !== store.selectedLineId()) {
+                    <span class="line__qty" data-testid="line-qty">{{ l.quantity | qty }}</span>
+                    {{ l.sell_by === 'WEIGHT' ? l.uom + ' ×' : '×' }}
+                  }
+                  {{ l.unit_price | money }}{{ l.sell_by === 'WEIGHT' ? ' / ' + l.uom : '' }}
                   @if (l.unit_price_overridden) {
                     <p-tag severity="warn" [value]="'pos.cart.manualPrice' | transloco" />
                   }
@@ -63,84 +88,114 @@ export function stepQuantity(line: Pick<SaleLine, 'quantity' | 'sell_by'>, dir: 
                     "
                   />
                 }
+                @if (shortage(l); as s) {
+                  <p-tag
+                    severity="danger"
+                    [value]="
+                      s === 'none'
+                        ? ('pos.stock.none' | transloco)
+                        : ('pos.stock.only' | transloco: { available: (s | qty) })
+                    "
+                    data-testid="line-stock"
+                  />
+                }
               </div>
+              @if (l.note) {
+                <p class="note" data-testid="line-note">
+                  {{ 'pos.cart.noteShown' | transloco: { note: l.note } }}
+                </p>
+              }
               @if (modifiers().get(l.id); as mods) {
                 <ul class="mods" data-testid="line-modifiers">
                   @for (m of mods; track m.id) {
                     <li class="mod">
                       <span>+ {{ m.name }}</span>
-                      @if (!zero(m.total)) {
-                        <span class="muted">{{ m.total | money }}</span>
+                      @if (!zero(m.gross_amount)) {
+                        <span class="muted">{{ amountOf(m) | money }}</span>
                       }
                     </li>
                   }
                 </ul>
               }
-              <div class="line__actions">
-                <div class="qty" role="group" [attr.aria-label]="'pos.cart.quantity' | transloco">
+              @if (l.id === store.selectedLineId()) {
+                <div class="line__actions">
+                  <div class="qty" role="group" [attr.aria-label]="'pos.cart.quantity' | transloco">
+                    @if (l.sell_by === 'UNIT') {
+                      <p-button
+                        icon="pi pi-minus"
+                        severity="secondary"
+                        [text]="true"
+                        size="small"
+                        [ariaLabel]="('pos.cart.decrease' | transloco) + ': ' + l.name"
+                        data-testid="line-dec"
+                        (onClick)="step(l, -1)"
+                      />
+                    }
+                    <span class="qty__value" data-testid="line-qty">{{ l.quantity | qty }}</span>
+                    @if (l.sell_by === 'UNIT') {
+                      <p-button
+                        icon="pi pi-plus"
+                        severity="secondary"
+                        [text]="true"
+                        size="small"
+                        [ariaLabel]="('pos.cart.increase' | transloco) + ': ' + l.name"
+                        data-testid="line-inc"
+                        (onClick)="step(l, 1)"
+                      />
+                    } @else {
+                      <span class="muted uom">{{ l.uom }}</span>
+                    }
+                  </div>
+                  <span class="spacer"></span>
                   <p-button
-                    icon="pi pi-minus"
                     severity="secondary"
                     [text]="true"
                     size="small"
-                    [disabled]="store.busy()"
-                    [ariaLabel]="'pos.cart.decrease' | transloco"
-                    data-testid="line-dec"
-                    (onClick)="step(l, -1); $event.stopPropagation()"
+                    [label]="'common.edit' | transloco"
+                    [ariaLabel]="('pos.cart.edit' | transloco) + ': ' + l.name"
+                    data-testid="line-edit"
+                    (onClick)="editLine.emit(l)"
                   />
-                  <span class="qty__value" data-testid="line-qty">{{ l.quantity | qty }}</span>
                   <p-button
-                    icon="pi pi-plus"
                     severity="secondary"
                     [text]="true"
                     size="small"
-                    [disabled]="store.busy()"
-                    [ariaLabel]="'pos.cart.increase' | transloco"
-                    data-testid="line-inc"
-                    (onClick)="step(l, 1); $event.stopPropagation()"
+                    [disabled]="l.no_discount"
+                    [label]="'pos.cart.lineDiscountBtn' | transloco"
+                    [ariaLabel]="('pos.cart.discount' | transloco) + ': ' + l.name"
+                    data-testid="line-discount"
+                    (onClick)="discountLine.emit(l)"
+                  />
+                  <p-button
+                    severity="danger"
+                    [text]="true"
+                    size="small"
+                    [label]="'common.remove' | transloco"
+                    [ariaLabel]="('common.remove' | transloco) + ': ' + l.name"
+                    data-testid="line-remove"
+                    (onClick)="removeLine.emit(l)"
                   />
                 </div>
-                <span class="spacer"></span>
-                <p-button
-                  icon="pi pi-pencil"
-                  severity="secondary"
-                  [text]="true"
-                  size="small"
-                  [ariaLabel]="'pos.cart.edit' | transloco"
-                  data-testid="line-edit"
-                  (onClick)="editLine.emit(l); $event.stopPropagation()"
-                />
-                <p-button
-                  icon="pi pi-percentage"
-                  severity="secondary"
-                  [text]="true"
-                  size="small"
-                  [disabled]="l.no_discount"
-                  [ariaLabel]="'pos.cart.discount' | transloco"
-                  data-testid="line-discount"
-                  (onClick)="discountLine.emit(l); $event.stopPropagation()"
-                />
-                <p-button
-                  icon="pi pi-trash"
-                  severity="danger"
-                  [text]="true"
-                  size="small"
-                  [disabled]="store.busy()"
-                  [ariaLabel]="'common.remove' | transloco"
-                  data-testid="line-remove"
-                  (onClick)="store.removeLine(l); $event.stopPropagation()"
-                />
-              </div>
+              }
             </li>
           }
         </ul>
       }
 
-      @if (store.sale(); as s) {
+      <div class="pending" role="status" data-testid="cart-pending">
+        @if (store.busy()) {
+          <span class="pending__text">
+            <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+            {{ 'pos.cart.updating' | transloco }}
+          </span>
+        }
+      </div>
+
+      @if (store.lines().length ? store.sale() : null; as s) {
         <dl class="totals" data-testid="cart-totals">
           <div>
             <dt>{{ 'pos.totals.subtotal' | transloco }}</dt>
-            <dd data-testid="total-subtotal">{{ s.subtotal | money }}</dd>
+            <dd data-testid="total-subtotal">{{ gross() | money }}</dd>
           </div>
           @if (hasDiscount()) {
             <div>
@@ -148,16 +203,28 @@ export function stepQuantity(line: Pick<SaleLine, 'quantity' | 'sell_by'>, dir: 
               <dd data-testid="total-discount">-{{ s.discount_total | money }}</dd>
             </div>
           }
-          @for (t of s.tax_breakdown; track $index) {
-            <div class="muted">
-              <dt>{{ t.name }} {{ pct(t.rate) }}</dt>
-              <dd>{{ t.tax_amount | money }}</dd>
-            </div>
+          @if (!s.prices_include_tax) {
+            @for (t of s.tax_breakdown; track $index) {
+              <div class="muted">
+                <dt>{{ taxOf(t) }}</dt>
+                <dd>{{ t.tax_amount | money }}</dd>
+              </div>
+            }
           }
           <div class="grand">
             <dt>{{ 'pos.totals.total' | transloco }}</dt>
             <dd data-testid="total-total">{{ s.total | money }}</dd>
           </div>
+          @if (s.prices_include_tax) {
+            @for (t of s.tax_breakdown; track $index) {
+              <div class="muted" data-testid="total-included-tax">
+                <dt>
+                  {{ 'pos.totals.includes' | transloco: { tax: taxOf(t) } }}
+                </dt>
+                <dd>{{ t.tax_amount | money }}</dd>
+              </div>
+            }
+          }
         </dl>
         <div class="doc-discount">
           @if (s.document_discount; as d) {
@@ -203,7 +270,16 @@ export function stepQuantity(line: Pick<SaleLine, 'quantity' | 'sell_by'>, dir: 
       min-height: 0;
       height: 100%;
     }
+    .note {
+      margin: 0.15rem 0 0;
+      font-size: 0.875rem;
+      overflow-wrap: anywhere;
+    }
+    .uom {
+      margin-left: 0.3em;
+    }
     .customer {
+      font: inherit;
       display: flex;
       align-items: center;
       gap: 0.5rem;
@@ -219,7 +295,7 @@ export function stepQuantity(line: Pick<SaleLine, 'quantity' | 'sell_by'>, dir: 
       flex: 1;
     }
     kbd {
-      font-size: 0.7rem;
+      font-size: 0.75rem;
       border: 1px solid var(--p-content-border-color);
       border-radius: 4px;
       padding: 0 0.3rem;
@@ -239,13 +315,49 @@ export function stepQuantity(line: Pick<SaleLine, 'quantity' | 'sell_by'>, dir: 
       overflow-y: auto;
       min-height: 0;
     }
+    /* Over the end of the list, so nothing moves; a quick answer never shows it. */
+    .pending {
+      position: relative;
+      height: 0;
+      margin-top: -0.5rem;
+    }
+    .pending__text {
+      position: absolute;
+      inset: auto 0 0.25rem 0;
+      width: fit-content;
+      margin-inline: auto;
+      padding: 0.25rem 0.75rem;
+      border: 1px solid var(--p-content-border-color);
+      border-radius: var(--p-border-radius-md, 8px);
+      background: var(--p-content-background);
+      color: var(--p-text-color);
+      font-size: 0.85rem;
+      animation: appear 1ms 400ms both;
+    }
+    @keyframes appear {
+      from {
+        visibility: hidden;
+      }
+      to {
+        visibility: visible;
+      }
+    }
     .line {
-      padding: 0.5rem 0.25rem;
+      position: relative;
+      padding: 0.375rem 0.25rem;
+      line-height: 1.3;
       border-bottom: 1px solid var(--p-content-border-color);
       cursor: pointer;
     }
     .line.selected {
       background: color-mix(in srgb, var(--p-primary-color) 10%, transparent);
+    }
+    /* The muted tone falls short of AA over the tint. */
+    .line.selected .muted {
+      color: var(--p-text-color);
+    }
+    .line.selected .line__actions {
+      --p-button-text-secondary-color: var(--p-text-color);
     }
     .line__main,
     .line__sub,
@@ -258,10 +370,43 @@ export function stepQuantity(line: Pick<SaleLine, 'quantity' | 'sell_by'>, dir: 
       justify-content: space-between;
     }
     .line__name {
+      font: inherit;
+      font-weight: 600;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    /* The whole line selects it; its own controls stay on top. */
+    .line__name::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+    .line__name:focus-visible {
+      outline: none;
+    }
+    .line__name:focus-visible::after {
+      outline: 2px solid var(--p-primary-color);
+      outline-offset: -2px;
+    }
+    .line__actions p-button {
+      position: relative;
+      z-index: 1;
+    }
+    .line__qty {
+      color: var(--p-text-color);
       font-weight: 600;
     }
     .line__total {
       font-variant-numeric: tabular-nums;
+    }
+    .line__actions {
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      margin-top: 0.25rem;
     }
     .line__sub {
       font-size: 0.85rem;
@@ -285,6 +430,15 @@ export function stepQuantity(line: Pick<SaleLine, 'quantity' | 'sell_by'>, dir: 
     .qty {
       display: flex;
       align-items: center;
+    }
+    /* Pressed all day: 36 px with a mouse; the page gives 44 px to fingers. */
+    @media not (any-pointer: coarse) {
+      .line__actions ::ng-deep .p-button {
+        min-height: 2.25rem;
+      }
+      .qty ::ng-deep .p-button {
+        min-width: 2.25rem;
+      }
     }
     .qty__value {
       min-width: 2.5rem;
@@ -319,6 +473,44 @@ export function stepQuantity(line: Pick<SaleLine, 'quantity' | 'sell_by'>, dir: 
       align-items: center;
       gap: 0.5rem;
     }
+    /* Short windows (a phone on its side, a laptop at 200 %): the list has its full height and the panel scrolls. */
+    @media (max-height: 37.5rem) and (max-width: 991px), (max-height: 28rem) {
+      .cart {
+        height: auto;
+      }
+      .lines {
+        flex: none;
+        overflow: visible;
+      }
+    }
+    @media (min-width: 1600px) {
+      .totals .grand {
+        font-size: 2.4rem;
+        line-height: 1.2;
+      }
+    }
+    /* With fingers alone there is no keyboard to press them on. */
+    @media (pointer: coarse) {
+      kbd {
+        display: none;
+      }
+    }
+    @media (any-pointer: coarse) {
+      .customer {
+        min-height: 2.75rem;
+      }
+    }
+    /* One row at 360 px, with every button at 44 px or more; narrower, what does not fit stays on the right. */
+    @media (max-width: 479px), (any-pointer: coarse) {
+      .line__actions {
+        justify-content: flex-end;
+        gap: 0;
+        --p-button-sm-padding-x: 0.35rem;
+      }
+      .qty__value {
+        min-width: 2rem;
+      }
+    }
   `,
 })
 export class CartComponent {
@@ -326,6 +518,8 @@ export class CartComponent {
 
   readonly editLine = output<SaleLine>();
   readonly discountLine = output<SaleLine>();
+  readonly removeLine = output<SaleLine>();
+  readonly quantity = output<{ line: SaleLine; dir: 1 | -1 }>();
   readonly discountDoc = output<void>();
   readonly customer = output<void>();
 
@@ -334,20 +528,71 @@ export class CartComponent {
   protected readonly parents = computed(() => this.grouped().parents);
   protected readonly modifiers = computed(() => this.grouped().modifiers);
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  constructor() {
+    effect(() => {
+      const added = this.store.lastAdded();
+      if (added) untracked(() => this.reveal(added.lineId, true));
+    });
+  }
+
+  /** Brings a line into view once it is rendered; `flash` marks the one a product was just added to. */
+  reveal(lineId: string | null = this.store.selectedLineId(), flash = false): void {
+    if (!lineId) return;
+    afterNextRender(
+      () => {
+        const el = this.host.nativeElement.querySelector<HTMLElement>(`[data-line="${lineId}"]`);
+        el?.scrollIntoView?.({ block: 'nearest' });
+        if (!flash || !el?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches)
+          return;
+        el.animate(
+          [{ backgroundColor: 'color-mix(in srgb, var(--p-primary-color) 40%, transparent)' }, {}],
+          { duration: 700, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+        );
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** The line opens with its controls: at the end of the list they would be out of sight. */
+  protected select(lineId: string): void {
+    this.store.selectedLineId.set(lineId);
+    this.reveal(lineId);
+  }
+
   protected zero(v: string): boolean {
     return isZero(v);
   }
+
+  protected readonly amountOf = lineAmount;
+
+  /** The products before any discount: less the discounts (and plus the taxes not in the prices) it is the total. */
+  protected readonly gross = computed(() => {
+    const s = this.store.sale();
+    return s ? grossTotal(s, s.prices_include_tax) : '0';
+  });
 
   protected readonly hasDiscount = computed(() => {
     const s = this.store.sale();
     return !!s && !isZero(s.discount_total);
   });
 
-  protected pct(rate: string): string {
-    return `${Number(toBig(rate).times(100).toFixed(2))}%`;
+  protected taxOf(t: TaxBreakdownEntry): string {
+    return taxLabel(t.name, t.rate, t.type === 'FIXED_PER_UNIT');
+  }
+
+  /** What is missing to charge this line, as far as was known when it was added: 'none', or the units there are. */
+  protected shortage(l: SaleLine): string | null {
+    const v = this.store.checkedStock()[l.variant_id];
+    if (!v) return null;
+    const available = toBig(v.stock_available);
+    if (available.gte(toBig(l.quantity))) return null;
+    return available.lte(0) ? 'none' : fromBig(available, 3);
   }
 
   protected step(line: SaleLine, dir: 1 | -1): void {
-    void this.store.setQuantity(line, stepQuantity(line, dir));
+    this.quantity.emit({ line, dir });
   }
 }

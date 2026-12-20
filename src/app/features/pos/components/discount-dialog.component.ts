@@ -2,7 +2,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -10,6 +13,7 @@ import {
   model,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -28,7 +32,8 @@ import { DiscountKind, DiscountReason, SaleLine } from '@shared/sales/sale.model
 import { SalesApi } from '@shared/sales/sales.api';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
 import { MoneyInputComponent } from '@shared/ui/money-input/money-input.component';
-import { parseDecimal, toFixedDecimal } from '@shared/util/decimal';
+import { fromBig, parseDecimal, toFixedDecimal } from '@shared/util/decimal';
+import { combinedDiscount, discountAmount, discountBase } from '../data/discount-math';
 import { PosStore } from '../state/pos.store';
 
 /**
@@ -52,14 +57,16 @@ import { PosStore } from '../state/pos.store';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p-dialog
+      [closeAriaLabel]="'common.close' | transloco"
       [(visible)]="visible"
       [modal]="true"
       [header]="(line() ? 'pos.discount.lineTitle' : 'pos.discount.docTitle') | transloco"
       [style]="{ width: '28rem' }"
       [breakpoints]="breakpoints"
+      [focusOnShow]="false"
       data-testid="discount-dialog"
     >
-      <form class="form-stack" (ngSubmit)="apply()" novalidate>
+      <form #form class="form-stack" (ngSubmit)="apply()" novalidate>
         @if (line(); as l) {
           <p class="muted">{{ l.name }} · {{ l.gross_amount | money }}</p>
         }
@@ -98,9 +105,12 @@ import { PosStore } from '../state/pos.store';
           }
         </div>
         <div class="form-field">
-          <label for="dsc-reason">{{ 'pos.discount.reason' | transloco }}</label>
+          <label for="dsc-reason" id="dsc-reason-label">{{
+            'pos.discount.reason' | transloco
+          }}</label>
           <p-select
             inputId="dsc-reason"
+            ariaLabelledBy="dsc-reason-label"
             [options]="reasons()"
             optionLabel="name"
             optionValue="code"
@@ -113,6 +123,23 @@ import { PosStore } from '../state/pos.store';
             data-testid="discount-reason"
           />
         </div>
+        @if (outcome(); as o) {
+          <p class="outcome" data-testid="discount-preview">
+            <span class="muted">{{ o.base | money }} − {{ o.discount | money }}</span>
+            <strong>{{ o.result | money }}</strong>
+          </p>
+        }
+        @if (combined(); as c) {
+          <p class="muted" [class.over]="c.exceeds" data-testid="discount-combined">
+            {{
+              (c.exceeds ? 'pos.discount.combinedOver' : 'pos.discount.combined')
+                | transloco: { percent: percentText(c.percent), max: maxPercent() }
+            }}
+          </p>
+        }
+        @if (missing(); as key) {
+          <p class="muted" id="dsc-missing" data-testid="discount-missing">{{ key | transloco }}</p>
+        }
         <div class="actions">
           @if (hasCurrent()) {
             <p-button
@@ -149,6 +176,20 @@ import { PosStore } from '../state/pos.store';
       color: var(--p-text-muted-color);
       margin: 0;
     }
+    .over {
+      color: var(--p-text-color);
+      font-weight: 600;
+    }
+    .outcome {
+      margin: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-variant-numeric: tabular-nums;
+    }
+    .outcome strong {
+      font-size: 1.5rem;
+    }
     .actions {
       display: flex;
       gap: 0.5rem;
@@ -166,6 +207,9 @@ export class DiscountDialogComponent implements OnInit {
   private readonly settings = inject(BusinessSettingsStore);
   private readonly i18n = inject(TranslocoService);
 
+  private readonly injector = inject(Injector);
+  private readonly form = viewChild<ElementRef<HTMLElement>>('form');
+
   readonly visible = model(false);
   /** Line to discount; null = document discount. */
   readonly line = input<SaleLine | null>(null);
@@ -182,11 +226,44 @@ export class DiscountDialogComponent implements OnInit {
     { label: this.i18n.translate('pos.discount.kindAmount'), value: 'AMOUNT' },
   ]);
   protected readonly maxPercent = computed(() => this.auth.limits()?.max_discount_percent ?? null);
-  protected readonly canApply = computed(() => {
+  /** What keeps it from being applied, next to the disabled button; null when it can be. */
+  protected readonly missing = computed(() => {
     const v = parseDecimal(this.value());
-    const reasonOk = !!this.reason() || !this.settings.requireDiscountReason();
-    return !!v && v.gt(0) && (this.kind() !== 'PERCENT' || v.lte(100)) && reasonOk;
+    const percent = this.kind() === 'PERCENT';
+    if (!v || !v.gt(0)) return percent ? 'pos.discount.needPercent' : 'pos.discount.needAmount';
+    if (percent && v.gt(100)) return 'pos.discount.percentTooHigh';
+    if (!this.reason() && this.settings.requireDiscountReason()) return 'pos.discount.needReason';
+    return null;
   });
+  /** What the discount takes off and what is left, as it is typed: 5 % of a whole sale is not seen at a glance. */
+  protected readonly outcome = computed(() => {
+    const v = parseDecimal(this.value());
+    const sale = this.store.sale();
+    if (!v || v.lte(0) || !sale) return null;
+    const base = discountBase(sale, this.line());
+    const discount = discountAmount(base, this.kind(), v, this.settings.minorUnits());
+    if (discount.gt(base)) return null;
+    return {
+      base: fromBig(base),
+      discount: fromBig(discount),
+      result: fromBig(base.minus(discount)),
+    };
+  });
+  /** With a discount already on the line or on the sale, what both add up to: the limit is for that, not for this one. */
+  protected readonly combined = computed(() => {
+    const v = parseDecimal(this.value());
+    const sale = this.store.sale();
+    if (!v || v.lte(0) || !sale || !this.outcome()) return null;
+    return combinedDiscount(
+      sale,
+      this.line(),
+      this.kind(),
+      v,
+      this.settings.minorUnits(),
+      this.maxPercent() === null ? null : Number(this.maxPercent()),
+    );
+  });
+  protected readonly canApply = computed(() => this.missing() === null);
   protected readonly hasCurrent = computed(
     () => !!(this.line() ? this.line()?.discount : this.store.sale()?.document_discount),
   );
@@ -200,6 +277,11 @@ export class DiscountDialogComponent implements OnInit {
         this.value.set(cur ? cur.value : null);
         this.reason.set(cur?.reason_code ?? null);
         this.error.set(null);
+        // Over the type, the first control: the digits typed right after F8 are the discount.
+        afterNextRender(
+          () => this.form()?.nativeElement.querySelector<HTMLElement>('#dsc-value')?.focus(),
+          { injector: this.injector },
+        );
       });
     });
   }
@@ -228,6 +310,10 @@ export class DiscountDialogComponent implements OnInit {
     const l = this.line();
     const ok = l ? await this.store.clearLineDiscount(l) : await this.store.clearDocumentDiscount();
     if (ok) this.visible.set(false);
+  }
+
+  protected percentText(n: number): string {
+    return new Intl.NumberFormat(this.settings.locale(), { maximumFractionDigits: 2 }).format(n);
   }
 
   private describe(e: unknown): string | null {

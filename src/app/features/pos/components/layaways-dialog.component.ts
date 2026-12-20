@@ -58,6 +58,7 @@ export interface LayawayAction {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p-dialog
+      [closeAriaLabel]="'common.close' | transloco"
       [(visible)]="visible"
       [modal]="true"
       [header]="'pos.layaways.title' | transloco"
@@ -121,11 +122,10 @@ export interface LayawayAction {
                   (onClick)="act(r, 'pay')"
                 />
                 <p-button
-                  icon="pi pi-times"
                   size="small"
                   severity="danger"
                   [text]="true"
-                  [ariaLabel]="'pos.layaways.cancel' | transloco"
+                  [label]="'pos.layaways.cancel' | transloco"
                   [disabled]="acting() !== null"
                   [loading]="acting() === r.id + ':cancel'"
                   data-testid="layaway-cancel"
@@ -206,6 +206,19 @@ export interface LayawayAction {
       display: flex;
       justify-content: center;
       margin-top: 0.5rem;
+    }
+    /* Name and figures on one row, the two actions under them. */
+    @media (max-width: 599px) {
+      li {
+        flex-wrap: wrap;
+      }
+      .info {
+        flex: 1 1 8rem;
+      }
+      .actions {
+        flex: 1 0 100%;
+        justify-content: space-between;
+      }
     }
   `,
 })

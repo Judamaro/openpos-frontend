@@ -14,16 +14,20 @@ import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { MessageModule } from 'primeng/message';
 import { isApiError } from '@core/api/problem';
+import { BusinessSettingsStore } from '@core/settings/business-settings.store';
 import { apiErrorMessage, isVersionConflict } from '@shared/forms/api-error-message';
 import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { QtyPipe } from '@shared/pipes/qty.pipe';
 import { SaleLine } from '@shared/sales/sale.models';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
+import { fromBig, parseDecimal } from '@shared/util/decimal';
 import {
   SPLIT_PARTS,
   SplitGrid,
   equalSplit,
+  lineWithExtras,
   splitIssues,
+  splitTotals,
   splittableLines,
   toSplitRequest,
 } from '../data/split-math';
@@ -40,10 +44,11 @@ import { PosStore } from '../state/pos.store';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p-dialog
+      [closeAriaLabel]="'common.close' | transloco"
       [(visible)]="visible"
       [modal]="true"
       [header]="'pos.split.title' | transloco"
-      [style]="{ width: '52rem' }"
+      [style]="{ width: '52rem', maxWidth: '100vw' }"
       [breakpoints]="breakpoints"
       [closable]="!saving()"
       [closeOnEscape]="!saving()"
@@ -105,14 +110,14 @@ import { PosStore } from '../state/pos.store';
                   <th scope="row">
                     <span class="name">{{ l.name }}</span>
                     <span class="muted">
-                      {{ l.quantity | qty }} · {{ l.total | money }}
+                      {{ l.quantity | qty }} · {{ totalOf(l) | money }}
                       @if (badLines().get(l.id); as assigned) {
                         · {{ 'pos.split.assigned' | transloco: { assigned: (assigned | qty) } }}
                       }
                     </span>
                   </th>
                   @for (p of partIndexes(); track p) {
-                    <td class="num">
+                    <td class="num" [attr.data-label]="'pos.split.part' | transloco: { n: p + 1 }">
                       <input
                         class="qty"
                         inputmode="decimal"
@@ -129,6 +134,22 @@ import { PosStore } from '../state/pos.store';
                 </tr>
               }
             </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">
+                  <span class="name">{{ 'pos.split.total' | transloco }}</span>
+                </th>
+                @for (t of totals(); track $index) {
+                  <td
+                    class="num"
+                    [attr.data-label]="'pos.split.part' | transloco: { n: $index + 1 }"
+                    [attr.data-testid]="'split-total-' + $index"
+                  >
+                    <strong>{{ approximate() ? '≈ ' : '' }}{{ t | money }}</strong>
+                  </td>
+                }
+              </tr>
+            </tfoot>
           </table>
         </div>
 
@@ -201,11 +222,18 @@ import { PosStore } from '../state/pos.store';
       display: block;
       font-weight: 600;
     }
+    .grid tfoot td {
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
     .grid .num {
       text-align: right;
     }
     .grid tr.bad th[scope='row'] {
-      box-shadow: inset 3px 0 0 var(--p-red-500, #ef4444);
+      background: color-mix(in srgb, var(--p-red-500) 12%, transparent);
+    }
+    .grid tr.bad .muted {
+      color: var(--p-text-color);
     }
     .qty {
       width: 4.5rem;
@@ -218,7 +246,7 @@ import { PosStore } from '../state/pos.store';
       font: inherit;
     }
     .error-text {
-      color: var(--p-red-500, #ef4444);
+      color: var(--app-danger-text);
       margin: 0;
     }
     .actions {
@@ -226,10 +254,61 @@ import { PosStore } from '../state/pos.store';
       justify-content: flex-end;
       gap: 0.5rem;
     }
+    /* On phones the buttons stay in sight while the rest scrolls. */
+    @media (any-pointer: coarse) {
+      .qty {
+        min-height: 2.75rem;
+      }
+    }
+    @media (max-width: 767px) {
+      /* One block per product, with its bills below: nothing to scroll sideways. */
+      .scroll {
+        max-height: none;
+      }
+      .grid thead {
+        display: none;
+      }
+      .grid,
+      .grid tbody,
+      .grid tfoot {
+        display: block;
+      }
+      .grid tr {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+        border-bottom: 1px solid var(--p-content-border-color);
+      }
+      .grid th[scope='row'] {
+        grid-column: 1 / -1;
+      }
+      .grid th,
+      .grid td {
+        border: 0;
+      }
+      .grid td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+      .grid td::before {
+        content: attr(data-label);
+      }
+      .actions {
+        --pad: var(--p-dialog-content-padding-bottom, var(--p-overlay-modal-padding));
+        position: sticky;
+        bottom: calc(-1 * var(--pad)); /* over the padding of the dialog, too */
+        z-index: 1;
+        margin-bottom: calc(-1 * var(--pad));
+        padding-block: 0.75rem var(--pad);
+        background: var(--p-dialog-background);
+      }
+    }
   `,
 })
 export class SplitDialogComponent {
   protected readonly store = inject(PosStore);
+  private readonly settings = inject(BusinessSettingsStore);
   private readonly i18n = inject(TranslocoService);
 
   readonly visible = model(false);
@@ -257,6 +336,15 @@ export class SplitDialogComponent {
   protected readonly emptyParts = computed(() =>
     this.issues().flatMap((i) => (i.kind === 'part' ? [i.part + 1] : [])),
   );
+  /** What each bill comes to, as it is being divided. */
+  protected readonly totals = computed(() =>
+    splitTotals(this.store.lines(), this.grid(), this.settings.minorUnits()),
+  );
+  /** The server prorates discounts and recomputes added taxes: a bill may differ by the rounding. */
+  protected readonly approximate = computed(() => {
+    const s = this.store.sale();
+    return !!s && (!s.prices_include_tax || !!parseDecimal(s.discount_total)?.gt(0));
+  });
   protected readonly valid = computed(() => this.lines().length > 0 && this.issues().length === 0);
 
   constructor() {
@@ -268,6 +356,10 @@ export class SplitDialogComponent {
         this.even();
       });
     });
+  }
+
+  protected totalOf(l: SaleLine): string {
+    return fromBig(lineWithExtras(this.store.lines(), l));
   }
 
   protected setParts(n: number): void {

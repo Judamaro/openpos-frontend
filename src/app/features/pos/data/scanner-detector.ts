@@ -40,6 +40,11 @@ export class ScannerDetector {
     return null;
   }
 
+  /** The printable keys of the burst in progress (at least the last one typed). */
+  get burst(): string {
+    return this.buffer;
+  }
+
   /** True while the buffer holds a burst that has already reached the minimum length. */
   get looksLikeScan(): boolean {
     return this.buffer.length >= this.config.minLength;

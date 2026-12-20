@@ -2,20 +2,28 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
+  input,
   model,
   output,
   signal,
   untracked,
+  viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
+  AbstractControl,
   FormControl,
   FormGroup,
   FormsModule,
   ReactiveFormsModule,
+  ValidationErrors,
   Validators,
 } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -26,6 +34,7 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import {
   catchError,
+  combineLatest,
   debounceTime,
   distinctUntilChanged,
   firstValueFrom,
@@ -41,6 +50,7 @@ import { FieldErrorComponent } from '@shared/forms/field-error.component';
 import { applyApiErrors } from '@shared/forms/form-error-mapper';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
 import { uuid7 } from '@shared/util/uuid7';
+import { arrowTarget } from './list-keys';
 import { PendingCustomer, asCustomer } from '../state/pos.store';
 
 /** CLI-01 quick customer: search by name, document, phone or e-mail, or create one with just a name. */
@@ -60,6 +70,7 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p-dialog
+      [closeAriaLabel]="'common.close' | transloco"
       [(visible)]="visible"
       [modal]="true"
       [header]="'pos.customer.title' | transloco"
@@ -71,6 +82,7 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
         <div class="form-stack">
           @if (canSearch()) {
             <input
+              #box
               pInputText
               type="search"
               autocomplete="off"
@@ -78,17 +90,39 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
               [attr.aria-label]="'pos.customer.searchPlaceholder' | transloco"
               [ngModel]="query()"
               (ngModelChange)="query.set($event)"
+              (keydown.enter)="onEnter($event)"
+              (keydown.arrowdown)="$event.preventDefault(); focusRow(0)"
               data-testid="customer-search"
             />
             @if (loading()) {
               <p class="muted">{{ 'common.loading' | transloco }}</p>
+            } @else if (failed()) {
+              <div class="failed" role="alert" data-testid="customer-failed">
+                <span>{{ 'pos.customer.failed' | transloco }}</span>
+                <p-button
+                  type="button"
+                  icon="pi pi-refresh"
+                  size="small"
+                  severity="secondary"
+                  [outlined]="true"
+                  [label]="'pos.search.retry' | transloco"
+                  data-testid="customer-retry"
+                  (onClick)="attempt.update(next)"
+                />
+              </div>
             } @else if (query().trim().length >= 2 && results().length === 0) {
               <p class="muted" data-testid="customer-none">{{ 'pos.customer.none' | transloco }}</p>
             }
             <ul class="results" data-testid="customer-results">
               @for (c of results(); track c.id) {
                 <li>
-                  <button type="button" class="row" (click)="choose(c)">
+                  <button
+                    #row
+                    (keydown)="onResultsKey($event, box)"
+                    type="button"
+                    class="row"
+                    (click)="choose(c)"
+                  >
                     <strong>{{ c.full_name }}</strong>
                     <span class="muted">
                       {{ c.document_type ? c.document_type + ' ' : ''
@@ -110,6 +144,17 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
                 [outlined]="true"
                 data-testid="customer-new"
                 (onClick)="startCreate()"
+              />
+            }
+            @if (removable()) {
+              <p-button
+                type="button"
+                icon="pi pi-user-minus"
+                [label]="'pos.customer.remove' | transloco"
+                severity="secondary"
+                [outlined]="true"
+                data-testid="customer-remove"
+                (onClick)="remove()"
               />
             }
             <span class="spacer"></span>
@@ -139,6 +184,7 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
           <div class="form-field">
             <label for="cu-name">{{ 'pos.customer.fullName' | transloco }} *</label>
             <input
+              #name
               pInputText
               id="cu-name"
               formControlName="full_name"
@@ -149,9 +195,10 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
           </div>
           <div class="two">
             <div class="form-field">
-              <label for="cu-dt">{{ 'pos.customer.docType' | transloco }}</label>
+              <label for="cu-dt" id="cu-dt-label">{{ 'pos.customer.docType' | transloco }}</label>
               <p-select
                 inputId="cu-dt"
+                ariaLabelledBy="cu-dt-label"
                 [options]="docTypes"
                 formControlName="document_type"
                 [showClear]="true"
@@ -188,7 +235,7 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
               severity="secondary"
               [outlined]="true"
               [label]="'common.cancel' | transloco"
-              (onClick)="creating.set(false)"
+              (onClick)="backToSearch()"
             />
             <p-button
               type="submit"
@@ -207,6 +254,13 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
       margin: 0;
       font-size: 0.85rem;
     }
+    .failed {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
     .results {
       list-style: none;
       margin: 0;
@@ -215,6 +269,7 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
       overflow-y: auto;
     }
     .row {
+      font: inherit;
       width: 100%;
       display: flex;
       flex-direction: column;
@@ -234,6 +289,7 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
     }
     .actions {
       display: flex;
+      flex-wrap: wrap;
       gap: 0.5rem;
       align-items: center;
     }
@@ -253,13 +309,27 @@ export class CustomerDialogComponent {
   private readonly i18n = inject(TranslocoService);
 
   readonly visible = model(false);
-  readonly chosen = output<PendingCustomer>();
+  /** The sale has an identified customer, so it can go back to "Consumidor final". */
+  readonly removable = input(false);
+  /** The customer picked, or null to take the current one off the sale. */
+  readonly chosen = output<PendingCustomer | null>();
+
+  private readonly injector = inject(Injector);
+  private readonly box = viewChild<ElementRef<HTMLInputElement>>('box');
+  private readonly name = viewChild<ElementRef<HTMLInputElement>>('name');
+  private readonly rows = viewChildren<ElementRef<HTMLButtonElement>>('row');
+  /** What the results on screen were searched with. */
+  private searchedFor = '';
 
   protected readonly breakpoints = DIALOG_BREAKPOINTS;
   protected readonly docTypes: string[] = [...DOCUMENT_TYPES];
   protected readonly query = signal('');
   protected readonly results = signal<CustomerSearchResult[]>([]);
   protected readonly loading = signal(false);
+  /** The search could not be done: never shown as "no customers", it would invite to create one twice. */
+  protected readonly failed = signal(false);
+  protected readonly attempt = signal(0);
+  protected readonly next = (n: number) => n + 1;
   protected readonly creating = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -273,30 +343,51 @@ export class CustomerDialogComponent {
       nonNullable: true,
       validators: [Validators.required, Validators.maxLength(200)],
     }),
-    document_type: new FormControl<string | null>(null),
-    document_number: new FormControl('', { nonNullable: true }),
+    // One without the other would be dropped or refused.
+    document_type: new FormControl<string | null>(null, {
+      validators: [neededBy('document_number')],
+    }),
+    document_number: new FormControl('', {
+      nonNullable: true,
+      validators: [neededBy('document_type')],
+    }),
     phone: new FormControl('', { nonNullable: true }),
     email: new FormControl('', { nonNullable: true, validators: [Validators.email] }),
   });
 
   constructor() {
-    toObservable(this.query)
+    const { document_type, document_number } = this.form.controls;
+    document_type.valueChanges
+      .pipe(distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe(() => document_number.updateValueAndValidity());
+    document_number.valueChanges
+      .pipe(distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe(() => document_type.updateValueAndValidity());
+
+    combineLatest([toObservable(this.query), toObservable(this.attempt)])
       .pipe(
         debounceTime(250),
-        distinctUntilChanged(),
-        switchMap((q) => {
+        distinctUntilChanged(([q1, n1], [q2, n2]) => q1 === q2 && n1 === n2),
+        switchMap(([q]) => {
           const term = q.trim();
+          this.failed.set(false);
           if (term.length < 2 || !this.canSearch()) {
             this.results.set([]);
             return of(null);
           }
           this.loading.set(true);
-          return this.api.search(term).pipe(catchError(() => of([] as CustomerSearchResult[])));
+          return this.api.search(term).pipe(
+            catchError(() => {
+              this.failed.set(true);
+              return of([] as CustomerSearchResult[]);
+            }),
+          );
         }),
         takeUntilDestroyed(),
       )
       .subscribe((list) => {
         this.loading.set(false);
+        this.searchedFor = this.query().trim();
         if (list) this.results.set(list);
       });
 
@@ -312,8 +403,35 @@ export class CustomerDialogComponent {
     });
   }
 
+  /** Enter takes the only customer found; with several, it goes to the first one to choose with the arrows. */
+  protected onEnter(e: Event): void {
+    e.preventDefault();
+    if (this.loading() || this.searchedFor !== this.query().trim()) return;
+    const list = this.results();
+    if (list.length === 1) this.choose(list[0]);
+    else this.focusRow(0);
+  }
+
+  protected focusRow(i: number): void {
+    this.rows()[i]?.nativeElement.focus();
+  }
+
+  protected onResultsKey(e: KeyboardEvent, box: HTMLInputElement): void {
+    const rows = this.rows().map((r) => r.nativeElement);
+    const to = arrowTarget(rows, rows.indexOf(e.target as HTMLButtonElement), e.key);
+    if (to === null) return;
+    e.preventDefault();
+    if (to < 0) box.focus();
+    else this.focusRow(to);
+  }
+
   protected choose(c: CustomerSearchResult): void {
     this.chosen.emit(asCustomer(c));
+    this.visible.set(false);
+  }
+
+  protected remove(): void {
+    this.chosen.emit(null);
     this.visible.set(false);
   }
 
@@ -322,6 +440,13 @@ export class CustomerDialogComponent {
     this.error.set(null);
     this.duplicateId.set(null);
     this.creating.set(true);
+    // The button that had the focus is gone.
+    afterNextRender(() => this.name()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected backToSearch(): void {
+    this.creating.set(false);
+    afterNextRender(() => this.box()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected useExisting(id: string): void {
@@ -333,7 +458,7 @@ export class CustomerDialogComponent {
     this.form.markAllAsTouched();
     if (this.form.invalid) return;
     const v = this.form.getRawValue();
-    const type = v.document_type && v.document_number.trim() ? v.document_type : null;
+    const type = v.document_type;
     this.saving.set(true);
     this.error.set(null);
     this.duplicateId.set(null);
@@ -362,4 +487,12 @@ export class CustomerDialogComponent {
       this.saving.set(false);
     }
   }
+}
+
+/** Required once the other control of the pair has a value. */
+function neededBy(other: string) {
+  return (c: AbstractControl): ValidationErrors | null => {
+    const filled = (x: AbstractControl | null | undefined) => !!String(x?.value ?? '').trim();
+    return filled(c.parent?.get(other)) && !filled(c) ? { required: true } : null;
+  };
 }

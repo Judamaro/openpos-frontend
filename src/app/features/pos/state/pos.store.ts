@@ -7,6 +7,8 @@ import { isApiError, isTransientError } from '@core/api/problem';
 import { AuthStore } from '@core/auth/auth.store';
 import { OverrideService } from '@core/override/override.service';
 import { BusinessSettingsLoader } from '@core/settings/business-settings.loader';
+import { BusinessSettingsStore } from '@core/settings/business-settings.store';
+import { formatMoney } from '@shared/pipes/money.pipe';
 import { CurrentCashSessionStore } from '@shared/cash/current-cash-session.store';
 import { apiErrorMessage, isVersionConflict } from '@shared/forms/api-error-message';
 import {
@@ -18,17 +20,25 @@ import {
   StartLayawayRequest,
   UpdateLineRequest,
 } from '@shared/sales/sale.models';
+import { grossTotal } from '@shared/sales/sale-totals';
 import { SalesApi } from '@shared/sales/sales.api';
 import { SubmitAttempt, isOutcomeUnknown } from '@shared/util/submit-attempt';
-import { toFixedDecimal } from '@shared/util/decimal';
+import { fromBig, toBig, toFixedDecimal } from '@shared/util/decimal';
 import { CustomerSearchResult } from '@shared/customers/customer.models';
 import { hasModifiers } from '@shared/catalog/modifiers';
+import { combinedDiscount } from '../data/discount-math';
 import { PosVariant } from '../data/models';
 import { PosApi } from '../data/pos.api';
 
 const SALE_KEY = 'openpos.pos.sale';
 /** The children of the bill being split (POS-05), charged one after the other. */
 const SPLIT_KEY = 'openpos.pos.split';
+
+/** The system customer "Consumidor final" (backend `CustomerIds.ConsumidorFinal`): a sale always has a customer. */
+export const FINAL_CUSTOMER_ID = '01930000-0000-7000-8000-00000000c001';
+
+/** Errors that change the screen (see `notify`): they always have their own toast. */
+const SCREEN_CODES = ['NO_OPEN_CASH_SESSION', 'CASH_SESSION_CLOSED', 'SALE_NOT_EDITABLE'];
 
 /** What `addCode` found. */
 export type ScanResult =
@@ -38,7 +48,8 @@ export type ScanResult =
   | { kind: 'modifiers'; variant: PosVariant; code: string; embedded: boolean }
   | { kind: 'notFound'; code: string }
   | { kind: 'ambiguous'; code: string }
-  | { kind: 'failed' };
+  /** Nothing was added. `code` comes when the cashier has not been told yet: the page shows it with a way to retry. */
+  | { kind: 'failed'; code?: string; reason?: string };
 
 export interface PendingCustomer {
   id: string;
@@ -51,6 +62,9 @@ export const asCustomer = (c: CustomerSearchResult): PendingCustomer => ({
   name: c.full_name,
   isSystem: c.is_system,
 });
+
+/** A removed line that can be added back exactly as it was without asking a supervisor. */
+export const canRestoreLine = (l: SaleLine): boolean => !l.unit_price_overridden && !l.discount;
 
 /** The sale is known not to exist (404); any other failure says nothing about it. */
 const isGone = (e: unknown): boolean => isApiError(e) && e.status === 404;
@@ -103,6 +117,7 @@ export class PosStore {
   private readonly i18n = inject(TranslocoService);
   private readonly cash = inject(CurrentCashSessionStore);
   private readonly settings = inject(BusinessSettingsLoader);
+  private readonly business = inject(BusinessSettingsStore);
   private readonly auth = inject(AuthStore);
 
   /** The DRAFT in progress (null until the first line is added). */
@@ -112,15 +127,22 @@ export class PosStore {
   /** Sale just completed (or a layaway just started): the page shows its receipt until "Nueva venta". */
   readonly completed = signal<Sale | null>(null);
   readonly selectedLineId = signal<string | null>(null);
+  /** The line last added to or stepped, also when only its quantity changed (a new object each time). */
+  readonly lastAdded = signal<{ lineId: string } | null>(null);
+  /**
+   * Products of this sale whose stock is checked when charging, as they were when added (by variant): the cart warns
+   * about the ones that will not go through.
+   */
+  readonly checkedStock = signal<Record<string, PosVariant>>({});
   readonly pending = signal(0);
   /** Last error of a mutation (dialogs that show errors inline read it). */
   readonly lastError = signal<unknown>(null);
   /** The parts of a split bill (POS-05), in order; empty when no split is in progress. */
   readonly splitParts = signal<string[]>(readStoredSplit());
-  /** Which part of the split is on screen (1-based) and how many there are, or null. */
+  /** Which part of the split is on screen, or was just charged (1-based), and how many there are; or null. */
   readonly splitInfo = computed(() => {
     const ids = this.splitParts();
-    const i = ids.indexOf(this.sale()?.id ?? '');
+    const i = ids.indexOf((this.sale() ?? this.completed())?.id ?? '');
     return i < 0 ? null : { part: i + 1, total: ids.length };
   });
   /** A split has bills still to charge (on screen or not): no other split starts until it ends. */
@@ -146,6 +168,9 @@ export class PosStore {
     const c = this.sale()?.customer;
     return c ? !c.is_system : !!this.pendingCustomer() && !this.pendingCustomer()?.isSystem;
   });
+
+  /** Grows when this till parks or resumes a sale: the count of parked ones changed. */
+  readonly parkedChanges = signal(0);
 
   private tail: Promise<unknown> = Promise.resolve();
   private readonly createAttempt = new SubmitAttempt();
@@ -197,6 +222,24 @@ export class PosStore {
   private showSale(s: Sale): void {
     this.screen++;
     this.setSale(s);
+    if (!this.selectedLine()) this.selectLast();
+  }
+
+  /** Selects the last line, the one + and - act on. */
+  selectLast(): void {
+    this.selectedLineId.set(
+      this.lines()
+        .filter((l) => !l.is_modifier)
+        .at(-1)?.id ?? null,
+    );
+  }
+
+  /** Moves the selection one line up or down, stopping at the ends; with none selected, it starts at the last one. */
+  moveSelection(dir: 1 | -1): void {
+    const lines = this.lines().filter((l) => !l.is_modifier);
+    const at = lines.findIndex((l) => l.id === this.selectedLineId());
+    if (at < 0) return this.selectLast();
+    this.selectedLineId.set(lines[Math.min(lines.length - 1, Math.max(0, at + dir))].id);
   }
 
   /**
@@ -244,8 +287,8 @@ export class PosStore {
     }
   }
 
-  /** Shows an error as a toast and handles the codes that change the state of the screen. */
-  notify(e: unknown): void {
+  /** Shows an error as a toast (unless `quiet`) and handles the codes that change the state of the screen. */
+  notify(e: unknown, quiet = false): void {
     this.lastError.set(e);
     if (isApiError(e)) {
       if (e.code === 'NO_OPEN_CASH_SESSION' || e.code === 'CASH_SESSION_CLOSED') {
@@ -255,6 +298,7 @@ export class PosStore {
         this.dropSale();
       }
     }
+    if (quiet) return;
     this.toast.add({
       severity: isVersionConflict(e) ? 'warn' : 'error',
       summary: this.i18n.translate(isVersionConflict(e) ? 'pos.versionConflict' : 'pos.error'),
@@ -326,12 +370,19 @@ export class PosStore {
 
   // ---- cart operations ----------------------------------------------------------------------------------------------
 
+  private rememberStock(v: PosVariant): void {
+    if (!v.track_stock || v.allow_negative_stock) return;
+    this.checkedStock.update((m) => ({ ...m, [v.id]: v }));
+  }
+
   private selectAdded(sale: Sale | null, variantId: string): void {
     if (!sale) return;
     const line = [...sale.lines]
       .reverse()
       .find((l) => !l.is_modifier && l.variant_id === variantId);
-    if (line) this.selectedLineId.set(line.id);
+    if (!line) return;
+    this.selectedLineId.set(line.id);
+    this.lastAdded.set({ lineId: line.id });
   }
 
   /**
@@ -355,6 +406,7 @@ export class PosStore {
         ),
       { create: true, same },
     );
+    if (sale) this.rememberStock(variant);
     this.selectAdded(sale, variant.id);
     return !!sale;
   }
@@ -375,6 +427,7 @@ export class PosStore {
     const same = screen ?? this.onScreen();
     return this.enqueue<ScanResult>(async () => {
       if (!same()) return { kind: 'failed' };
+      let sent: { sale: Sale; variant: PosVariant } | null = null;
       try {
         const found = await firstValueFrom(this.pos.lookup(code));
         // Checked first: a code reassigned while the picker was open never leads to another prompt or add.
@@ -404,6 +457,7 @@ export class PosStore {
           return { kind: 'modifiers', variant: found.variant, code, embedded };
         }
         const base = await this.ensureSale();
+        sent = { sale: base, variant: found.variant };
         const next = await firstValueFrom(
           this.sales.addLine(base.id, base.version, {
             code,
@@ -411,14 +465,36 @@ export class PosStore {
           }),
         );
         this.setSale(next);
+        this.rememberStock(found.variant);
         this.selectAdded(next, found.variant.id);
         return { kind: 'added', sale: next };
       } catch (e) {
         if (isApiError(e) && e.code === 'CODE_NOT_FOUND') return { kind: 'notFound', code };
         if (isApiError(e) && e.code === 'CODE_AMBIGUOUS') return { kind: 'ambiguous', code };
-        if (isVersionConflict(e)) await this.reload();
-        this.notify(e);
-        return { kind: 'failed' };
+        const conflict = isVersionConflict(e);
+        if (conflict || (sent && isOutcomeUnknown(e))) await this.reload();
+        // The answer was lost but the line went in: this cashier's sale is exactly one change ahead. Offering to retry
+        // would charge the product twice.
+        const now = this.sale();
+        if (
+          !conflict &&
+          sent &&
+          now?.id === sent.sale.id &&
+          now.version === sent.sale.version + 1
+        ) {
+          this.rememberStock(sent.variant);
+          this.selectAdded(now, sent.variant.id);
+          return { kind: 'added', sale: now };
+        }
+        const ownToast = conflict || (isApiError(e) && SCREEN_CODES.includes(e.code ?? ''));
+        this.notify(e, !ownToast);
+        return {
+          kind: 'failed',
+          code,
+          reason: conflict
+            ? this.i18n.translate('pos.versionConflict')
+            : apiErrorMessage(this.i18n, e),
+        };
       }
     });
   }
@@ -434,6 +510,11 @@ export class PosStore {
                 {
                   permission: 'sales.price.override',
                   context: { sale_id: s.id, line_id: line.id },
+                  detail: this.i18n.translate('override.detail.price', {
+                    name: line.name,
+                    from: this.money(line.unit_price, s),
+                    to: this.money(patch.unit_price, s),
+                  }),
                 },
               )
             : this.sales.updateLine(s.id, line.id, s.version, patch),
@@ -442,12 +523,50 @@ export class PosStore {
     );
   }
 
+  private money(value: string, sale: Sale): string {
+    return formatMoney(value, sale.currency, this.business.minorUnits(), this.business.locale());
+  }
+
+  /** For the supervisor; with another discount already there, also what they add up to, which is what needs them. */
+  private discountText(d: DiscountRequest, sale: Sale, line: SaleLine | null): string {
+    const text = d.type === 'PERCENT' ? `${Number(d.value)} %` : this.money(d.value, sale);
+    const both = combinedDiscount(
+      sale,
+      line,
+      d.type,
+      toBig(d.value),
+      this.business.minorUnits(),
+      null,
+    );
+    if (!both) return text;
+    const percent = new Intl.NumberFormat(this.business.locale(), {
+      maximumFractionDigits: 2,
+    }).format(both.percent);
+    return this.i18n.translate('override.detail.combined', { discount: text, percent });
+  }
+
   /** Sets the quantity (decimal string, 3 places on the wire); a quantity of 0 or less removes the line. */
   async setQuantity(line: SaleLine, quantity: string): Promise<boolean> {
     const q = toFixedDecimal(quantity, 3);
     if (!q) return false;
     if (Number(q) <= 0) return this.removeLine(line);
     return !!(await this.patchLine(line, { quantity: q }));
+  }
+
+  /**
+   * One unit more or less of a UNIT line, from the quantity it has when its turn comes: quick presses add up. It never
+   * goes below one; removing the line is a decision of its own.
+   */
+  async stepLine(line: SaleLine, dir: 1 | -1): Promise<boolean> {
+    const sale = await this.mutate(async (s) => {
+      const current = s.lines.find((l) => l.id === line.id);
+      if (!current) return s;
+      const quantity = fromBig(toBig(current.quantity).plus(dir), 3);
+      if (Number(quantity) <= 0) return s;
+      return firstValueFrom(this.sales.updateLine(s.id, line.id, s.version, { quantity }));
+    });
+    if (sale?.lines.some((l) => l.id === line.id)) this.lastAdded.set({ lineId: line.id });
+    return !!sale;
   }
 
   async setPrice(line: SaleLine, unitPrice: string, opts: { inline?: boolean } = {}) {
@@ -460,11 +579,43 @@ export class PosStore {
       firstValueFrom(
         this.overrides.run(
           (overrideToken) => this.sales.removeLine(s.id, line.id, s.version, { overrideToken }),
-          { permission: 'sales.line.remove_after_print', context: { sale_id: s.id } },
+          {
+            permission: 'sales.line.remove_after_print',
+            context: { sale_id: s.id },
+            detail: `${line.name} · ${this.money(line.total, s)}`,
+          },
         ),
       ),
     );
     if (sale && this.selectedLineId() === line.id) this.selectedLineId.set(null);
+    return !!sale;
+  }
+
+  /**
+   * Adds back a line just removed, with its quantity, modifiers and note, to the sale it was removed from (`same`). Only
+   * for lines `canRestoreLine` accepts: a manual price or a discount may need a supervisor again.
+   */
+  async restoreLine(
+    line: SaleLine,
+    modifiers: readonly SaleLine[],
+    same: () => boolean,
+  ): Promise<boolean> {
+    const options = modifiers.map((m) => m.modifier_option_id).filter((id) => !!id) as string[];
+    const before = new Set(this.lines().map((l) => l.id));
+    const sale = await this.mutate(
+      (s) =>
+        firstValueFrom(
+          this.sales.addLine(s.id, s.version, {
+            variant_id: line.variant_id,
+            quantity: line.quantity,
+            ...(options.length ? { modifiers: options } : {}),
+          }),
+        ),
+      { same },
+    );
+    this.selectAdded(sale, line.variant_id);
+    const added = sale?.lines.find((l) => !l.is_modifier && !before.has(l.id));
+    if (line.note && added) return !!(await this.patchLine(added, { note: line.note }));
     return !!sale;
   }
 
@@ -478,6 +629,11 @@ export class PosStore {
             {
               permission: 'sales.discount.apply_above_limit',
               context: { sale_id: s.id, line_id: line.id },
+              detail: this.i18n.translate('override.detail.lineDiscount', {
+                name: line.name,
+                gross: this.money(line.gross_amount, s),
+                discount: this.discountText(body, s, line),
+              }),
             },
           ),
         ),
@@ -498,7 +654,14 @@ export class PosStore {
           this.overrides.run(
             (overrideToken) =>
               this.sales.setDocumentDiscount(s.id, s.version, body, { overrideToken }),
-            { permission: 'sales.discount.apply_above_limit', context: { sale_id: s.id } },
+            {
+              permission: 'sales.discount.apply_above_limit',
+              context: { sale_id: s.id },
+              detail: this.i18n.translate('override.detail.saleDiscount', {
+                subtotal: this.money(grossTotal(s, s.prices_include_tax), s),
+                discount: this.discountText(body, s, null),
+              }),
+            },
           ),
         ),
       { inline: true },
@@ -511,15 +674,17 @@ export class PosStore {
     ));
   }
 
-  /** Attaches the customer; before the first line it is remembered and sent with `POST /sales`. */
+  /**
+   * Attaches the customer, or goes back to "Consumidor final" with null; before the first line it is remembered and sent
+   * with `POST /sales`.
+   */
   async setCustomer(c: PendingCustomer | null): Promise<boolean> {
     if (!this.sale()) {
       this.pendingCustomer.set(c);
       return true;
     }
-    if (!c) return true;
     return !!(await this.mutate((s) =>
-      firstValueFrom(this.sales.setCustomer(s.id, s.version, c.id)),
+      firstValueFrom(this.sales.setCustomer(s.id, s.version, c?.id ?? FINAL_CUSTOMER_ID)),
     ));
   }
 
@@ -561,6 +726,7 @@ export class PosStore {
       if (!s) return false;
       try {
         await firstValueFrom(this.sales.park(s.id, s.version, label?.trim() || null));
+        this.parkedChanges.update((n) => n + 1);
         this.dropSale();
         this.pendingCustomer.set(null);
         this.toast.add({
@@ -590,6 +756,7 @@ export class PosStore {
       try {
         parked = await firstValueFrom(this.sales.get(id));
         const resumed = await firstValueFrom(this.sales.resume(id, parked.version));
+        this.parkedChanges.update((n) => n + 1);
         this.pendingCustomer.set(null);
         this.showSale(resumed);
         return true;
@@ -599,6 +766,15 @@ export class PosStore {
         return false;
       }
     });
+  }
+
+  /** Resumes a parked sale in the place of the one on screen, which is parked; one without products is discarded. */
+  async swap(id: string): Promise<boolean> {
+    if (this.sale()) {
+      const away = this.lines().length ? await this.park(null) : await this.discard();
+      if (!away) return false;
+    }
+    return this.resume(id);
   }
 
   /**
@@ -613,6 +789,7 @@ export class PosStore {
         s.cashier_id === this.auth.user()?.id &&
         s.version === parked.version + 1;
       if (!mine) return false;
+      this.parkedChanges.update((n) => n + 1);
       this.pendingCustomer.set(null);
       this.showSale(s);
       return true;
@@ -798,6 +975,7 @@ export class PosStore {
     this.dropSale();
     this.pendingCustomer.set(null);
     this.completed.set(null);
+    this.checkedStock.set({});
     this.createAttempt.reset();
     this.completeAttempt.reset();
     this.completeFingerprint = '';

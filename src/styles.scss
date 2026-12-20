@@ -199,3 +199,15 @@
     margin-bottom: 1rem;
   }
 }
+
+@layer app {
+  /* At the till the messages go over the catalog, below its search: not over the header, the cart or the pay button. */
+  body:has(app-pos-page) app-root > p-toast.p-toast-top-right {
+    top: 7.25rem !important;
+    right: 28.25rem !important;
+    @media (max-width: 991px) {
+      top: 11.25rem !important;
+      right: 0.5rem !important;
+    }
+  }
+}

@@ -16,17 +16,19 @@ import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
-import { toFixedDecimal } from '@shared/util/decimal';
+import { MoneyPipe } from '@shared/pipes/money.pipe';
+import { fromBig, toBig, toFixedDecimal } from '@shared/util/decimal';
 import { PosVariant } from '../data/models';
 import { quantityProblem } from './line-edit-dialog.component';
 
 /** Asks the quantity (weight) of a product sold by WEIGHT before adding it to the cart. */
 @Component({
   selector: 'app-weight-dialog',
-  imports: [FormsModule, TranslocoPipe, ButtonModule, DialogModule, InputTextModule],
+  imports: [FormsModule, MoneyPipe, TranslocoPipe, ButtonModule, DialogModule, InputTextModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p-dialog
+      [closeAriaLabel]="'common.close' | transloco"
       [(visible)]="visible"
       [modal]="true"
       [header]="variant()?.display_name ?? ''"
@@ -45,9 +47,21 @@ import { quantityProblem } from './line-edit-dialog.component';
             [ngModel]="text()"
             (ngModelChange)="text.set($event)"
             [ngModelOptions]="{ standalone: true }"
+            [attr.aria-invalid]="wrong() ? 'true' : null"
             data-testid="weight-input"
           />
+          @if (wrong()) {
+            <small class="err" role="alert" data-testid="weight-error">{{
+              'pos.cart.qtyError.invalid' | transloco
+            }}</small>
+          }
         </div>
+        @if (variant(); as v) {
+          <div class="amount">
+            <span class="muted">{{ v.price | money }} / {{ v.uom }}</span>
+            <output for="wt-qty" data-testid="weight-amount">{{ amount() | money }}</output>
+          </div>
+        }
         <div class="actions">
           <p-button
             type="button"
@@ -67,6 +81,22 @@ import { quantityProblem } from './line-edit-dialog.component';
     </p-dialog>
   `,
   styles: `
+    .err {
+      color: var(--app-danger-text);
+    }
+    .amount {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .amount output {
+      font-size: 1.5rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .muted {
+      color: var(--p-text-muted-color);
+    }
     .actions {
       display: flex;
       justify-content: flex-end;
@@ -82,6 +112,15 @@ export class WeightDialogComponent {
   protected readonly breakpoints = DIALOG_BREAKPOINTS;
   protected readonly text = signal('');
   protected readonly valid = computed(() => quantityProblem(this.text(), 'WEIGHT') === null);
+
+  protected readonly wrong = computed(() => !!this.text().trim() && !this.valid());
+
+  /** What that weight costs before discounts and extras, as it is typed. */
+  protected readonly amount = computed(() => {
+    const q = this.valid() ? toFixedDecimal(this.text(), 3) : null;
+    const price = this.variant()?.price;
+    return q && price ? fromBig(toBig(price).times(toBig(q))) : '0';
+  });
 
   constructor() {
     effect(() => {

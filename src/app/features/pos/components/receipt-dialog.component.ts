@@ -27,6 +27,7 @@ import { PrintOutcome, ReceiptPrinter } from '@shared/sales/receipt/receipt-prin
 import { SalesApi } from '@shared/sales/sales.api';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
 import { isZero } from '@shared/util/decimal';
+import { writeRegisterName } from '../data/register-name';
 
 /**
  * TIC-01: the completed sale's ticket on screen, `window.print()` + print-status, and "Nueva venta". Also the receipt of
@@ -42,7 +43,9 @@ import { isZero } from '@shared/util/decimal';
       [modal]="true"
       [closable]="false"
       [closeOnEscape]="false"
-      [header]="title() | transloco"
+      [focusOnShow]="false"
+      (onShow)="focusButton('done')"
+      [header]="title() | transloco: part()"
       [style]="{ width: '26rem' }"
       [breakpoints]="breakpoints"
       data-testid="receipt-dialog"
@@ -50,7 +53,7 @@ import { isZero } from '@shared/util/decimal';
       @if (sale(); as s) {
         @if (!isZero(s.change_total)) {
           <div class="change" data-testid="receipt-change-big">
-            {{ 'pos.checkout.change' | transloco }}: <strong>{{ s.change_total | money }}</strong>
+            {{ 'pos.checkout.change' | transloco }} <strong>{{ s.change_total | money }}</strong>
           </div>
         }
       }
@@ -58,12 +61,21 @@ import { isZero } from '@shared/util/decimal';
         <p-message severity="error" data-testid="receipt-error">{{ e }}</p-message>
       }
       @if (receipt(); as r) {
-        <div #paper class="paper"><app-receipt [receipt]="r" /></div>
+        <!-- Takes the focus so that a ticket longer than the screen is read with the arrow keys. -->
+        <div
+          #paper
+          class="paper"
+          tabindex="0"
+          role="region"
+          [attr.aria-label]="'pos.receipt.ticket' | transloco"
+        >
+          <app-receipt [receipt]="r" />
+        </div>
       } @else if (!error()) {
         <p>{{ 'common.loading' | transloco }}</p>
       }
       <ng-template #footer>
-        <div class="actions">
+        <div #footerActions class="actions">
           @if (directFailed()) {
             <p-button
               type="button"
@@ -85,14 +97,22 @@ import { isZero } from '@shared/util/decimal';
             [disabled]="!receipt()"
             [loading]="printing()"
             data-testid="receipt-print"
+            data-focus="print"
             (onClick)="print()"
           />
           <p-button
             type="button"
-            [icon]="doneIcon()"
-            [label]="doneLabel() | transloco"
+            [icon]="nextPart() ? 'pi pi-arrow-right' : doneIcon()"
+            [label]="
+              nextPart()
+                ? ('pos.receipt.nextPart' | transloco: { part: nextPart() })
+                : (doneLabel() | transloco)
+            "
+            [loading]="leaving()"
             data-testid="receipt-new-sale"
-            (onClick)="newSale.emit()"
+            data-focus="done"
+            (keydown.enter)="onEnter($event)"
+            (onClick)="leave()"
           />
         </div>
       </ng-template>
@@ -105,13 +125,20 @@ import { isZero } from '@shared/util/decimal';
       margin-bottom: 0.5rem;
     }
     .change strong {
-      font-size: 1.8rem;
+      display: block;
+      font-size: 3rem;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
       color: var(--p-primary-color);
     }
     .paper {
       background: #fff;
       border: 1px solid var(--p-content-border-color);
       overflow-x: auto;
+    }
+    .paper:focus-visible {
+      outline: 2px solid var(--p-primary-color);
+      outline-offset: -2px;
     }
     .actions {
       display: flex;
@@ -134,7 +161,10 @@ export class ReceiptDialogComponent {
   /** The action that closes the dialog: "Nueva venta" at the till, "Cerrar" for a layaway paid from its list. */
   readonly doneLabel = input('pos.receipt.newSale');
   readonly doneIcon = input('pi pi-plus');
+  /** The sale is a bill of a split (POS-05): which one, and of how many. */
+  readonly split = input<{ part: number; total: number } | null>(null);
   readonly newSale = output<void>();
+  readonly registerName = output<string>();
 
   protected readonly breakpoints = DIALOG_BREAKPOINTS;
   protected readonly receipt = signal<ReceiptDocument | null>(null);
@@ -144,9 +174,26 @@ export class ReceiptDialogComponent {
   protected readonly directFailed = signal(false);
   protected readonly isZero = isZero;
   /** The receipt of a deposit or of a payment that leaves a balance is not a completed sale. */
-  protected readonly title = computed(() =>
-    this.sale()?.status === 'PARTIALLY_PAID' ? 'pos.receipt.layawayTitle' : 'pos.receipt.title',
+  protected readonly title = computed(() => {
+    if (this.sale()?.status === 'PARTIALLY_PAID') return 'pos.receipt.layawayTitle';
+    return this.split() ? 'pos.receipt.partTitle' : 'pos.receipt.title';
+  });
+  protected readonly part = computed(() => this.split() ?? {});
+  /** The bill that comes up when this receipt closes; null after the last one. */
+  protected readonly nextPart = computed(() => {
+    const s = this.split();
+    return s && s.part < s.total ? s.part + 1 : null;
+  });
+  /** The ticket asked for with the sale has not been printed yet. */
+  private readonly printPending = signal(false);
+  /** Whether the cashier may move on without losing a ticket: nothing is being printed nor failed to print. */
+  readonly settled = computed(
+    () => !this.printPending() && !this.printing() && !this.directFailed() && !this.printFailed(),
   );
+  private readonly printFailed = signal(false);
+  /** The cashier is done, but the ticket asked for is still on its way to the printer: the dialog closes after it. */
+  protected readonly leaving = signal(false);
+  private readonly footerActions = viewChild<ElementRef<HTMLElement>>('footerActions');
   private request = 0;
   private readonly width = computed(() => this.receipt()?.template?.paper_width ?? 80);
 
@@ -165,14 +212,46 @@ export class ReceiptDialogComponent {
     this.receipt.set(null);
     this.error.set(null);
     this.directFailed.set(false);
+    this.printFailed.set(false);
+    this.leaving.set(false);
+    this.printPending.set(this.autoPrint());
     try {
       const doc = await firstValueFrom(this.sales.receipt(s.id));
       if (!current()) return;
       this.receipt.set(doc);
+      this.rememberRegister(doc);
       if (this.autoPrint()) setTimeout(() => current() && void this.print(), 150);
     } catch (e) {
-      if (current()) this.error.set(apiErrorMessage(this.i18n, e));
+      if (!current()) return;
+      this.error.set(apiErrorMessage(this.i18n, e));
+      this.printFailed.set(this.printPending());
+      this.printPending.set(false);
+      this.leaving.set(false);
     }
+  }
+
+  /** Enter goes on to the next customer; after a failed print, it tries again. */
+  protected focusButton(which: 'done' | 'print'): void {
+    this.footerActions()
+      ?.nativeElement.querySelector<HTMLElement>(`[data-focus="${which}"] button`)
+      ?.focus();
+  }
+
+  /** Enter still held down from confirming the payment must not skip the change to give back. */
+  protected onEnter(e: Event): void {
+    if ((e as KeyboardEvent).repeat) e.preventDefault();
+  }
+
+  protected leave(): void {
+    if (this.printPending()) this.leaving.set(true);
+    else this.newSale.emit();
+  }
+
+  private rememberRegister(r: ReceiptDocument): void {
+    const s = this.sale();
+    if (!s || !r.register_name || r.sale_id !== s.id) return;
+    writeRegisterName(s.register_id, r.register_name);
+    this.registerName.emit(r.register_name);
   }
 
   protected async print(): Promise<void> {
@@ -197,6 +276,12 @@ export class ReceiptDialogComponent {
   }
 
   private report(outcome: PrintOutcome): void {
+    this.printPending.set(false);
+    this.printFailed.set(!outcome.ok);
+    const leaving = this.leaving();
+    this.leaving.set(false);
+    if (!outcome.ok) setTimeout(() => this.focusButton('print'));
+    else if (leaving) this.newSale.emit();
     if (!outcome.ok && this.printer.isDirect()) this.directFailed.set(true);
     if (!outcome.ok) {
       this.toast.add({

@@ -9,10 +9,12 @@ import {
   input,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { UomPipe } from '@shared/pipes/uom.pipe';
 import { formatMoney } from '@shared/pipes/money.pipe';
 import { parseDecimal } from '@shared/util/decimal';
 import { cardLabel } from '../card-label';
-import { ReceiptDocument } from '../sale.models';
+import { ReceiptDocument, ReceiptLine, ReceiptTax } from '../sale.models';
+import { grossTotal, receiptIncludesTax, receiptLineGross, taxLabel } from '../sale-totals';
 
 /**
  * Receipt (TIC-01) rendered from the neutral JSON `GET /sales/{id}/receipt?format=json`. Always black on white
@@ -20,7 +22,7 @@ import { ReceiptDocument } from '../sale.models';
  */
 @Component({
   selector: 'app-receipt',
-  imports: [TranslocoPipe],
+  imports: [UomPipe, TranslocoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   template: `
@@ -93,16 +95,22 @@ import { ReceiptDocument } from '../sale.models';
         @if (l.is_modifier) {
           <div class="rcpt__row rcpt__muted rcpt__mod">
             <span>+ {{ l.name }}</span>
-            @if (isPositive(l.total)) {
-              <span>{{ money(l.total) }}</span>
+            @if (isPositive(lineGross(l))) {
+              <span>{{ money(lineGross(l)) }}</span>
             }
           </div>
+          @if (isPositive(l.discount_amount)) {
+            <div class="rcpt__row rcpt__muted rcpt__mod">
+              <span>{{ 'receipt.discount' | transloco }}</span>
+              <span>-{{ money(l.discount_amount) }}</span>
+            </div>
+          }
         } @else {
           <div class="rcpt__line">
             <div>{{ l.name }}</div>
             <div class="rcpt__row rcpt__muted">
-              <span>{{ qty(l.quantity) }} {{ l.uom ?? '' }} x {{ money(l.unit_price) }}</span>
-              <span>{{ money(l.total) }}</span>
+              <span>{{ qty(l.quantity) }} {{ l.uom | uom }} x {{ money(l.unit_price) }}</span>
+              <span>{{ money(lineGross(l)) }}</span>
             </div>
             @if (isPositive(l.discount_amount)) {
               <div class="rcpt__row rcpt__muted">
@@ -119,7 +127,7 @@ import { ReceiptDocument } from '../sale.models';
       <hr />
       <div class="rcpt__row">
         <span>{{ 'receipt.subtotal' | transloco }}</span>
-        <span>{{ money(r.subtotal) }}</span>
+        <span data-testid="receipt-subtotal">{{ money(gross()) }}</span>
       </div>
       @if (isPositive(r.discount_total)) {
         <div class="rcpt__row">
@@ -127,11 +135,27 @@ import { ReceiptDocument } from '../sale.models';
           <span>-{{ money(r.discount_total) }}</span>
         </div>
       }
-      @for (t of r.taxes; track $index) {
-        <div class="rcpt__row rcpt__muted">
-          <span>{{ t.name }} {{ pct(t.rate) }}</span>
-          <span>{{ money(t.tax_amount) }}</span>
-        </div>
+      @if (!includesTax()) {
+        @for (t of r.taxes; track $index) {
+          <div class="rcpt__row rcpt__muted">
+            <span>{{ taxName(t) }}</span>
+            <span>{{ money(t.tax_amount) }}</span>
+          </div>
+        }
+      }
+      <div class="rcpt__row rcpt__total">
+        <span>{{ 'receipt.total' | transloco }}</span>
+        <strong data-testid="receipt-total">{{ money(r.total) }}</strong>
+      </div>
+      @if (includesTax()) {
+        @for (t of r.taxes; track $index) {
+          <div class="rcpt__row rcpt__muted" data-testid="receipt-included-tax">
+            <span>{{
+              'receipt.includes' | transloco: { tax: taxName(t), base: money(t.taxable_base) }
+            }}</span>
+            <span>{{ money(t.tax_amount) }}</span>
+          </div>
+        }
       }
       @if (!isZero(r.rounding_adjustment)) {
         <div class="rcpt__row" data-testid="receipt-rounding">
@@ -139,10 +163,6 @@ import { ReceiptDocument } from '../sale.models';
           <span>{{ money(r.rounding_adjustment) }}</span>
         </div>
       }
-      <div class="rcpt__row rcpt__total">
-        <span>{{ 'receipt.total' | transloco }}</span>
-        <strong data-testid="receipt-total">{{ money(r.total) }}</strong>
-      </div>
       <hr />
       @for (p of r.payments; track $index) {
         <div class="rcpt__row">
@@ -255,6 +275,17 @@ export class ReceiptComponent {
   });
 
   protected readonly card = cardLabel;
+  protected readonly includesTax = computed(() => receiptIncludesTax(this.receipt()));
+  /** Subtotal before discounts: with the discount (and the taxes not in the prices) it gives the total. */
+  protected readonly gross = computed(() => grossTotal(this.receipt(), this.includesTax()));
+
+  protected lineGross(l: ReceiptLine): string {
+    return receiptLineGross(l, this.includesTax());
+  }
+
+  protected taxName(t: ReceiptTax): string {
+    return taxLabel(t.name, t.rate, t.is_fixed);
+  }
 
   /** A date of the receipt (the layaway expiry) in the business timezone. */
   protected day(iso: string): string {
@@ -276,12 +307,9 @@ export class ReceiptComponent {
 
   protected qty(v: string): string {
     const b = parseDecimal(v);
-    return b ? String(Number(b.toFixed(3))) : v;
-  }
-
-  protected pct(rate: string): string {
-    const b = parseDecimal(rate);
-    return b ? `${Number(b.times(100).toFixed(2))}%` : '';
+    return b
+      ? new Intl.NumberFormat(this.receipt().locale, { maximumFractionDigits: 3 }).format(Number(b))
+      : v;
   }
 
   protected isPositive(v: string): boolean {

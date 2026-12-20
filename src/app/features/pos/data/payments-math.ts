@@ -87,10 +87,12 @@ export type PaymentIssue =
   | 'insufficient'
   | 'overpaid'
   | 'cashNotNeeded'
-  | 'fullyPaid';
+  | 'fullyPaid'
+  /** The change is implausible and the cashier has not confirmed it (`isUnlikelyChange`). */
+  | 'unlikelyChange';
 
 /** The checks of each row, shared by a sale and a layaway. */
-function validateRows(drafts: readonly PaymentDraft[]): PaymentIssue | null {
+export function validateRows(drafts: readonly PaymentDraft[]): PaymentIssue | null {
   if (drafts.length === 0) return 'empty';
   if (drafts.length > MAX_PAYMENTS) return 'tooMany';
   for (const d of drafts) {
@@ -169,6 +171,18 @@ export function toPaymentRequests(
       ...(last4 ? { last4 } : {}),
     };
   });
+}
+
+/**
+ * Change nobody would be given: above the largest bill the customer would simply have handed over one bill less, so the
+ * amount received is almost surely a slip (a digit too many, a scanned code). `bills` are the values of the currency's
+ * bills; without them, ten times what is due counts as a slip.
+ */
+export function isUnlikelyChange(summary: PaymentSummary, bills: readonly string[]): boolean {
+  const change = toBig(summary.change);
+  if (change.lte(0)) return false;
+  const largest = bills.reduce((max, b) => (toBig(b).gt(max) ? toBig(b) : max), zero);
+  return largest.gt(0) ? change.gt(largest) : change.gt(toBig(summary.cashDue).times(10));
 }
 
 /** Suggested amount for a NEW row: what is still missing. */

@@ -27,7 +27,8 @@
     "download": "Descargar",
     "skipToContent": "Saltar al contenido principal",
     "version": "Versión",
-    "serverVersion": "Servidor"
+    "serverVersion": "Servidor",
+    "unit": "un."
   },
   "theme": {
     "label": "Tema",
@@ -245,8 +246,8 @@
     "PO_NOT_RECEIVABLE": "La orden debe estar aprobada o parcialmente recibida para recibir mercancía.",
     "OVER_RECEIPT_NOT_ALLOWED": "La recepción supera lo pendiente de la orden: se necesita la autorización de un supervisor.",
     "RECEIPT_NOT_EDITABLE": "El estado de la recepción no permite esta acción.",
-    "PARKED_LIMIT_EXCEEDED": "Esta caja ya tiene el máximo de ventas aparcadas (20). Retoma o descarta alguna.",
-    "SALE_REGISTER_MISMATCH": "Una venta aparcada solo se puede retomar desde su propia caja.",
+    "PARKED_LIMIT_EXCEEDED": "Esta caja ya tiene el máximo de ventas en espera (20). Retoma o descarta alguna.",
+    "SALE_REGISTER_MISMATCH": "Una venta en espera solo se puede retomar desde su propia caja.",
     "SPLIT_INCOMPLETE": "Las partes no asignan exactamente la cantidad de cada línea.",
     "DEPOSIT_TOO_LOW": "El abono es menor que el mínimo del separado.",
     "CUSTOMER_REQUIRED": "La operación requiere un cliente identificado (no Consumidor final).",
@@ -332,7 +333,31 @@
     "pin": "PIN del supervisor",
     "authorize": "Autorizar",
     "invalid": "El supervisor no pudo autorizar esta acción (usuario, PIN o permiso incorrectos).",
-    "locked": "Demasiados intentos fallidos. Intenta de nuevo más tarde."
+    "locked": "Demasiados intentos fallidos. Intenta de nuevo más tarde.",
+    "detail": {
+      "price": "{{name}}: de {{from}} a {{to}}",
+      "lineDiscount": "{{name}} ({{gross}}): descuento de {{discount}}",
+      "saleDiscount": "Venta de {{subtotal}}: descuento de {{discount}}",
+      "combined": "{{discount}} (en total, {{percent}} % con el que ya tenía)"
+    },
+    "actions": {
+      "catalog_prices_update": "Cambiar precios del catálogo",
+      "inventory_adjust": "Ajustar existencias",
+      "inventory_adjust_approve": "Aprobar un ajuste de inventario",
+      "inventory_count_approve": "Aprobar un conteo de inventario",
+      "sales_price_override": "Cambiar el precio de un producto en la venta",
+      "sales_discount_apply_above_limit": "Aplicar un descuento por encima del límite",
+      "sales_line_remove_after_print": "Quitar un producto de la venta",
+      "sales_void": "Anular una venta",
+      "sales_void_closed_session": "Anular una venta de una caja ya cerrada",
+      "sales_layaway_cancel": "Cancelar un separado",
+      "cash_movement_approve": "Aprobar un movimiento de caja",
+      "cash_difference_approve": "Cerrar la caja con una diferencia",
+      "customers_delete": "Anonimizar un cliente",
+      "customers_credit_manage": "Administrar el crédito de un cliente",
+      "purchasing_receipts_over_receive": "Recibir más de lo pedido",
+      "other": "Una acción restringida"
+    }
   },
   "setup": {
     "title": "Configuración inicial",
@@ -1692,9 +1717,9 @@
   "pos": {
     "title": "Punto de venta",
     "discard": "Descartar",
-    "discardConfirm": "¿Descartar la venta en curso? Se perderán sus líneas.",
+    "discardConfirm": "Se perderán todos los productos de la venta ({{total}}). No se puede deshacer.",
     "pay": "Cobrar",
-    "versionConflict": "La venta cambió en otro dispositivo",
+    "versionConflict": "La venta cambió y se volvió a cargar: revísala",
     "screenChanged": "La venta en pantalla cambió antes de aplicar la acción. Revísala y vuelve a intentarlo.",
     "error": "No se pudo completar la acción",
     "noTerminal": {
@@ -1715,7 +1740,14 @@
     "scan": {
       "notFound": "El código {{code}} no está registrado.",
       "createProduct": "Crear producto",
-      "ambiguous": "El código {{code}} coincide con varios productos: elige uno."
+      "ambiguous": "El código {{code}} coincide con varios productos: elige uno.",
+      "dialogOpen": "El código {{code}} no se agregó: termina o cierra la ventana abierta y escanéalo otra vez.",
+      "receiptOpen": "El código {{code}} no se agregó: termina con el recibo y escanéalo otra vez.",
+      "notAdded": "El código {{code}} no se agregó. {{reason}}",
+      "notAddedMany": "Estos códigos no se agregaron: {{code}}. {{reason}}",
+      "sound": "Sonido cuando un escaneo no se agrega",
+      "soundOn": "Activar sonido de error",
+      "soundOff": "Silenciar sonido de error"
     },
     "tabs": {
       "label": "Vista del punto de venta",
@@ -1723,13 +1755,17 @@
       "cart": "Carrito"
     },
     "search": {
-      "placeholder": "Buscar producto por nombre o SKU (F2)",
+      "placeholder": "Nombre, SKU o código de barras",
       "category": "Categoría",
-      "none": "Sin resultados.",
+      "none": "No hay productos con «{{term}}».",
       "hint": "Escribe para buscar o escanea un código de barras.",
       "showMore": "Mostrar más ({{count}} restantes)",
       "emptyCatalog": "No hay productos activos para vender.",
-      "emptyCategory": "No hay productos en esta categoría."
+      "emptyCategory": "No hay productos en esta categoría.",
+      "failed": "No se pudo buscar. Revisa la conexión y vuelve a intentarlo.",
+      "catalogFailed": "No se pudo cargar el catálogo. Puedes escanear o buscar mientras tanto.",
+      "retry": "Reintentar",
+      "asCode": "Buscar como código de barras"
     },
     "customer": {
       "final": "Consumidor final",
@@ -1743,7 +1779,9 @@
       "docNumber": "Número de documento",
       "phone": "Teléfono",
       "email": "Correo",
-      "create": "Crear y usar"
+      "create": "Crear y usar",
+      "remove": "Quitar cliente",
+      "failed": "No se pudo buscar. Revisa la conexión y vuelve a intentarlo."
     },
     "cart": {
       "empty": "El carrito está vacío. Escanea o busca un producto.",
@@ -1753,24 +1791,32 @@
       "increase": "Aumentar cantidad",
       "edit": "Editar línea",
       "discount": "Descuento de la línea",
-      "docDiscount": "Descuento: -{{amount}}",
-      "docDiscountBtn": "Descuento",
+      "docDiscount": "Descuento a la venta: -{{amount}}",
+      "docDiscountBtn": "Descuento a la venta",
       "unitPrice": "Precio unitario",
       "needsSupervisor": "Requiere autorización de un supervisor",
-      "note": "Nota",
+      "note": "Nota (sale en el ticket)",
       "qtyError": {
         "invalid": "Cantidad no válida (máximo 99.999, hasta 3 decimales).",
         "integer": "Este producto se vende por unidades enteras."
-      }
+      },
+      "updating": "Actualizando…",
+      "removed": "Se quitó {{name}}",
+      "undo": "Deshacer",
+      "announce": "{{name}}: {{quantity}}. Total {{total}}",
+      "priceNotAuthorized": "No se guardaron los cambios: el precio nuevo no se autorizó. Pide la autorización de nuevo o deja el precio anterior.",
+      "lineDiscountBtn": "Descuento",
+      "noteShown": "Nota: {{note}}"
     },
     "totals": {
       "subtotal": "Subtotal",
       "discount": "Descuentos",
-      "total": "Total"
+      "total": "Total",
+      "includes": "Incluye {{tax}}"
     },
     "discount": {
       "lineTitle": "Descuento de la línea",
-      "docTitle": "Descuento de la venta",
+      "docTitle": "Descuento a la venta",
       "type": "Tipo de descuento",
       "kindPercent": "Porcentaje",
       "kindAmount": "Monto",
@@ -1781,7 +1827,13 @@
       "reasonPlaceholder": "Elige un motivo",
       "clear": "Quitar descuento",
       "apply": "Aplicar",
-      "limitExceeded": "El descuento ({{requested}} %) supera tu límite ({{limit}} %) y no se autorizó."
+      "limitExceeded": "El descuento ({{requested}} %) supera tu límite ({{limit}} %) y no se autorizó.",
+      "needPercent": "Escribe el porcentaje del descuento.",
+      "needAmount": "Escribe el monto del descuento.",
+      "percentTooHigh": "El porcentaje no puede pasar de 100.",
+      "needReason": "Elige un motivo para aplicar el descuento.",
+      "combined": "Sumado al descuento que ya hay, llega al {{percent}} %.",
+      "combinedOver": "Sumado al descuento que ya hay, llega al {{percent}} % y tu límite es {{max}} %: se pedirá autorización."
     },
     "weight": {
       "label": "Cantidad",
@@ -1808,7 +1860,27 @@
       "change": "Cambio",
       "print": "Imprimir ticket",
       "confirm": "Confirmar cobro",
-      "insufficient": "Los pagos no cubren la venta: faltan {{pending}}."
+      "insufficient": "Los pagos no cubren la venta: faltan {{pending}}.",
+      "unlikelyChange": "El cambio sería {{change}}. Confirma que recibiste {{received}}.",
+      "shortage": "No hay existencias suficientes de {{name}}: pediste {{requested}}, hay {{available}}.",
+      "showLine": "Ir a la línea",
+      "mixHint": "Para pagar con dos medios, baja el monto y elige el otro.",
+      "issue": {
+        "empty": "Elige un medio de pago.",
+        "tooMany": "Son demasiados pagos: quita alguno.",
+        "amount": "Escribe el monto de {{method}}.",
+        "reference": "Escribe la referencia de {{method}} (4 a 12 caracteres).",
+        "pan": "Cambia la referencia: parece un número de tarjeta.",
+        "last4": "Corrige los últimos 4 dígitos de la tarjeta.",
+        "insufficient": "Faltan {{remaining}} por cubrir.",
+        "overpaid": "Los pagos se pasan del total en {{overpaid}}: baja un monto.",
+        "cashNotNeeded": "Los otros medios ya cubren el total: quita el efectivo.",
+        "unlikelyChange": "Confirma el cambio para poder cobrar.",
+        "customer": "Elige un cliente para el separado.",
+        "method": "Este cobro no admite crédito de tienda: elige otro medio."
+      },
+      "unresolved": "No sabemos si el cobro se registró. Confirma otra vez con los mismos pagos: no se cobrará dos veces.",
+      "changed": "La venta cambió y se volvió a cargar. Revisa el total y confirma otra vez."
     },
     "receipt": {
       "title": "Venta completada",
@@ -1816,32 +1888,40 @@
       "newSale": "Nueva venta",
       "printFailed": "No se pudo imprimir el ticket",
       "printInBrowser": "Imprimir con el navegador",
-      "layawayTitle": "Separado registrado"
+      "layawayTitle": "Separado registrado",
+      "partTitle": "Cuenta {{part}} de {{total}} cobrada",
+      "nextPart": "Cobrar la cuenta {{part}}",
+      "ticket": "Ticket"
     },
     "park": {
-      "open": "Aparcar",
-      "title": "Aparcar venta",
-      "hint": "La venta queda en espera en esta caja y se puede retomar después desde «Aparcadas».",
+      "open": "Dejar en espera",
+      "title": "Dejar la venta en espera",
+      "hint": "La venta espera en esta caja. La retomas desde «En espera».",
       "label": "Etiqueta (opcional)",
       "placeholder": "Ej.: Mesa 4",
-      "submit": "Aparcar",
-      "done": "Venta aparcada"
+      "submit": "Dejar en espera",
+      "done": "Venta en espera"
     },
     "parked": {
-      "open": "Aparcadas",
-      "title": "Ventas aparcadas",
-      "empty": "No hay ventas aparcadas en esta caja.",
+      "open": "En espera",
+      "title": "Ventas en espera",
+      "empty": "No hay ventas en espera en esta caja.",
       "noLabel": "Sin etiqueta",
       "resume": "Retomar",
-      "busy": "Aparca o descarta la venta en curso para retomar otra."
+      "busy": "Termina las cuentas de la división para retomar otra venta.",
+      "openCount": "En espera ({{count}})",
+      "one": "{{name}}",
+      "andOne": "{{name}} y 1 producto más",
+      "andMore": "{{name}} y {{count}} productos más",
+      "swap": "Al retomar otra, la venta en curso queda en espera."
     },
     "split": {
       "open": "Dividir",
       "title": "Dividir cuenta",
-      "parts": "Partes",
-      "fewer": "Menos partes",
-      "more": "Más partes",
-      "even": "Repartir a partes iguales",
+      "parts": "Cuentas",
+      "fewer": "Menos cuentas",
+      "more": "Más cuentas",
+      "even": "Repartir unidades por igual",
       "line": "Producto",
       "part": "Cuenta {{n}}",
       "assigned": "asignado {{assigned}}",
@@ -1852,7 +1932,8 @@
       "changed": "La venta cambió mientras la dividías: se ha vuelto a repartir con sus líneas actuales.",
       "progress": "Cuenta {{part}} de {{total}}",
       "stalled": "No se pudo cargar la siguiente cuenta de la división. Las cuentas siguen pendientes.",
-      "retry": "Reintentar cuentas pendientes"
+      "retry": "Reintentar cuentas pendientes",
+      "total": "Total por cuenta"
     },
     "layaway": {
       "mode": "Tipo de cobro",
@@ -1870,7 +1951,8 @@
       "fullyPaid": "Los pagos cubren toda la venta: cóbrala como venta normal.",
       "confirm": "Separar con este abono",
       "depositTooLow": "El abono es menor que el mínimo del separado ({{minimum}}).",
-      "unresolved": "No se supo si el abono anterior se registró: confirma de nuevo con los mismos pagos (no se cobrará dos veces)."
+      "unresolved": "No sabemos si el abono se registró. Confirma otra vez con los mismos pagos: no se cobrará dos veces.",
+      "useMinimum": "Abonar {{minimum}}"
     },
     "layaways": {
       "open": "Separados",
@@ -1905,7 +1987,34 @@
       "add": "Agregar",
       "productChanged": "El código {{code}} ahora corresponde a otro producto: no se agregó. Escanéalo de nuevo.",
       "extrasPrice": "Extras por unidad"
-    }
+    },
+    "menu": "Menú",
+    "discardTitle": "Descartar venta",
+    "discardEmpty": "Se quitará el cliente elegido y se empezará de nuevo.",
+    "discardKeep": "Seguir vendiendo",
+    "shortcuts": {
+      "title": "Atajos de teclado",
+      "search": "Buscar un producto",
+      "add": "Agregar el producto buscado",
+      "arrows": "Moverse por los productos",
+      "quantity": "Cambiar la cantidad de la línea seleccionada",
+      "customer": "Elegir el cliente",
+      "discount": "Descuento a la venta",
+      "pay": "Cobrar",
+      "close": "Cerrar la ventana abierta",
+      "help": "Ver estos atajos",
+      "setQuantity": "Poner esa cantidad en la línea (sin número, abre la línea)",
+      "lines": "Elegir otra línea del carrito",
+      "remove": "Quitar la línea seleccionada",
+      "park": "Dejar la venta en espera",
+      "parked": "Ver las ventas en espera",
+      "deleteKey": "Supr"
+    },
+    "stock": {
+      "none": "Sin existencias",
+      "only": "Solo hay {{available}}"
+    },
+    "saleActions": "Acciones de la venta"
   },
   "receipt": {
     "title": "Ticket de venta",
@@ -1926,7 +2035,8 @@
     "layaway": "SEPARADO",
     "layawayPaid": "Pagado",
     "layawayBalance": "SALDO",
-    "layawayExpires": "Vence"
+    "layawayExpires": "Vence",
+    "includes": "Incluye {{tax}} (base {{base}})"
   },
   "printing": {
     "direct": {
