@@ -1781,7 +1781,8 @@
       "email": "Correo",
       "create": "Crear y usar",
       "remove": "Quitar cliente",
-      "failed": "No se pudo buscar. Revisa la conexión y vuelve a intentarlo."
+      "failed": "No se pudo buscar. Revisa la conexión y vuelve a intentarlo.",
+      "change": "Cambiar"
     },
     "cart": {
       "empty": "El carrito está vacío. Escanea o busca un producto.",

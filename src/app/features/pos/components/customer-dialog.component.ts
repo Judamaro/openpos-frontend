@@ -161,7 +161,7 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
             <p-button
               type="button"
               severity="secondary"
-              [text]="true"
+              [outlined]="true"
               [label]="'common.close' | transloco"
               (onClick)="visible.set(false)"
             />
@@ -287,9 +287,13 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
     .row:focus-visible {
       background: color-mix(in srgb, var(--p-primary-color) 10%, transparent);
     }
+    .row:focus-visible {
+      outline-offset: -2px; /* inside: the list clips what goes past its edges */
+    }
     .actions {
       display: flex;
       flex-wrap: wrap;
+      justify-content: flex-end;
       gap: 0.5rem;
       align-items: center;
     }
@@ -366,8 +370,8 @@ export class CustomerDialogComponent {
 
     combineLatest([toObservable(this.query), toObservable(this.attempt)])
       .pipe(
+        // The same text again is searched again: reopening the dialog emptied the results.
         debounceTime(250),
-        distinctUntilChanged(([q1, n1], [q2, n2]) => q1 === q2 && n1 === n2),
         switchMap(([q]) => {
           const term = q.trim();
           this.failed.set(false);

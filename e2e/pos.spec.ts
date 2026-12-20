@@ -463,6 +463,13 @@ test.describe('pos', () => {
     await page.getByTestId('customer-retry').click();
     await expect(page.getByTestId('customer-results')).toContainText(CUSTOMER);
 
+    // Reopened with the same text typed at once: the results are there again.
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.keyboard.press('F4');
+    await page.getByTestId('customer-search').fill('Cliente');
+    await expect(page.getByTestId('customer-results')).toContainText(CUSTOMER);
+
     await page.getByTestId('customer-new').click();
     await expect(page.getByTestId('customer-name')).toBeFocused();
     await page.getByTestId('customer-doc').fill('123456');
