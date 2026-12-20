@@ -118,33 +118,48 @@ export type CheckoutMode = 'sale' | 'layaway';
     >
       @if (target(); as sale) {
         <form #form tabindex="-1" class="form-stack" (ngSubmit)="confirm()" novalidate>
-          @if (installment()) {
-            <div class="layaway-info" data-testid="checkout-layaway-info">
-              <span>{{ sale.customer?.display_name }}</span>
-              <span>
-                {{ 'pos.layaway.total' | transloco }} {{ sale.total | money }} ·
-                {{ 'pos.layaway.paid' | transloco }} {{ sale.paid_total | money }}
-              </span>
+          <div class="top">
+            @if (installment()) {
+              <div class="layaway-info" data-testid="checkout-layaway-info">
+                <span>{{ sale.customer?.display_name }}</span>
+                <span>
+                  {{ 'pos.layaway.total' | transloco }} {{ sale.total | money }} ·
+                  {{ 'pos.layaway.paid' | transloco }} {{ sale.paid_total | money }}
+                </span>
+              </div>
+            } @else {
+              <p-selectbutton
+                [options]="modeOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [allowEmpty]="false"
+                [ngModel]="mode()"
+                (ngModelChange)="setMode($event)"
+                [ngModelOptions]="{ standalone: true }"
+                [disabled]="submitting()"
+                [ariaLabel]="'pos.layaway.mode' | transloco"
+                data-testid="checkout-mode"
+              />
+            }
+            <div class="due">
+              <span>{{
+                (installment()
+                  ? 'pos.layaway.balance'
+                  : rounded()
+                    ? 'pos.checkout.payable'
+                    : 'pos.checkout.total'
+                ) | transloco
+              }}</span>
+              <strong data-testid="checkout-total">{{
+                (rounded() ? summary().payable : due()) | money
+              }}</strong>
+              @if (rounded()) {
+                <small class="hint" data-testid="checkout-rounding">
+                  {{ 'pos.checkout.total' | transloco }} {{ due() | money }} ·
+                  {{ 'pos.checkout.rounding' | transloco }} {{ adjustment() | money }}
+                </small>
+              }
             </div>
-          } @else {
-            <p-selectbutton
-              [options]="modeOptions()"
-              optionLabel="label"
-              optionValue="value"
-              [allowEmpty]="false"
-              [ngModel]="mode()"
-              (ngModelChange)="setMode($event)"
-              [ngModelOptions]="{ standalone: true }"
-              [disabled]="submitting()"
-              [ariaLabel]="'pos.layaway.mode' | transloco"
-              data-testid="checkout-mode"
-            />
-          }
-          <div class="due">
-            <span>{{
-              (installment() ? 'pos.layaway.balance' : 'pos.checkout.total') | transloco
-            }}</span>
-            <strong data-testid="checkout-total">{{ due() | money }}</strong>
           </div>
           @if (layaway()) {
             @if (!store.hasCustomer()) {
@@ -181,12 +196,6 @@ export type CheckoutMode = 'sale' | 'layaway';
                 data-testid="checkout-layaway-expiry"
               />
               <small class="hint">{{ 'pos.layaway.expiryHint' | transloco }}</small>
-            </div>
-          } @else if (roundingShown() && !installment()) {
-            <div class="rounding" data-testid="checkout-rounding">
-              {{ 'pos.checkout.rounding' | transloco }}: {{ adjustment() | money }} ·
-              {{ 'pos.checkout.payable' | transloco }}
-              <strong>{{ summary().payable | money }}</strong>
             </div>
           }
 
@@ -244,17 +253,18 @@ export type CheckoutMode = 'sale' | 'layaway';
                 [label]="m.name"
                 severity="secondary"
                 [outlined]="true"
+                [pt]="{ root: { 'aria-pressed': inUse(m) } }"
                 [disabled]="drafts().length >= max || submitting()"
                 [attr.data-testid]="'checkout-method-' + m.code"
                 (onClick)="pickMethod(m)"
               />
             }
+            @if (canMix()) {
+              <small class="hint mix" data-testid="checkout-mix-hint">{{
+                'pos.checkout.mixHint' | transloco
+              }}</small>
+            }
           </div>
-          @if (canMix()) {
-            <small class="hint" data-testid="checkout-mix-hint">{{
-              'pos.checkout.mixHint' | transloco
-            }}</small>
-          }
 
           <ul class="rows" data-testid="checkout-rows">
             @for (d of drafts(); track d.id; let i = $index) {
@@ -273,21 +283,46 @@ export type CheckoutMode = 'sale' | 'layaway';
                     (onClick)="removeRow(i)"
                   />
                 </div>
-                <div class="form-field">
-                  <label [for]="'pay-amount-' + i">
-                    {{
-                      (d.kind === 'CASH' ? 'pos.checkout.received' : 'pos.checkout.amount')
-                        | transloco
-                    }}
-                  </label>
-                  <app-money-input
-                    [inputId]="'pay-amount-' + i"
-                    [ngModel]="d.amount"
-                    (ngModelChange)="setAmount(i, $event)"
-                    [ngModelOptions]="{ standalone: true }"
-                    data-amount
-                    [attr.data-testid]="'checkout-amount-' + i"
-                  />
+                <div class="fields">
+                  <div class="form-field">
+                    <label [for]="'pay-amount-' + i">
+                      {{
+                        (d.kind === 'CASH' ? 'pos.checkout.received' : 'pos.checkout.amount')
+                          | transloco
+                      }}
+                    </label>
+                    <app-money-input
+                      [inputId]="'pay-amount-' + i"
+                      [ngModel]="d.amount"
+                      (ngModelChange)="setAmount(i, $event)"
+                      [ngModelOptions]="{ standalone: true }"
+                      data-amount
+                      [attr.data-testid]="'checkout-amount-' + i"
+                    />
+                  </div>
+                  @if (d.kind !== 'CASH' && needsReference(d)) {
+                    <div class="form-field">
+                      <label [for]="'pay-ref-' + i"
+                        >{{ 'pos.checkout.reference' | transloco }}
+                        <span class="required-mark" aria-hidden="true">*</span></label
+                      >
+                      <input
+                        pInputText
+                        [id]="'pay-ref-' + i"
+                        autocomplete="off"
+                        aria-required="true"
+                        [attr.aria-describedby]="'pay-ref-hint-' + i"
+                        [maxLength]="refMax"
+                        [ngModel]="d.reference"
+                        (ngModelChange)="setReference(i, $event)"
+                        [ngModelOptions]="{ standalone: true }"
+                        [attr.data-testid]="'checkout-reference-' + i"
+                      />
+                      <small class="hint" [id]="'pay-ref-hint-' + i">{{
+                        'pos.checkout.referenceHint' | transloco
+                      }}</small>
+                    </div>
+                  }
                 </div>
                 @if (d.kind === 'CASH') {
                   <div class="bills" [attr.data-testid]="'checkout-bills-' + i">
@@ -295,6 +330,8 @@ export type CheckoutMode = 'sale' | 'layaway';
                       type="button"
                       size="small"
                       severity="secondary"
+                      [outlined]="true"
+                      [pt]="{ root: { 'aria-pressed': isExact(i) } }"
                       [label]="'pos.checkout.exact' | transloco"
                       [attr.data-testid]="'checkout-exact-' + i"
                       (onClick)="setAmount(i, exactFor(i))"
@@ -349,29 +386,6 @@ export type CheckoutMode = 'sale' | 'layaway';
                       </div>
                     </div>
                   }
-                  @if (needsReference(d)) {
-                    <div class="form-field">
-                      <label [for]="'pay-ref-' + i"
-                        >{{ 'pos.checkout.reference' | transloco }}
-                        <span class="required-mark" aria-hidden="true">*</span></label
-                      >
-                      <input
-                        pInputText
-                        [id]="'pay-ref-' + i"
-                        autocomplete="off"
-                        aria-required="true"
-                        [attr.aria-describedby]="'pay-ref-hint-' + i"
-                        [maxLength]="refMax"
-                        [ngModel]="d.reference"
-                        (ngModelChange)="setReference(i, $event)"
-                        [ngModelOptions]="{ standalone: true }"
-                        [attr.data-testid]="'checkout-reference-' + i"
-                      />
-                      <small class="hint" [id]="'pay-ref-hint-' + i">{{
-                        'pos.checkout.referenceHint' | transloco
-                      }}</small>
-                    </div>
-                  }
                 }
                 @if (rowError(i); as re) {
                   <small class="err" role="alert" [attr.data-testid]="'checkout-row-error-' + i">{{
@@ -382,84 +396,89 @@ export type CheckoutMode = 'sale' | 'layaway';
             }
           </ul>
 
-          <dl class="summary" data-testid="checkout-summary">
-            @if (layaway()) {
-              <div>
-                <dt>{{ 'pos.layaway.deposit' | transloco }}</dt>
-                <dd data-testid="checkout-deposit">{{ deposit() | money }}</dd>
-              </div>
-              <div>
-                <dt>{{ 'pos.layaway.balance' | transloco }}</dt>
-                <dd data-testid="checkout-balance">{{ summary().remaining | money }}</dd>
-              </div>
-            } @else {
-              <div>
-                <dt>{{ 'pos.checkout.remaining' | transloco }}</dt>
-                <dd data-testid="checkout-remaining">{{ summary().remaining | money }}</dd>
-              </div>
-              <div class="change">
-                <dt>{{ 'pos.checkout.change' | transloco }}</dt>
-                <dd data-testid="checkout-change">{{ summary().change | money }}</dd>
-              </div>
-            }
-          </dl>
           <p class="sr-only" role="status" data-testid="checkout-status">{{ spoken() }}</p>
 
-          @if (unlikelyChange()) {
-            <p-message severity="warn" data-testid="checkout-unlikely-change">
-              <label class="unlikely" for="pos-unlikely">
+          <div class="foot">
+            @if (unlikelyChange()) {
+              <p-message severity="warn" data-testid="checkout-unlikely-change">
+                <label class="unlikely" for="pos-unlikely">
+                  <p-checkbox
+                    [binary]="true"
+                    [ngModel]="changeAccepted()"
+                    (ngModelChange)="changeAccepted.set($event)"
+                    [ngModelOptions]="{ standalone: true }"
+                    inputId="pos-unlikely"
+                    data-testid="checkout-accept-change"
+                  />
+                  {{
+                    'pos.checkout.unlikelyChange'
+                      | transloco
+                        : {
+                            received: (summary().tendered | money),
+                            change: (summary().change | money),
+                          }
+                  }}
+                </label>
+              </p-message>
+            }
+
+            <div class="outcome">
+              <dl class="summary" data-testid="checkout-summary">
+                @if (layaway()) {
+                  <div>
+                    <dt>{{ 'pos.layaway.deposit' | transloco }}</dt>
+                    <dd data-testid="checkout-deposit">{{ deposit() | money }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ 'pos.layaway.balance' | transloco }}</dt>
+                    <dd data-testid="checkout-balance">{{ summary().remaining | money }}</dd>
+                  </div>
+                } @else if (pending()) {
+                  <div>
+                    <dt>{{ 'pos.checkout.remaining' | transloco }}</dt>
+                    <dd data-testid="checkout-remaining">{{ summary().remaining | money }}</dd>
+                  </div>
+                } @else if (summary().hasCash) {
+                  <div class="change">
+                    <dt>{{ 'pos.checkout.change' | transloco }}</dt>
+                    <dd data-testid="checkout-change">{{ summary().change | money }}</dd>
+                  </div>
+                }
+              </dl>
+              @if (visibleIssue(); as why) {
+                <span class="why" data-testid="checkout-issue">{{ why }}</span>
+              }
+              <label class="print" for="pos-print">
                 <p-checkbox
                   [binary]="true"
-                  [ngModel]="changeAccepted()"
-                  (ngModelChange)="changeAccepted.set($event)"
+                  [ngModel]="print()"
+                  (ngModelChange)="setPrint($event)"
                   [ngModelOptions]="{ standalone: true }"
-                  inputId="pos-unlikely"
-                  data-testid="checkout-accept-change"
+                  inputId="pos-print"
+                  data-testid="checkout-print"
                 />
-                {{
-                  'pos.checkout.unlikelyChange'
-                    | transloco
-                      : {
-                          received: (summary().tendered | money),
-                          change: (summary().change | money),
-                        }
-                }}
+                {{ 'pos.checkout.print' | transloco }}
               </label>
-            </p-message>
-          }
-
-          <div class="actions">
-            <label class="print" for="pos-print">
-              <p-checkbox
-                [binary]="true"
-                [ngModel]="print()"
-                (ngModelChange)="setPrint($event)"
-                [ngModelOptions]="{ standalone: true }"
-                inputId="pos-print"
-                data-testid="checkout-print"
+            </div>
+            <div class="actions">
+              <p-button
+                class="cancel"
+                type="button"
+                severity="secondary"
+                [outlined]="true"
+                [disabled]="submitting()"
+                [label]="'common.cancel' | transloco"
+                (onClick)="visible.set(false)"
               />
-              {{ 'pos.checkout.print' | transloco }}
-            </label>
-            @if (issueText(); as why) {
-              <span class="why" data-testid="checkout-issue">{{ why }}</span>
-            }
-            <p-button
-              class="cancel"
-              type="button"
-              severity="secondary"
-              [outlined]="true"
-              [disabled]="submitting()"
-              [label]="'common.cancel' | transloco"
-              (onClick)="visible.set(false)"
-            />
-            <p-button
-              type="submit"
-              [icon]="layaway() ? 'pi pi-bookmark' : 'pi pi-check'"
-              [label]="(layaway() ? 'pos.layaway.confirm' : 'pos.checkout.confirm') | transloco"
-              [disabled]="!!issue() || submitting()"
-              [loading]="submitting()"
-              data-testid="checkout-confirm"
-            />
+              <p-button
+                type="submit"
+                [icon]="layaway() ? 'pi pi-bookmark' : 'pi pi-check'"
+                [label]="(layaway() ? 'pos.layaway.confirm' : 'pos.checkout.confirm') | transloco"
+                [disabled]="!!issue() || submitting()"
+                [loading]="submitting()"
+                data-testid="checkout-confirm"
+              />
+            </div>
           </div>
         </form>
       }
@@ -469,14 +488,30 @@ export type CheckoutMode = 'sale' | 'layaway';
     form:focus {
       outline: none;
     }
-    .due {
+    .top {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.5rem 1rem;
+    }
+    .due {
+      flex: 1 1 14rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
       align-items: baseline;
+      column-gap: 0.75rem;
       font-size: 1.1rem;
     }
     .due strong {
-      font-size: 2rem;
+      font-size: 2.25rem;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+    .due small {
+      flex-basis: 100%;
+      text-align: right;
       font-variant-numeric: tabular-nums;
     }
     .rounding {
@@ -498,7 +533,19 @@ export type CheckoutMode = 'sale' | 'layaway';
     .methods {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 0.5rem;
+    }
+    .mix {
+      flex: 1 1 12rem;
+      line-height: 1.3;
+    }
+    /* In use: a method with a payment, or the exact amount. The solid green stays for the charge. */
+    :is(.methods, .bills) ::ng-deep button[aria-pressed='true'] {
+      border-color: var(--p-primary-color);
+      background: color-mix(in srgb, var(--p-primary-color) 10%, transparent);
+      color: var(--p-text-color);
+      font-weight: 600;
     }
     .rows {
       list-style: none;
@@ -529,23 +576,25 @@ export type CheckoutMode = 'sale' | 'layaway';
     .hint {
       color: var(--p-text-muted-color);
     }
+    .fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+      align-items: start;
+      gap: 0.5rem 0.75rem;
+    }
     .card-fields {
       display: grid;
       grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-      gap: 0.5rem;
+      gap: 0.5rem 0.75rem;
     }
     .why {
       flex: 1 1 10rem;
-      align-self: center;
       font-size: 0.9rem;
       line-height: 1.3;
     }
-    .print {
-      margin-right: auto;
-    }
     /* A field that takes the focus is not left under the buttons. */
     form ::ng-deep input {
-      scroll-margin-block: 3rem 9rem;
+      scroll-margin-block: 3rem 12rem;
     }
     .shortages {
       list-style: none;
@@ -564,23 +613,35 @@ export type CheckoutMode = 'sale' | 'layaway';
     .err {
       color: var(--app-danger-text);
     }
+    .outcome {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
+      min-height: 2.25rem;
+    }
     .summary {
       margin: 0;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.75rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 1.25rem;
+    }
+    .summary:empty {
+      display: none;
     }
     .summary div {
       display: flex;
-      flex-direction: column;
+      align-items: baseline;
+      gap: 0.5rem;
     }
     .summary dt {
       color: var(--p-text-muted-color);
-      font-size: 0.85rem;
     }
     .summary dd {
       margin: 0;
-      font-size: 1.5rem;
+      font-size: 1.75rem;
+      line-height: 1.2;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
     }
@@ -614,8 +675,11 @@ export type CheckoutMode = 'sale' | 'layaway';
         display: none;
       }
     }
-    /* The buttons, the ticket and what is missing to confirm stay in sight while the rest scrolls. */
-    .actions {
+    /* The change or what is missing, the ticket and the buttons stay in sight while the rest scrolls. */
+    .foot {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
       --pad: var(--p-dialog-content-padding-bottom, var(--p-overlay-modal-padding));
       position: sticky;
       bottom: calc(-1 * var(--pad)); /* over the padding of the dialog, too */
@@ -623,11 +687,23 @@ export type CheckoutMode = 'sale' | 'layaway';
       margin-bottom: calc(-1 * var(--pad));
       padding-block: 0.75rem var(--pad);
       background: var(--p-dialog-background);
+      border-top: 1px solid var(--p-content-border-color);
+    }
+    @media (max-height: 28rem) {
+      .foot {
+        position: static;
+      }
     }
     @media (max-width: 767px) {
       .why {
         flex-basis: 100%;
         order: -1;
+      }
+      .actions p-button:last-child {
+        flex: 1;
+      }
+      .actions p-button:last-child ::ng-deep button {
+        width: 100%;
       }
     }
   `,
@@ -724,6 +800,12 @@ export class CheckoutDialogComponent {
   protected readonly roundingShown = computed(
     () => !isZero(this.adjustment()) && !this.drafts().some((d) => d.kind !== 'CASH'),
   );
+  /** Cash only, rounded: what is collected is not the total of the sale, so it takes its place as the main figure. */
+  protected readonly rounded = computed(
+    () => this.roundingShown() && this.summary().hasCash && !this.layaway() && !this.installment(),
+  );
+  /** Something is left to pay: shown in the place of the change, which there is none of until then. */
+  protected readonly pending = computed(() => !isZero(this.summary().remaining));
   protected readonly bills = computed(() =>
     this.denominations()
       .filter((d) => d.kind === 'BILL')
@@ -790,6 +872,10 @@ export class CheckoutDialogComponent {
       overpaid: money(this.summary().overpaid),
     });
   });
+  /** The issue shown by the button: what is missing is already in big figures right above it. */
+  protected readonly visibleIssue = computed(() =>
+    this.issue() === 'insufficient' ? null : this.issueText(),
+  );
   /** One payment already covers everything: how to pay with two is not obvious. */
   protected readonly canMix = computed(
     () =>
@@ -967,7 +1053,10 @@ export class CheckoutDialogComponent {
         ? m.kind === 'CASH'
           ? addDecimals(total, this.rounding())
           : total
-        : suggestedAmount(this.summary());
+        : // Only a sale paid entirely in cash is rounded: another method covers what is left of the real total.
+          suggestedAmount(
+            summarizePayments(total, m.kind === 'CASH' ? this.rounding() : '0', this.drafts()),
+          );
     this.drafts.update((l) => [
       ...l,
       {
@@ -1032,14 +1121,19 @@ export class CheckoutDialogComponent {
     writePrintFlag(v);
   }
 
-  /** What this cash row would need to be exact: the due amount minus what the other cash rows hand over. */
+  /** What this cash row would need to be exact: what is left to pay without it, with the rounding of a cash payment. */
   protected exactFor(i: number): string {
-    const others = this.drafts().filter((d, idx) => idx !== i && d.kind === 'CASH');
-    const s = summarizePayments(this.due(), this.rounding(), [
-      ...this.drafts().filter((d) => d.kind !== 'CASH'),
-      ...others,
-    ]);
-    return s.remaining;
+    const others = this.drafts().map((d, idx) => (idx === i ? { ...d, amount: null } : d));
+    return summarizePayments(this.due(), this.rounding(), others).remaining;
+  }
+
+  protected isExact(i: number): boolean {
+    const amount = this.drafts()[i]?.amount;
+    return !!amount && compareDecimals(amount, this.exactFor(i)) === 0;
+  }
+
+  protected inUse(m: PosPaymentMethod): boolean {
+    return this.drafts().some((d) => d.methodId === m.id);
   }
 
   protected billKey(b: PosDenomination): string {

@@ -378,7 +378,7 @@ test.describe('pos', () => {
     // The cash row is pre-filled with the exact amount; the customer hands over 20.000.
     await page.getByTestId('checkout-amount-0').locator('input').fill('20000');
     await expect(page.getByTestId('checkout-change')).toContainText('10.000');
-    await expect(page.getByTestId('checkout-remaining')).toContainText('0');
+    await expect(page.getByTestId('checkout-remaining')).toHaveCount(0);
 
     await expect(page.getByTestId('checkout-confirm').locator('button')).toBeEnabled();
     await page.getByTestId('checkout-confirm').click();

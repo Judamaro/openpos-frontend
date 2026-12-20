@@ -43,12 +43,19 @@ interface View {
   error: () => string | null;
   pickMethod: (m: PosPaymentMethod) => void;
   setAmount: (i: number, v: string | null) => void;
+  exactFor: (i: number) => string;
+  isExact: (i: number) => boolean;
+  inUse: (m: PosPaymentMethod) => boolean;
+  rounded: () => boolean;
+  pending: () => boolean;
   setReference: (i: number, v: string) => void;
   setMode: (m: 'sale' | 'layaway') => void;
   confirm: () => Promise<void>;
 }
 
 describe('CheckoutDialogComponent', () => {
+  /** The total of 9800 is rounded to 9850 when paid in cash. */
+  const preview = { total: SALE.total, cash_rounding_adjustment: '50.0000' };
   let view: View;
   const complete = vi.fn();
   const startLayaway = vi.fn();
@@ -66,7 +73,7 @@ describe('CheckoutDialogComponent', () => {
             denominations: () => of([]),
           },
         },
-        { provide: SalesApi, useValue: { previewPricing: () => of(null) } },
+        { provide: SalesApi, useValue: { previewPricing: () => of(preview) } },
         { provide: AuthStore, useValue: { hasPermission: () => false, branchId: () => 'b1' } },
         { provide: LayawayService, useValue: {} },
         {
@@ -88,14 +95,14 @@ describe('CheckoutDialogComponent', () => {
   const rows = () => view.drafts().map((d) => [d.methodId, d.amount && Number(d.amount)]);
 
   it('changing the method of a fully covered payment leaves one row, not a dead one', () => {
-    expect(rows()).toEqual([['cash', 9800]]);
+    expect(rows()).toEqual([['cash', 9850]]);
     view.pickMethod(CARD);
     view.pickMethod(TRANSFER);
     expect(rows()).toEqual([['transfer', 9800]]);
     view.setReference(0, '1234');
     expect(view.issueText()).toBeNull();
     view.pickMethod(CASH);
-    expect(rows()).toEqual([['cash', 9800]]);
+    expect(rows()).toEqual([['cash', 9850]]);
   });
 
   it('with something left to pay the method is one more payment, and only the last one changes', () => {
@@ -118,6 +125,19 @@ describe('CheckoutDialogComponent', () => {
     view.pickMethod(CARD);
     expect(view.drafts()).toHaveLength(1);
     expect(view.drafts()[0].reference).toBe('4321');
+  });
+
+  it('the exact cash is the rounded amount, the one shown as what to collect', () => {
+    expect(view.rounded()).toBe(true);
+    expect(Number(view.exactFor(0))).toBe(9850);
+    expect(view.isExact(0)).toBe(true);
+    view.setAmount(0, '5000');
+    expect(view.isExact(0)).toBe(false);
+    expect(view.pending()).toBe(true);
+
+    view.pickMethod(CARD); // mixed: the rounding is the server's
+    expect(view.rounded()).toBe(false);
+    expect([CASH, CARD, TRANSFER].map((m) => view.inUse(m))).toEqual([true, true, false]);
   });
 
   it('says why it cannot be confirmed', () => {
