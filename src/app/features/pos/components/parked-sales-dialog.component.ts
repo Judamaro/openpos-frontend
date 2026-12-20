@@ -185,7 +185,7 @@ export class ParkedSalesDialogComponent {
     });
     effect(() => {
       this.store.parkedChanges();
-      if (this.cash.hasOpenSession() && this.cash.registerId()) untracked(() => void this.load());
+      if (this.cash.canSell() && this.cash.registerId()) untracked(() => void this.load());
     });
   }
 

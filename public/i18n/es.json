@@ -1585,7 +1585,7 @@
     },
     "takenByOther": {
       "title": "La caja está en uso por otro usuario",
-      "description": "Esta caja tiene una sesión abierta por otro cajero, y solo ese cajero o un supervisor pueden verla y vender en ella. Inicia sesión con ese usuario, o pide a un supervisor que haga el arqueo y la cierre para abrir la tuya.",
+      "description": "Esta caja tiene una sesión abierta por otro cajero y no puedes vender en ella. Inicia sesión con ese usuario, o pide a un supervisor que haga el arqueo y la cierre para abrir la tuya.",
       "cta": "Cambiar de usuario"
     },
     "status": {
@@ -2015,7 +2015,11 @@
       "none": "Sin existencias",
       "only": "Solo hay {{available}}"
     },
-    "saleActions": "Acciones de la venta"
+    "saleActions": "Acciones de la venta",
+    "openedByOther": {
+      "description": "Abrió esta caja {{name}} y la sesión no es compartida, así que nadie más puede vender en ella. Para vender tú, ciérrala desde Caja y abre la tuya, o inicia sesión con ese usuario.",
+      "cta": "Ir a Caja"
+    }
   },
   "receipt": {
     "title": "Ticket de venta",

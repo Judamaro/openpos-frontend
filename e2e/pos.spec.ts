@@ -703,4 +703,27 @@ test.describe('pos', () => {
     });
     await page.keyboard.press('Escape');
   });
+
+  test('a supervisor cannot sell in the session of the cashier, and is told so before trying', async ({
+    browser,
+  }) => {
+    const other = await browser.newContext({ locale: 'es-CO' });
+    await other.addInitScript((device) => {
+      localStorage.setItem('openpos.device', JSON.stringify(device));
+    }, ready.device);
+    const p = await other.newPage();
+    await p.goto('/auth/login');
+    await p.locator('#username').fill(SUPERVISOR.username);
+    await p.locator('#password').fill(SUPERVISOR.password);
+    await p.getByTestId('login-submit').click();
+    await expect(p).not.toHaveURL(/login/, { timeout: 30_000 });
+    await p.goto('/pos');
+    await expect(p.getByTestId('pos-opened-by-other')).toContainText(CASHIER.username, {
+      timeout: 15_000,
+    });
+    await expect(p.getByTestId('pos-search')).toHaveCount(0);
+    await p.getByTestId('pos-go-to-cash').click();
+    await expect(p.getByTestId('cash-close')).toBeVisible({ timeout: 15_000 });
+    await other.close();
+  });
 });
