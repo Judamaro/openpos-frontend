@@ -1585,7 +1585,7 @@
     },
     "takenByOther": {
       "title": "The register is in use by another user",
-      "description": "This register has a cash session opened by another cashier, and only that cashier or a supervisor can see it and sell in it. Sign in as that user, or ask a supervisor to count and close it so you can open yours.",
+      "description": "This register has a cash session opened by another cashier and you cannot sell in it. Sign in as that user, or ask a supervisor to count and close it so you can open yours.",
       "cta": "Switch user"
     },
     "status": {
@@ -2015,7 +2015,11 @@
       "none": "Out of stock",
       "only": "Only {{available}} left"
     },
-    "saleActions": "Sale actions"
+    "saleActions": "Sale actions",
+    "openedByOther": {
+      "description": "{{name}} opened this register and the session is not shared, so nobody else can sell in it. To sell yourself, close it from Cash and open your own, or sign in as that user.",
+      "cta": "Go to Cash"
+    }
   },
   "receipt": {
     "title": "Sale receipt",

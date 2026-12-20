@@ -9,7 +9,7 @@ import { CashSession } from './cash-session.models';
 
 /**
  * Cash session of the register this terminal works on (`GET /registers/{id}/current-session`).
- * Shared with the POS: `hasOpenSession()` gates selling ("sin caja abierta -> /cash"); `refresh()` after
+ * Shared with the POS: `canSell()` gates selling ("sin caja abierta -> /cash"); `refresh()` after
  * opening or closing. A user without a paired terminal (an admin) picks a register with `choose()`.
  */
 @Injectable({ providedIn: 'root' })
@@ -42,6 +42,18 @@ export class CurrentCashSessionStore {
    * supervisor can see or use it. Distinct from a missing session, which is a 404.
    */
   readonly takenByOther = computed(() => isSessionOfOther(this.error()));
+  /**
+   * The session on screen was opened by someone else and is not shared with this user. A supervisor sees and closes it,
+   * but the backend refuses his sales in it (`EnsureCanSellAsync`: only its opener, or a shared session).
+   */
+  readonly openedByOther = computed(() => {
+    const session = this.session();
+    const user = this.auth.user();
+    if (!session?.opened_by || !user || session.opened_by === user.id) return false;
+    return !(session.allow_shared && this.auth.hasPermission('cash.session.use_shared'));
+  });
+  /** This user can sell in the session of the register. */
+  readonly canSell = computed(() => this.hasOpenSession() && !this.openedByOther());
 
   choose(registerId: string | null): void {
     this.chosen.set(registerId);

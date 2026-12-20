@@ -11,7 +11,11 @@ import { CurrentCashSessionStore } from './current-cash-session.store';
 describe('CurrentCashSessionStore', () => {
   const api = { get: vi.fn() };
   const terminal = { registerId: signal<string | null>('r1') };
-  const auth = { registerId: signal<string | null>(null) };
+  const auth = {
+    registerId: signal<string | null>(null),
+    user: signal<{ id: string } | null>({ id: 'u1' }),
+    hasPermission: vi.fn(() => true),
+  };
   let store: CurrentCashSessionStore;
 
   beforeEach(() => {
@@ -77,6 +81,27 @@ describe('CurrentCashSessionStore', () => {
     api.get.mockReturnValue(of({ id: 's1', status: 'OPEN' }));
     await store.refresh();
     expect(store.takenByOther()).toBe(false);
+  });
+
+  it('a supervisor sees the session of another user but only sells in it when it is shared', async () => {
+    const session = { id: 's1', status: 'OPEN', opened_by: 'u2', allow_shared: false };
+    const load = (s: object) => {
+      api.get.mockReturnValue(of(s));
+      return store.refresh();
+    };
+    await load(session);
+    expect(store.hasOpenSession()).toBe(true);
+    expect(store.openedByOther()).toBe(true);
+    expect(store.canSell()).toBe(false);
+
+    await load({ ...session, allow_shared: true });
+    expect(store.canSell()).toBe(true);
+    auth.hasPermission.mockReturnValueOnce(false);
+    await load({ ...session, allow_shared: true });
+    expect(store.canSell()).toBe(false);
+
+    await load({ ...session, opened_by: 'u1' });
+    expect(store.canSell()).toBe(true);
   });
 
   it('a 403 asking for a password change is not a session of another cashier', async () => {

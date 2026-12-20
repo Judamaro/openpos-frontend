@@ -141,7 +141,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
         data-testid="pos-menu"
         (onClick)="menu.toggle($event)"
       />
-      @if (cash.hasOpenSession() && !unboundSession() && !cash.takenByOther()) {
+      @if (cash.canSell() && !unboundSession() && !cash.takenByOther()) {
         <p-button
           icon="pi pi-list"
           [label]="parkedLabel()"
@@ -183,7 +183,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
           <span class="top__link-text">{{ 'nav.dashboard' | transloco }}</span>
         </a>
       }
-      @if (keyboard && cash.hasOpenSession()) {
+      @if (keyboard && cash.canSell()) {
         <p-button
           icon="pi pi-question-circle"
           styleClass="top__btn"
@@ -231,6 +231,27 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
           [label]="'cash.takenByOther.cta' | transloco"
           (onClick)="signInHere()"
           data-testid="pos-switch-user"
+        />
+      </app-empty-state>
+    } @else if (cash.hasOpenSession() && cash.openedByOther()) {
+      <app-empty-state
+        icon="pi-users"
+        [title]="'cash.takenByOther.title' | transloco"
+        [description]="
+          'pos.openedByOther.description'
+            | transloco: { name: cash.session()?.opened_by_name ?? '—' }
+        "
+        data-testid="pos-opened-by-other"
+      >
+        <a routerLink="/cash" data-testid="pos-go-to-cash">
+          <p-button icon="pi pi-wallet" [label]="'pos.openedByOther.cta' | transloco" />
+        </a>
+        <p-button
+          icon="pi pi-sign-in"
+          severity="secondary"
+          [outlined]="true"
+          [label]="'cash.takenByOther.cta' | transloco"
+          (onClick)="signInHere()"
         />
       </app-empty-state>
     } @else if (!cash.hasOpenSession()) {
@@ -874,7 +895,7 @@ export class PosPage implements OnInit, OnDestroy {
       command: run,
     });
     const items: MenuItem[] = [];
-    if (this.cash.hasOpenSession()) {
+    if (this.cash.canSell()) {
       if (!this.unboundSession() && !this.cash.takenByOther())
         items.push(
           item(
@@ -905,7 +926,7 @@ export class PosPage implements OnInit, OnDestroy {
       icon: 'pi pi-wallet',
       routerLink: '/cash',
     });
-    if (!this.keyboard && this.cash.hasOpenSession())
+    if (!this.keyboard && this.cash.canSell())
       items.push(
         item(
           'sound',
@@ -914,7 +935,7 @@ export class PosPage implements OnInit, OnDestroy {
           () => this.setScanSound(!this.scanSound()),
         ),
       );
-    if (this.keyboard && this.cash.hasOpenSession())
+    if (this.keyboard && this.cash.canSell())
       items.push(
         item('shortcuts', 'pos.shortcuts.title', 'pi-question-circle', () =>
           this.shortcutsOpen.set(true),
@@ -945,7 +966,7 @@ export class PosPage implements OnInit, OnDestroy {
   );
   private readonly dialogOpen = computed(() => this.inputDialogOpen() || this.receiptShown());
   private readonly scannerMode = computed<ScannerMode>(() =>
-    !this.cash.hasOpenSession() || this.overrides.prompt()
+    !this.cash.canSell() || this.overrides.prompt()
       ? 'off'
       : this.inputDialogOpen()
         ? 'guard'
@@ -1011,7 +1032,7 @@ export class PosPage implements OnInit, OnDestroy {
   async ngOnInit(): Promise<void> {
     this.scanner.start();
     await this.cash.refresh();
-    if (this.cash.hasOpenSession()) await this.store.restore();
+    if (this.cash.canSell()) await this.store.restore();
     void this.findRegisterName();
   }
 
@@ -1078,7 +1099,7 @@ export class PosPage implements OnInit, OnDestroy {
   }
 
   protected async onScan(code: string): Promise<void> {
-    if (!this.cash.hasOpenSession() || this.unboundSession()) return;
+    if (!this.cash.canSell() || this.unboundSession()) return;
     if (this.receiptShown() && !this.leaveReceipt()) {
       this.warnScan('pos.scan.receiptOpen', code);
       return;
@@ -1439,7 +1460,7 @@ export class PosPage implements OnInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   protected onKey(e: KeyboardEvent): void {
-    if (!this.cash.hasOpenSession() || this.dialogOpen() || e.ctrlKey || e.metaKey) return;
+    if (!this.cash.canSell() || this.dialogOpen() || e.ctrlKey || e.metaKey) return;
     if (e.altKey) {
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
       e.preventDefault();
