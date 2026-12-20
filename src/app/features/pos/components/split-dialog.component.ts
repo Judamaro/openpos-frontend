@@ -255,7 +255,7 @@ import { PosStore } from '../state/pos.store';
       gap: 0.5rem;
     }
     /* On phones the buttons stay in sight while the rest scrolls. */
-    @media (pointer: coarse) {
+    @media (any-pointer: coarse) {
       .qty {
         min-height: 2.75rem;
       }

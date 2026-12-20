@@ -140,7 +140,7 @@ const BROWSE_PAGE = 60;
               [attr.data-testid]="'pos-product-' + v.sku"
               (click)="choose(v)"
             >
-              <span class="card__name">{{ v.display_name }}</span>
+              <span class="card__name" [title]="v.display_name">{{ v.display_name }}</span>
               <span class="card__sku">{{ v.sku }}</span>
               <span class="card__row">
                 <span>
@@ -221,6 +221,12 @@ const BROWSE_PAGE = 60;
       gap: 0.5rem;
       overflow-y: auto;
     }
+    /* Phones: two columns, twice the products in sight. */
+    @media (max-width: 479px) {
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
     .card {
       font: inherit;
       width: 100%;
@@ -248,7 +254,13 @@ const BROWSE_PAGE = 60;
     .card__name {
       font-size: 0.95rem;
       font-weight: 600;
-      line-height: 1.2;
+      line-height: 1.35; /* less would cut the descenders of the last line */
+      /* One long name would stretch its whole row. */
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      overflow: hidden;
+      overflow-wrap: anywhere;
     }
     .card__sku {
       font-size: 0.85rem;

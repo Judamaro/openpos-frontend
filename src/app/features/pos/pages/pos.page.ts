@@ -716,8 +716,8 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
         clip-path: inset(50%);
       }
     }
-    /* Fingers: nothing smaller than 44 px, in the page or in its dialogs (they render inside it). */
-    @media (pointer: coarse) {
+    /* Fingers, also on a touch monitor with a mouse: nothing under 44 px, in the page or its dialogs (inside it). */
+    @media (any-pointer: coarse) {
       :host ::ng-deep :is(.p-button, .p-togglebutton) {
         min-width: 2.75rem;
         min-height: 2.75rem;

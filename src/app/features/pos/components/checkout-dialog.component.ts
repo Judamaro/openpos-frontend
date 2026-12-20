@@ -593,6 +593,12 @@ export type CheckoutMode = 'sale' | 'layaway';
       flex-wrap: wrap;
       gap: 0.4rem;
     }
+    /* With a mouse; the page gives 44 px to fingers. */
+    @media not (any-pointer: coarse) {
+      .bills ::ng-deep .p-button {
+        min-height: 2.25rem;
+      }
+    }
     .hint {
       color: var(--p-text-muted-color);
     }
@@ -680,7 +686,7 @@ export type CheckoutMode = 'sale' | 'layaway';
       justify-content: flex-end;
       gap: 0.5rem;
     }
-    @media (pointer: coarse) {
+    @media (any-pointer: coarse) {
       .print,
       .unlikely {
         min-height: 2.75rem;

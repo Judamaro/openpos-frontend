@@ -431,6 +431,15 @@ export function stepQuantity(
       display: flex;
       align-items: center;
     }
+    /* Pressed all day: 36 px with a mouse; the page gives 44 px to fingers. */
+    @media not (any-pointer: coarse) {
+      .line__actions ::ng-deep .p-button {
+        min-height: 2.25rem;
+      }
+      .qty ::ng-deep .p-button {
+        min-width: 2.25rem;
+      }
+    }
     .qty__value {
       min-width: 2.5rem;
       text-align: center;
@@ -480,15 +489,21 @@ export function stepQuantity(
         line-height: 1.2;
       }
     }
+    /* With fingers alone there is no keyboard to press them on. */
     @media (pointer: coarse) {
       kbd {
         display: none;
       }
+    }
+    @media (any-pointer: coarse) {
       .customer {
         min-height: 2.75rem;
       }
-      /* One row at 360 px, with every button at 44 px or more. */
+    }
+    /* One row at 360 px, with every button at 44 px or more; narrower, what does not fit stays on the right. */
+    @media (max-width: 479px), (any-pointer: coarse) {
       .line__actions {
+        justify-content: flex-end;
         gap: 0;
         --p-button-sm-padding-x: 0.35rem;
       }
