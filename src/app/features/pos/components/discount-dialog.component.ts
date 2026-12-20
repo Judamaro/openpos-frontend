@@ -105,9 +105,12 @@ import { PosStore } from '../state/pos.store';
           }
         </div>
         <div class="form-field">
-          <label for="dsc-reason">{{ 'pos.discount.reason' | transloco }}</label>
+          <label for="dsc-reason" id="dsc-reason-label">{{
+            'pos.discount.reason' | transloco
+          }}</label>
           <p-select
             inputId="dsc-reason"
+            ariaLabelledBy="dsc-reason-label"
             [options]="reasons()"
             optionLabel="name"
             optionValue="code"

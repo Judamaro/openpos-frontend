@@ -356,6 +356,9 @@ export function stepQuantity(
     .line.selected .muted {
       color: var(--p-text-color);
     }
+    .line.selected .line__actions {
+      --p-button-text-secondary-color: var(--p-text-color);
+    }
     .line__main,
     .line__sub,
     .line__actions {

@@ -1890,7 +1890,8 @@
       "printInBrowser": "Imprimir con el navegador",
       "layawayTitle": "Separado registrado",
       "partTitle": "Cuenta {{part}} de {{total}} cobrada",
-      "nextPart": "Cobrar la cuenta {{part}}"
+      "nextPart": "Cobrar la cuenta {{part}}",
+      "ticket": "Ticket"
     },
     "park": {
       "open": "Dejar en espera",

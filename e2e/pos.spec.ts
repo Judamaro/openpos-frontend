@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import AxeBuilder from '@axe-core/playwright';
 import { APIRequestContext, BrowserContext, Page, expect, test } from '@playwright/test';
 import { closeOwnSession, uniquePin } from './helpers';
 
@@ -478,6 +479,42 @@ test.describe('pos', () => {
     await expect(page.getByTestId('discount-preview')).toContainText('9.500');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('the cart and the dialogs of a sale have no serious accessibility violations', async () => {
+    const audit = async (name: string) => {
+      // The root has an empty confirmation dialog while nothing is asked.
+      const { violations } = await new AxeBuilder({ page })
+        .exclude('app-root > p-confirmdialog')
+        .analyze();
+      const bad = violations.filter((v) => v.impact === 'critical' || v.impact === 'serious');
+      expect(bad.map((v) => `${name}: ${v.id} ${v.nodes[0]?.target}`)).toEqual([]);
+    };
+    const dialog = page.getByRole('dialog');
+    await audit('cart');
+    for (const key of ['F4', 'F8', 'F6', 'F7', 'F12', '?']) {
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.keyboard.press(key);
+      await expect(dialog).toBeVisible();
+      await page.waitForTimeout(400); // its entrance: half-transparent text has no contrast to measure
+      await audit(key);
+      if (key === 'F4') {
+        await page.getByTestId('customer-new').click();
+        await audit('new customer');
+      }
+      if (key === 'F12') {
+        await dialog.getByRole('button', { name: 'Tarjeta datáfono' }).click();
+        await audit('card payment');
+      }
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+    }
+    await page.getByTestId('pos-discard').click();
+    await expect(
+      page.locator('.p-confirmdialog').getByRole('button', { name: 'Cerrar' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Seguir vendiendo' }).click();
+    await expect(page.getByRole('button', { name: 'Seguir vendiendo' })).toHaveCount(0);
   });
 
   test('a charge without an answer says that confirming again does not charge twice', async () => {

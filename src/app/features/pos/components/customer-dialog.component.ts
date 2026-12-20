@@ -195,9 +195,10 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
           </div>
           <div class="two">
             <div class="form-field">
-              <label for="cu-dt">{{ 'pos.customer.docType' | transloco }}</label>
+              <label for="cu-dt" id="cu-dt-label">{{ 'pos.customer.docType' | transloco }}</label>
               <p-select
                 inputId="cu-dt"
+                ariaLabelledBy="cu-dt-label"
                 [options]="docTypes"
                 formControlName="document_type"
                 [showClear]="true"

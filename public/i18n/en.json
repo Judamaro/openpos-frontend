@@ -1890,7 +1890,8 @@
       "printInBrowser": "Print with the browser",
       "layawayTitle": "Layaway recorded",
       "partTitle": "Bill {{part}} of {{total}} paid",
-      "nextPart": "Charge bill {{part}}"
+      "nextPart": "Charge bill {{part}}",
+      "ticket": "Ticket"
     },
     "park": {
       "open": "Park",

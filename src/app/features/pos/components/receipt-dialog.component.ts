@@ -61,7 +61,16 @@ import { writeRegisterName } from '../data/register-name';
         <p-message severity="error" data-testid="receipt-error">{{ e }}</p-message>
       }
       @if (receipt(); as r) {
-        <div #paper class="paper"><app-receipt [receipt]="r" /></div>
+        <!-- Takes the focus so that a ticket longer than the screen is read with the arrow keys. -->
+        <div
+          #paper
+          class="paper"
+          tabindex="0"
+          role="region"
+          [attr.aria-label]="'pos.receipt.ticket' | transloco"
+        >
+          <app-receipt [receipt]="r" />
+        </div>
       } @else if (!error()) {
         <p>{{ 'common.loading' | transloco }}</p>
       }
@@ -126,6 +135,10 @@ import { writeRegisterName } from '../data/register-name';
       background: #fff;
       border: 1px solid var(--p-content-border-color);
       overflow-x: auto;
+    }
+    .paper:focus-visible {
+      outline: 2px solid var(--p-primary-color);
+      outline-offset: -2px;
     }
     .actions {
       display: flex;

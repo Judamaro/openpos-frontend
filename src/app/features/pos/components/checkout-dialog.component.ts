@@ -370,11 +370,12 @@ export type CheckoutMode = 'sale' | 'layaway';
                   @if (d.kind === 'CARD') {
                     <div class="card-fields">
                       <div class="form-field">
-                        <label [for]="'pay-brand-' + i">{{
+                        <label [for]="'pay-brand-' + i" [id]="'pay-brand-label-' + i">{{
                           'pos.checkout.cardBrand' | transloco
                         }}</label>
                         <p-select
                           [inputId]="'pay-brand-' + i"
+                          [ariaLabelledBy]="'pay-brand-label-' + i"
                           [options]="brandOptions()"
                           optionLabel="label"
                           optionValue="value"

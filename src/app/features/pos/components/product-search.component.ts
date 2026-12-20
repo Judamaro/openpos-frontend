@@ -243,7 +243,7 @@ const BROWSE_PAGE = 60;
     }
     .card:focus-visible {
       outline: 2px solid var(--p-primary-color);
-      outline-offset: 2px;
+      outline-offset: -2px; /* inside: the list clips what goes past its edges */
     }
     .card__name {
       font-size: 0.95rem;
