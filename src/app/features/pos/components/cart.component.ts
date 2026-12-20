@@ -192,40 +192,6 @@ export function stepQuantity(
       </div>
 
       @if (store.lines().length ? store.sale() : null; as s) {
-        <dl class="totals" data-testid="cart-totals">
-          <div>
-            <dt>{{ 'pos.totals.subtotal' | transloco }}</dt>
-            <dd data-testid="total-subtotal">{{ gross() | money }}</dd>
-          </div>
-          @if (hasDiscount()) {
-            <div>
-              <dt>{{ 'pos.totals.discount' | transloco }}</dt>
-              <dd data-testid="total-discount">-{{ s.discount_total | money }}</dd>
-            </div>
-          }
-          @if (!s.prices_include_tax) {
-            @for (t of s.tax_breakdown; track $index) {
-              <div class="muted">
-                <dt>{{ taxOf(t) }}</dt>
-                <dd>{{ t.tax_amount | money }}</dd>
-              </div>
-            }
-          }
-          <div class="grand">
-            <dt>{{ 'pos.totals.total' | transloco }}</dt>
-            <dd data-testid="total-total">{{ s.total | money }}</dd>
-          </div>
-          @if (s.prices_include_tax) {
-            @for (t of s.tax_breakdown; track $index) {
-              <div class="muted" data-testid="total-included-tax">
-                <dt>
-                  {{ 'pos.totals.includes' | transloco: { tax: taxOf(t) } }}
-                </dt>
-                <dd>{{ t.tax_amount | money }}</dd>
-              </div>
-            }
-          }
-        </dl>
         <div class="doc-discount">
           @if (s.document_discount; as d) {
             <p-tag
@@ -254,6 +220,41 @@ export function stepQuantity(
           />
           <kbd>F8</kbd>
         </div>
+        <dl class="totals pos-till" data-testid="cart-totals">
+          <div>
+            <dt>{{ 'pos.totals.subtotal' | transloco }}</dt>
+            <dd data-testid="total-subtotal">{{ gross() | money }}</dd>
+          </div>
+          @if (hasDiscount()) {
+            <div>
+              <dt>{{ 'pos.totals.discount' | transloco }}</dt>
+              <dd data-testid="total-discount">-{{ s.discount_total | money }}</dd>
+            </div>
+          }
+          @if (!s.prices_include_tax) {
+            @for (t of s.tax_breakdown; track $index) {
+              <div class="muted">
+                <dt>{{ taxOf(t) }}</dt>
+                <dd>{{ t.tax_amount | money }}</dd>
+              </div>
+            }
+          }
+          @let total = s.total | money;
+          <div class="grand" [class.long]="total.length > 11">
+            <dt>{{ 'pos.totals.total' | transloco }}</dt>
+            <dd data-testid="total-total">{{ total }}</dd>
+          </div>
+          @if (s.prices_include_tax) {
+            @for (t of s.tax_breakdown; track $index) {
+              <div class="muted" data-testid="total-included-tax">
+                <dt>
+                  {{ 'pos.totals.includes' | transloco: { tax: taxOf(t) } }}
+                </dt>
+                <dd>{{ t.tax_amount | money }}</dd>
+              </div>
+            }
+          }
+        </dl>
       }
     </div>
   `,
@@ -269,6 +270,7 @@ export function stepQuantity(
       gap: 0.5rem;
       min-height: 0;
       height: 100%;
+      padding-inline: 0.75rem;
     }
     .note {
       margin: 0.15rem 0 0;
@@ -351,6 +353,7 @@ export function stepQuantity(
     }
     .line.selected {
       background: color-mix(in srgb, var(--p-primary-color) 10%, transparent);
+      box-shadow: inset 0 0 0 2px var(--p-primary-color);
     }
     /* The muted tone falls short of AA over the tint. */
     .line.selected .muted {
@@ -450,9 +453,8 @@ export function stepQuantity(
       flex: 1;
     }
     .totals {
-      margin: 0;
-      padding-top: 0.5rem;
-      border-top: 2px solid var(--p-content-border-color);
+      margin: 0 -0.75rem;
+      padding: 0.75rem 1rem 0;
     }
     .totals div {
       display: flex;
@@ -463,10 +465,33 @@ export function stepQuantity(
     .totals dd {
       margin: 0;
     }
+    /* The figure of the whole screen, read by the customer too: as large as it fits. */
     .totals .grand {
-      font-size: 1.6rem;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: 0.75rem;
       font-weight: 700;
-      padding-top: 0.25rem;
+    }
+    .totals .grand dt {
+      font-size: 1.1rem;
+    }
+    .totals .grand dd {
+      margin-left: auto;
+      font-size: 3.25rem;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+    .totals .grand.long dd {
+      font-size: 2.25rem;
+    }
+    @media (max-height: 45rem) {
+      .totals {
+        padding-top: 0.5rem;
+      }
+      .totals .grand dd {
+        font-size: 2.25rem;
+      }
     }
     .doc-discount {
       display: flex;
@@ -483,10 +508,12 @@ export function stepQuantity(
         overflow: visible;
       }
     }
-    @media (min-width: 1600px) {
-      .totals .grand {
-        font-size: 2.4rem;
-        line-height: 1.2;
+    @media (min-width: 1600px) and (min-height: 45.01rem) {
+      .totals .grand dd {
+        font-size: 4.25rem;
+      }
+      .totals .grand.long dd {
+        font-size: 3.25rem;
       }
     }
     /* With fingers alone there is no keyboard to press them on. */

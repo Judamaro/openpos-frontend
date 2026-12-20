@@ -204,7 +204,7 @@ const BROWSE_PAGE = 60;
       }
     }
     .hint {
-      color: var(--p-text-muted-color);
+      color: var(--p-text-color);
       text-align: center;
       padding: 2rem 1rem;
     }
@@ -236,7 +236,8 @@ const BROWSE_PAGE = 60;
       flex-direction: column;
       gap: 0.25rem;
       text-align: left;
-      padding: 0.6rem 0.7rem;
+      padding: 0.6rem 0.7rem 0;
+      overflow: hidden;
       cursor: pointer;
       border-radius: var(--p-border-radius-md, 8px);
       border: 1px solid var(--p-content-border-color);
@@ -253,7 +254,7 @@ const BROWSE_PAGE = 60;
     }
     .card__name {
       font-size: 0.95rem;
-      font-weight: 600;
+      font-weight: 500;
       line-height: 1.35; /* less would cut the descenders of the last line */
       /* One long name would stretch its whole row. */
       display: -webkit-box;
@@ -263,12 +264,18 @@ const BROWSE_PAGE = 60;
       overflow-wrap: anywhere;
     }
     .card__sku {
+      padding-bottom: 0.25rem;
       font-size: 0.85rem;
       color: var(--p-text-muted-color);
     }
+    /* The price label of a shelf. */
     .card__row {
-      margin-top: auto;
+      margin: auto -0.7rem 0;
+      padding: 0.2rem 0.7rem;
+      background: var(--pos-label);
+      color: var(--pos-label-text);
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 0.25rem;
@@ -281,9 +288,16 @@ const BROWSE_PAGE = 60;
     }
     .card__unit {
       margin-left: 0.25rem;
-      color: var(--p-text-muted-color);
+    }
+    /* The ring alone would melt into the label. */
+    .card:focus-visible .card__row {
+      background: var(--pos-till-action);
+      color: var(--pos-till);
     }
     .card__price {
+      font-size: 1.4rem;
+      line-height: 1.3;
+      letter-spacing: -0.01em;
       font-variant-numeric: tabular-nums;
     }
   `,

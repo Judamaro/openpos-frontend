@@ -299,6 +299,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
             (quantity)="onStep($event.line, $event.dir)"
           />
           <p-button
+            class="pos-till"
             styleClass="pay"
             icon="pi pi-check-circle"
             size="large"
@@ -509,6 +510,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
     }
     /* What is done to the whole sale, at its head; the header keeps what goes beyond it. */
     .sale-actions {
+      padding-inline: 0.75rem;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
@@ -554,17 +556,26 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
       grid-template-columns: minmax(0, 1fr) 26rem;
       gap: 0.75rem;
       padding: 0.75rem;
+      background: var(--pos-counter);
     }
     .catalog,
     .cart {
       min-height: 0;
       display: flex;
       flex-direction: column;
+    }
+    /* Only the sale is a panel; its products lie on the counter. */
+    .cart {
       gap: 0.5rem;
+      overflow: hidden;
       background: var(--p-content-background);
       border: 1px solid var(--p-content-border-color);
       border-radius: var(--p-border-radius-lg, 10px);
-      padding: 0.75rem;
+      padding-top: 0.5rem;
+    }
+    .cart > p-button {
+      margin-top: -0.5rem; /* one block with the total */
+      padding: 0.5rem 0.75rem 0.75rem;
     }
     /* The notice takes its room from the end of the catalog: the cards under the pointer do not move. */
     .body.has-notice {
@@ -599,6 +610,14 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
     }
     :host ::ng-deep .pay {
       width: 100%;
+      min-height: 3.5rem;
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+    @media (max-height: 45rem) {
+      :host ::ng-deep .pay {
+        min-height: 2.75rem;
+      }
     }
     /* On phones it stays clear of the tabs and of the pay button. */
     @media (max-width: 991px) {
@@ -687,7 +706,6 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
     /* Short windows: the whole cart scrolls, and only charging stays in sight (the phone tab has the total). */
     @media (max-height: 37.5rem) and (max-width: 991px), (max-height: 28rem) {
       .body .cart {
-        --pad: 0.75rem;
         overflow-y: auto;
         scroll-padding-bottom: 5rem;
       }
@@ -696,11 +714,8 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
       }
       .cart > p-button {
         position: sticky;
-        bottom: calc(-1 * var(--pad));
+        bottom: 0;
         z-index: 2;
-        margin-bottom: calc(-1 * var(--pad));
-        padding-block: 0.5rem var(--pad);
-        background: var(--p-content-background);
       }
     }
     /* An open session goes without saying here: without one there is a notice instead of the till. */
