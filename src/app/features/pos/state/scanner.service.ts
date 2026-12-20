@@ -17,8 +17,8 @@ type TextField = HTMLInputElement | HTMLTextAreaElement;
 /** Inputs that hold no typed text. */
 const NOT_TYPED = ['checkbox', 'radio', 'button', 'submit', 'reset'];
 
-/** Only + or - repeated (quick taps or a key held down), which is never the start of a real code. */
-const ONLY_SHORTCUT = /^([+?-])\1*$/;
+/** Only + or - (or * or ?) repeated (quick taps or a key held down), which is never the start of a real code. */
+const ONLY_SHORTCUT = /^([+?*-])\1*$/;
 
 /**
  * Listens to the keyboard of the whole document (focus does not have to be in an input) and emits the codes typed
@@ -72,7 +72,7 @@ export class ScannerService implements OnDestroy {
   }
 
   /**
-   * Runs the +, - or ? shortcut just pressed unless it turns out to be a character of a scanned code (`SKU-001`): that is
+   * Runs the +, -, * or ? shortcut just pressed unless it turns out to be a character of a scanned code (`SKU-001`): that is
    * known once no other key arrives within the gap of a scanner.
    */
   shortcut(action: () => void): void {

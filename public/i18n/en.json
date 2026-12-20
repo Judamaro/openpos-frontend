@@ -1754,16 +1754,17 @@
       "cart": "Cart"
     },
     "search": {
-      "placeholder": "Search product by name or SKU",
+      "placeholder": "Name, SKU or barcode",
       "category": "Category",
-      "none": "No results.",
+      "none": "No products match “{{term}}”.",
       "hint": "Type to search or scan a barcode.",
       "showMore": "Show more ({{count}} left)",
       "emptyCatalog": "There are no active products to sell.",
       "emptyCategory": "There are no products in this category.",
       "failed": "The search failed. Check the connection and try again.",
       "catalogFailed": "The catalog could not be loaded. You can scan or search in the meantime.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "asCode": "Look it up as a barcode"
     },
     "customer": {
       "final": "Walk-in customer",
@@ -1778,7 +1779,8 @@
       "phone": "Phone",
       "email": "E-mail",
       "create": "Create and use",
-      "remove": "Remove customer"
+      "remove": "Remove customer",
+      "failed": "The search failed. Check the connection and try again."
     },
     "cart": {
       "empty": "The cart is empty. Scan or search a product.",
@@ -1898,11 +1900,12 @@
       "empty": "There are no parked sales on this register.",
       "noLabel": "No label",
       "resume": "Resume",
-      "busy": "Park or discard the sale in progress to resume another one.",
+      "busy": "Finish the bills of the split to resume another sale.",
       "one": "{{name}}",
       "andOne": "{{name}} and 1 more product",
       "andMore": "{{name}} and {{count}} more products",
-      "openCount": "Parked ({{count}})"
+      "openCount": "Parked ({{count}})",
+      "swap": "Resuming another sale parks the one in progress."
     },
     "split": {
       "open": "Split",
@@ -1990,7 +1993,13 @@
       "discount": "Discount the sale",
       "pay": "Pay",
       "close": "Close the open window",
-      "help": "Show these shortcuts"
+      "help": "Show these shortcuts",
+      "setQuantity": "Set that quantity on the line (without a number, opens the line)",
+      "lines": "Choose another line of the cart",
+      "remove": "Remove the selected line",
+      "park": "Park the sale",
+      "parked": "See the parked sales",
+      "deleteKey": "Del"
     },
     "stock": {
       "none": "Out of stock",

@@ -48,7 +48,6 @@ import { PosApi } from '../data/pos.api';
 import {
   LAST4_PATTERN,
   MAX_PAYMENTS,
-  MAX_REFERENCE,
   PaymentDraft,
   isUnlikelyChange,
   summarizePayments,
@@ -117,7 +116,14 @@ export type CheckoutMode = 'sale' | 'layaway';
       data-testid="checkout-dialog"
     >
       @if (target(); as sale) {
-        <form #form tabindex="-1" class="form-stack" (ngSubmit)="confirm()" novalidate>
+        <form
+          #form
+          tabindex="-1"
+          class="form-stack"
+          (ngSubmit)="confirm()"
+          (keydown.enter)="onEnter($event)"
+          novalidate
+        >
           <div class="top">
             @if (installment()) {
               <div class="layaway-info" data-testid="checkout-layaway-info">
@@ -268,7 +274,7 @@ export type CheckoutMode = 'sale' | 'layaway';
 
           <ul class="rows" data-testid="checkout-rows">
             @for (d of drafts(); track d.id; let i = $index) {
-              <li class="row">
+              <li class="row" [attr.data-row]="d.id">
                 <div class="row__head">
                   <strong>{{ methodName(d) }}</strong>
                   <p-button
@@ -312,7 +318,7 @@ export type CheckoutMode = 'sale' | 'layaway';
                         autocomplete="off"
                         aria-required="true"
                         [attr.aria-describedby]="'pay-ref-hint-' + i"
-                        [maxLength]="refMax"
+                        data-reference
                         [ngModel]="d.reference"
                         (ngModelChange)="setReference(i, $event)"
                         [ngModelOptions]="{ standalone: true }"
@@ -326,16 +332,28 @@ export type CheckoutMode = 'sale' | 'layaway';
                 </div>
                 @if (d.kind === 'CASH') {
                   <div class="bills" [attr.data-testid]="'checkout-bills-' + i">
-                    <p-button
-                      type="button"
-                      size="small"
-                      severity="secondary"
-                      [outlined]="true"
-                      [pt]="{ root: { 'aria-pressed': isExact(i) } }"
-                      [label]="'pos.checkout.exact' | transloco"
-                      [attr.data-testid]="'checkout-exact-' + i"
-                      (onClick)="setAmount(i, exactFor(i))"
-                    />
+                    @if (!layaway()) {
+                      <p-button
+                        type="button"
+                        size="small"
+                        severity="secondary"
+                        [outlined]="true"
+                        [pt]="{ root: { 'aria-pressed': isExact(i) } }"
+                        [label]="'pos.checkout.exact' | transloco"
+                        [attr.data-testid]="'checkout-exact-' + i"
+                        (onClick)="setAmount(i, exactFor(i))"
+                      />
+                    } @else if (minimumDeposit(); as min) {
+                      <p-button
+                        type="button"
+                        size="small"
+                        severity="secondary"
+                        [outlined]="true"
+                        [label]="'pos.layaway.useMinimum' | transloco: { minimum: (min | money) }"
+                        [attr.data-testid]="'checkout-minimum-' + i"
+                        (onClick)="setAmount(i, min)"
+                      />
+                    }
                     @for (b of bills(); track b.value) {
                       <p-button
                         type="button"
@@ -376,6 +394,7 @@ export type CheckoutMode = 'sale' | 'layaway';
                           pInputText
                           [id]="'pay-last4-' + i"
                           autocomplete="off"
+                          data-last4
                           inputmode="numeric"
                           maxlength="4"
                           [ngModel]="d.last4 ?? ''"
@@ -731,7 +750,6 @@ export class CheckoutDialogComponent {
 
   protected readonly breakpoints = DIALOG_BREAKPOINTS;
   protected readonly max = MAX_PAYMENTS;
-  protected readonly refMax = MAX_REFERENCE;
 
   protected readonly methods = signal<PosPaymentMethod[]>([]);
   protected readonly denominations = signal<PosDenomination[]>([]);
@@ -1024,7 +1042,41 @@ export class CheckoutDialogComponent {
       }
     } else this.addRow(m);
     this.error.set(null);
-    this.focusAmount(this.drafts().length - 1);
+    this.focusRow(this.drafts().length - 1);
+  }
+
+  /** What is left to type in a payment: its reference when the amount is already the suggested one. */
+  private focusRow(i: number): void {
+    const d = this.drafts()[i];
+    if (d?.amount && d.kind !== 'CASH' && this.needsReference(d))
+      this.focusField('[data-reference]', d.id);
+    else this.focusAmount(i);
+  }
+
+  private focusField(field: string, row: string): void {
+    if (!hasFinePointer()) return;
+    afterNextRender(
+      () =>
+        this.form()
+          ?.nativeElement.querySelector<HTMLElement>(`[data-row="${row}"] ${field}`)
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** Enter in a field with the charge still blocked goes to what blocks it, instead of doing nothing. */
+  protected onEnter(e: Event): void {
+    const issue = this.issue();
+    if (!issue || !(e.target as HTMLElement).matches('input:not([type="checkbox"])')) return;
+    e.preventDefault();
+    const drafts = this.drafts();
+    const wrong = drafts.findIndex((d, i) => validateRows([d]) !== null || this.panRow(i));
+    const d = drafts[wrong];
+    if (!d) this.focusAmount(drafts.length - 1);
+    else if (!d.amount) this.focusAmount(wrong);
+    else if (this.panRow(wrong) || validateRows([d]) === 'reference')
+      this.focusField('[data-reference]', d.id);
+    else this.focusField('[data-last4]', d.id);
   }
 
   protected setMode(mode: CheckoutMode): void {

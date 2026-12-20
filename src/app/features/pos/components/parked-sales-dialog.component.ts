@@ -45,7 +45,8 @@ function contentsOf(s: Sale): ParkedContents {
 
 /**
  * POS-02: the parked sales of this register, newest first, whoever parked them. Resuming one puts it on screen; it is
- * only offered when no sale is in progress (park or discard the current one first).
+ * parks the one in progress, so swapping two customers is one step. Not while a split has bills to charge: the next one
+ * would come up instead.
  */
 @Component({
   selector: 'app-parked-sales-dialog',
@@ -61,9 +62,9 @@ function contentsOf(s: Sale): ParkedContents {
       [breakpoints]="breakpoints"
       data-testid="parked-dialog"
     >
-      @if (busySale()) {
+      @if (busySale() && rows().length) {
         <p-message severity="info" data-testid="parked-busy">
-          {{ 'pos.parked.busy' | transloco }}
+          {{ (blocked() ? 'pos.parked.busy' : 'pos.parked.swap') | transloco }}
         </p-message>
       }
       @if (error(); as e) {
@@ -105,7 +106,7 @@ function contentsOf(s: Sale): ParkedContents {
                 icon="pi pi-play"
                 size="small"
                 [label]="'pos.parked.resume' | transloco"
-                [disabled]="busySale() || resuming() !== null"
+                [disabled]="blocked() || resuming() !== null"
                 [loading]="resuming() === r.id"
                 [attr.data-testid]="'parked-resume'"
                 (onClick)="resume(r)"
@@ -166,7 +167,8 @@ export class ParkedSalesDialogComponent {
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly resuming = signal<string | null>(null);
-  protected readonly busySale = computed(() => !!this.store.sale());
+  protected readonly busySale = computed(() => this.store.lines().length > 0);
+  protected readonly blocked = computed(() => !!this.store.sale() && this.store.splitPending());
 
   /** How many sales wait on this register; null until it is known. */
   readonly count = signal<number | null>(null);
@@ -225,10 +227,10 @@ export class ParkedSalesDialogComponent {
   }
 
   protected async resume(r: SaleSummary): Promise<void> {
-    if (this.busySale() || this.resuming()) return;
+    if (this.blocked() || this.resuming()) return;
     this.resuming.set(r.id);
     try {
-      const ok = await this.store.resume(r.id);
+      const ok = await this.store.swap(r.id);
       if (this.destroyed) return;
       if (ok) this.visible.set(false);
       else await this.load(); // it may have been resumed elsewhere or discarded

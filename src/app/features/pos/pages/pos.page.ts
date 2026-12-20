@@ -44,7 +44,7 @@ import { CustomerDialogComponent } from '../components/customer-dialog.component
 import { DiscountDialogComponent } from '../components/discount-dialog.component';
 import { LayawayCancelDialogComponent } from '../components/layaway-cancel-dialog.component';
 import { LayawayAction, LayawaysDialogComponent } from '../components/layaways-dialog.component';
-import { LineEditDialogComponent } from '../components/line-edit-dialog.component';
+import { LineEditDialogComponent, quantityProblem } from '../components/line-edit-dialog.component';
 import { ParkDialogComponent } from '../components/park-dialog.component';
 import { ParkedSalesDialogComponent } from '../components/parked-sales-dialog.component';
 import { ProductSearchComponent } from '../components/product-search.component';
@@ -55,9 +55,9 @@ import { WeightDialogComponent } from '../components/weight-dialog.component';
 import { ModifierChoice, ModifiersDialogComponent } from '../components/modifiers-dialog.component';
 import { hasFinePointer } from '../components/list-keys';
 import { PosVariant } from '../data/models';
-import { readRegisterName } from '../data/register-name';
+import { readRegisterName, writeRegisterName } from '../data/register-name';
 import { readPrintFlag } from '../data/print-flag';
-import { PosStore, ScanResult, canRestoreLine } from '../state/pos.store';
+import { PendingCustomer, PosStore, ScanResult, canRestoreLine } from '../state/pos.store';
 import { playScanError, readScanSound, writeScanSound } from '../data/scan-sound';
 import { ScannerMode, ScannerService } from '../state/scanner.service';
 
@@ -71,7 +71,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
  * payment on one (the payment that reaches the balance completes it) or cancels it with a refund. Paying or cancelling
  * a layaway leaves the sale on screen alone.
  *
- * Shortcuts (listed for the cashier in `ShortcutsDialogComponent`, `?`): F2 search, F4 customer, F8 document discount, F9 / F12 pay, +/- quantity of the selected line, Esc closes dialogs.
+ * Shortcuts: `onKey`, listed for the cashier in `ShortcutsDialogComponent` (`?`).
  */
 @Component({
   selector: 'app-pos-page',
@@ -253,7 +253,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
         [class.has-notice]="notFound() !== null || !!notAdded()"
       >
         <section class="catalog" [attr.aria-label]="'pos.tabs.products' | transloco">
-          <app-product-search #search (pick)="onPick($event)" />
+          <app-product-search #search (pick)="onPick($event)" (code)="onTypedCode($event)" />
         </section>
         <section class="cart" [attr.aria-label]="'pos.tabs.cart' | transloco">
           <div class="sale-actions" role="group" [attr.aria-label]="'pos.saleActions' | transloco">
@@ -402,9 +402,10 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
     </p-toast>
 
     <app-customer-dialog
-      [(visible)]="customerOpen"
+      [visible]="customerOpen()"
+      (visibleChange)="onCustomerVisible($event)"
       [removable]="store.hasCustomer()"
-      (chosen)="store.setCustomer($event)"
+      (chosen)="onCustomer($event)"
     />
     <app-line-edit-dialog [(visible)]="lineOpen" [line]="activeLine()" />
     <app-discount-dialog [(visible)]="discountOpen" [line]="discountLine()" />
@@ -801,6 +802,8 @@ export class PosPage implements OnInit, OnDestroy {
   private readonly confirming = signal(false);
   /** F12 pressed while a product was still being added: the checkout opens once the total is final. */
   private readonly payWanted = signal(false);
+  /** The customer finder was opened from the checkout: choosing one goes back to it. */
+  private payAfterCustomer = false;
   private errorBeforePay: unknown = null;
   /** The next sale being started by a scan over the receipt: later scans wait for it. */
   private advancing: Promise<void> | null = null;
@@ -987,6 +990,25 @@ export class PosPage implements OnInit, OnDestroy {
     this.scanner.start();
     await this.cash.refresh();
     if (this.cash.hasOpenSession()) await this.store.restore();
+    void this.findRegisterName();
+  }
+
+  /** A browser that has shown no receipt of its register yet takes the name from the last sale of that register. */
+  private async findRegisterName(): Promise<void> {
+    const id = this.cash.registerId();
+    if (!id || readRegisterName(id)) return;
+    try {
+      const page = await firstValueFrom(
+        this.sales.search({ status: 'COMPLETED', register_id: id, limit: 1 }),
+      );
+      const name =
+        page.data[0] && (await firstValueFrom(this.sales.receipt(page.data[0].id))).register_name;
+      if (!name || this.registerName()) return;
+      writeRegisterName(id, name);
+      this.registerName.set(name);
+    } catch {
+      /* only the cashier is shown, as before */
+    }
   }
 
   ngOnDestroy(): void {
@@ -1041,6 +1063,15 @@ export class PosPage implements OnInit, OnDestroy {
     }
     if (this.advancing) await this.advancing;
     this.onScanResult(await this.store.addCode(code));
+  }
+
+  /** A code typed by hand takes the way of a scanned one. It stays in the box when it is unknown, to correct a digit. */
+  protected async onTypedCode(code: string): Promise<void> {
+    const r = await this.store.addCode(code);
+    this.onScanResult(r);
+    if (r.kind !== 'notFound') this.search()?.clear();
+    if (r.kind === 'ambiguous') this.search()?.searchFor(code);
+    this.toSearch();
   }
 
   /**
@@ -1248,9 +1279,20 @@ export class PosPage implements OnInit, OnDestroy {
     this.showCart();
   }
 
-  /** A layaway needs a customer: the finder opens; the cashier pays again once one is chosen. */
+  protected onCustomerVisible(open: boolean): void {
+    this.customerOpen.set(open);
+    if (!open) this.payAfterCustomer = false;
+  }
+
+  protected onCustomer(c: PendingCustomer | null): void {
+    void this.store.setCustomer(c);
+    if (c && this.payAfterCustomer) this.pay(); // once the customer is on the sale
+  }
+
+  /** A layaway needs a customer: the finder opens, and the checkout again once one is chosen. */
   protected chooseCustomerFromCheckout(): void {
     this.checkoutOpen.set(false);
+    this.payAfterCustomer = true;
     this.customerOpen.set(true);
   }
 
@@ -1343,12 +1385,15 @@ export class PosPage implements OnInit, OnDestroy {
     });
   }
 
+  /** The next customer; or the next bill of a split, whose button says it is charged: its checkout opens. */
   protected async newSale(): Promise<void> {
+    const split = this.store.splitInfo();
     this.receiptOpen.set(false);
     this.search()?.clear();
     this.tab.set('catalog');
     await this.store.newSale();
-    this.toSearch();
+    if (split && split.part < split.total && this.store.splitInfo()) this.pay();
+    else this.toSearch();
   }
 
   protected async discard(): Promise<void> {
@@ -1372,8 +1417,14 @@ export class PosPage implements OnInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   protected onKey(e: KeyboardEvent): void {
-    if (!this.cash.hasOpenSession() || this.dialogOpen() || e.ctrlKey || e.altKey || e.metaKey)
+    if (!this.cash.hasOpenSession() || this.dialogOpen() || e.ctrlKey || e.metaKey) return;
+    if (e.altKey) {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      this.store.moveSelection(e.key === 'ArrowUp' ? -1 : 1);
+      this.cart()?.reveal();
       return;
+    }
     switch (e.key) {
       case 'F2':
         e.preventDefault();
@@ -1386,6 +1437,40 @@ export class PosPage implements OnInit, OnDestroy {
         e.preventDefault();
         this.customerOpen.set(true);
         return;
+      case 'F6':
+        e.preventDefault();
+        if (this.canPark()) this.parkOpen.set(true);
+        return;
+      case 'F7':
+        e.preventDefault();
+        this.parkedOpen.set(true);
+        return;
+      case 'Delete': {
+        if (isTyping(e.target) && (!this.search()?.idle() || this.search()?.typed())) return;
+        const line = this.store.selectedLine();
+        if (!line || e.repeat || this.store.busy()) return;
+        e.preventDefault();
+        void this.onRemove(line);
+        return;
+      }
+      case '*': {
+        // `12*` sets twelve; `*` alone opens the editor of the line.
+        const line = this.store.selectedLine();
+        const typed = this.search()?.typed() ?? '';
+        const inSearch = this.search()?.focused() ?? false;
+        if (!line || (isTyping(e.target) && !inSearch)) return;
+        if (typed && quantityProblem(typed, line.sell_by)) return;
+        e.preventDefault();
+        this.scanner.shortcut(() => {
+          if (this.dialogOpen()) return;
+          if (!typed) this.openLine(line);
+          else {
+            this.search()?.clear();
+            void this.store.setQuantity(line, typed);
+          }
+        });
+        return;
+      }
       case 'F8':
         e.preventDefault();
         this.openDocDiscount();

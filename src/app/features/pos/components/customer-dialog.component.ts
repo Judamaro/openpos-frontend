@@ -3,6 +3,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -11,14 +13,17 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
   viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
+  AbstractControl,
   FormControl,
   FormGroup,
   FormsModule,
   ReactiveFormsModule,
+  ValidationErrors,
   Validators,
 } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -29,6 +34,7 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import {
   catchError,
+  combineLatest,
   debounceTime,
   distinctUntilChanged,
   firstValueFrom,
@@ -90,6 +96,20 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
             />
             @if (loading()) {
               <p class="muted">{{ 'common.loading' | transloco }}</p>
+            } @else if (failed()) {
+              <div class="failed" role="alert" data-testid="customer-failed">
+                <span>{{ 'pos.customer.failed' | transloco }}</span>
+                <p-button
+                  type="button"
+                  icon="pi pi-refresh"
+                  size="small"
+                  severity="secondary"
+                  [outlined]="true"
+                  [label]="'pos.search.retry' | transloco"
+                  data-testid="customer-retry"
+                  (onClick)="attempt.update(next)"
+                />
+              </div>
             } @else if (query().trim().length >= 2 && results().length === 0) {
               <p class="muted" data-testid="customer-none">{{ 'pos.customer.none' | transloco }}</p>
             }
@@ -164,6 +184,7 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
           <div class="form-field">
             <label for="cu-name">{{ 'pos.customer.fullName' | transloco }} *</label>
             <input
+              #name
               pInputText
               id="cu-name"
               formControlName="full_name"
@@ -213,7 +234,7 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
               severity="secondary"
               [outlined]="true"
               [label]="'common.cancel' | transloco"
-              (onClick)="creating.set(false)"
+              (onClick)="backToSearch()"
             />
             <p-button
               type="submit"
@@ -231,6 +252,13 @@ import { PendingCustomer, asCustomer } from '../state/pos.store';
       color: var(--p-text-muted-color);
       margin: 0;
       font-size: 0.85rem;
+    }
+    .failed {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
     }
     .results {
       list-style: none;
@@ -285,6 +313,9 @@ export class CustomerDialogComponent {
   /** The customer picked, or null to take the current one off the sale. */
   readonly chosen = output<PendingCustomer | null>();
 
+  private readonly injector = inject(Injector);
+  private readonly box = viewChild<ElementRef<HTMLInputElement>>('box');
+  private readonly name = viewChild<ElementRef<HTMLInputElement>>('name');
   private readonly rows = viewChildren<ElementRef<HTMLButtonElement>>('row');
   /** What the results on screen were searched with. */
   private searchedFor = '';
@@ -294,6 +325,10 @@ export class CustomerDialogComponent {
   protected readonly query = signal('');
   protected readonly results = signal<CustomerSearchResult[]>([]);
   protected readonly loading = signal(false);
+  /** The search could not be done: never shown as "no customers", it would invite to create one twice. */
+  protected readonly failed = signal(false);
+  protected readonly attempt = signal(0);
+  protected readonly next = (n: number) => n + 1;
   protected readonly creating = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -307,25 +342,45 @@ export class CustomerDialogComponent {
       nonNullable: true,
       validators: [Validators.required, Validators.maxLength(200)],
     }),
-    document_type: new FormControl<string | null>(null),
-    document_number: new FormControl('', { nonNullable: true }),
+    // One without the other would be dropped or refused.
+    document_type: new FormControl<string | null>(null, {
+      validators: [neededBy('document_number')],
+    }),
+    document_number: new FormControl('', {
+      nonNullable: true,
+      validators: [neededBy('document_type')],
+    }),
     phone: new FormControl('', { nonNullable: true }),
     email: new FormControl('', { nonNullable: true, validators: [Validators.email] }),
   });
 
   constructor() {
-    toObservable(this.query)
+    const { document_type, document_number } = this.form.controls;
+    document_type.valueChanges
+      .pipe(distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe(() => document_number.updateValueAndValidity());
+    document_number.valueChanges
+      .pipe(distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe(() => document_type.updateValueAndValidity());
+
+    combineLatest([toObservable(this.query), toObservable(this.attempt)])
       .pipe(
         debounceTime(250),
-        distinctUntilChanged(),
-        switchMap((q) => {
+        distinctUntilChanged(([q1, n1], [q2, n2]) => q1 === q2 && n1 === n2),
+        switchMap(([q]) => {
           const term = q.trim();
+          this.failed.set(false);
           if (term.length < 2 || !this.canSearch()) {
             this.results.set([]);
             return of(null);
           }
           this.loading.set(true);
-          return this.api.search(term).pipe(catchError(() => of([] as CustomerSearchResult[])));
+          return this.api.search(term).pipe(
+            catchError(() => {
+              this.failed.set(true);
+              return of([] as CustomerSearchResult[]);
+            }),
+          );
         }),
         takeUntilDestroyed(),
       )
@@ -384,6 +439,13 @@ export class CustomerDialogComponent {
     this.error.set(null);
     this.duplicateId.set(null);
     this.creating.set(true);
+    // The button that had the focus is gone.
+    afterNextRender(() => this.name()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected backToSearch(): void {
+    this.creating.set(false);
+    afterNextRender(() => this.box()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected useExisting(id: string): void {
@@ -395,7 +457,7 @@ export class CustomerDialogComponent {
     this.form.markAllAsTouched();
     if (this.form.invalid) return;
     const v = this.form.getRawValue();
-    const type = v.document_type && v.document_number.trim() ? v.document_type : null;
+    const type = v.document_type;
     this.saving.set(true);
     this.error.set(null);
     this.duplicateId.set(null);
@@ -424,4 +486,12 @@ export class CustomerDialogComponent {
       this.saving.set(false);
     }
   }
+}
+
+/** Required once the other control of the pair has a value. */
+function neededBy(other: string) {
+  return (c: AbstractControl): ValidationErrors | null => {
+    const filled = (x: AbstractControl | null | undefined) => !!String(x?.value ?? '').trim();
+    return filled(c.parent?.get(other)) && !filled(c) ? { required: true } : null;
+  };
 }

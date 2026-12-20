@@ -138,7 +138,7 @@ export function stepQuantity(
                         (onClick)="step(l, 1)"
                       />
                     } @else {
-                      <span class="muted">{{ l.uom }}</span>
+                      <span class="muted uom">{{ l.uom }}</span>
                     }
                   </div>
                   <span class="spacer"></span>
@@ -264,6 +264,9 @@ export function stepQuantity(
       gap: 0.5rem;
       min-height: 0;
       height: 100%;
+    }
+    .uom {
+      margin-left: 0.3em;
     }
     .customer {
       font: inherit;

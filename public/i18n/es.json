@@ -1754,16 +1754,17 @@
       "cart": "Carrito"
     },
     "search": {
-      "placeholder": "Buscar producto por nombre o SKU",
+      "placeholder": "Nombre, SKU o código de barras",
       "category": "Categoría",
-      "none": "Sin resultados.",
+      "none": "No hay productos con «{{term}}».",
       "hint": "Escribe para buscar o escanea un código de barras.",
       "showMore": "Mostrar más ({{count}} restantes)",
       "emptyCatalog": "No hay productos activos para vender.",
       "emptyCategory": "No hay productos en esta categoría.",
       "failed": "No se pudo buscar. Revisa la conexión y vuelve a intentarlo.",
       "catalogFailed": "No se pudo cargar el catálogo. Puedes escanear o buscar mientras tanto.",
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "asCode": "Buscar como código de barras"
     },
     "customer": {
       "final": "Consumidor final",
@@ -1778,7 +1779,8 @@
       "phone": "Teléfono",
       "email": "Correo",
       "create": "Crear y usar",
-      "remove": "Quitar cliente"
+      "remove": "Quitar cliente",
+      "failed": "No se pudo buscar. Revisa la conexión y vuelve a intentarlo."
     },
     "cart": {
       "empty": "El carrito está vacío. Escanea o busca un producto.",
@@ -1898,11 +1900,12 @@
       "empty": "No hay ventas aparcadas en esta caja.",
       "noLabel": "Sin etiqueta",
       "resume": "Retomar",
-      "busy": "Aparca o descarta la venta en curso para retomar otra.",
+      "busy": "Termina las cuentas de la división para retomar otra venta.",
       "openCount": "Aparcadas ({{count}})",
       "one": "{{name}}",
       "andOne": "{{name}} y 1 producto más",
-      "andMore": "{{name}} y {{count}} productos más"
+      "andMore": "{{name}} y {{count}} productos más",
+      "swap": "Al retomar otra, la venta en curso queda aparcada."
     },
     "split": {
       "open": "Dividir",
@@ -1990,7 +1993,13 @@
       "discount": "Descuento de la venta",
       "pay": "Cobrar",
       "close": "Cerrar la ventana abierta",
-      "help": "Ver estos atajos"
+      "help": "Ver estos atajos",
+      "setQuantity": "Poner esa cantidad en la línea (sin número, abre la línea)",
+      "lines": "Elegir otra línea del carrito",
+      "remove": "Quitar la línea seleccionada",
+      "park": "Aparcar la venta",
+      "parked": "Ver las ventas aparcadas",
+      "deleteKey": "Supr"
     },
     "stock": {
       "none": "Sin existencias",

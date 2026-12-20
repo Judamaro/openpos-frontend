@@ -5,7 +5,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { ApiError } from '@core/api/problem';
 import { PosVariant } from '../data/models';
 import { PosApi } from '../data/pos.api';
-import { ProductSearchComponent } from './product-search.component';
+import { ProductSearchComponent, looksLikeCode } from './product-search.component';
 
 const v = (id: string) => ({ id, sku: id, display_name: id, category_id: null }) as PosVariant;
 
@@ -18,6 +18,13 @@ interface View {
   retry: () => void;
   onEnter: (e: Event) => void;
 }
+
+describe('looksLikeCode', () => {
+  it('tells a barcode or SKU typed by hand from a name or a quantity', () => {
+    expect(['7702001000015', 'SKU-001', 'A1.2'].every(looksLikeCode)).toBe(true);
+    expect(['leche', '12', 'leche 1 L', ''].some(looksLikeCode)).toBe(false);
+  });
+});
 
 describe('ProductSearchComponent catalog', () => {
   let loads: Subject<PosVariant[]>[];

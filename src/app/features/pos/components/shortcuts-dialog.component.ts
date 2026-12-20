@@ -12,7 +12,12 @@ const SHORTCUTS: readonly { keys: readonly string[]; text: string }[] = [
   { keys: ['Enter'], text: 'add' },
   { keys: ['↑', '↓', '←', '→'], text: 'arrows' },
   { keys: ['+', '-'], text: 'quantity' },
+  { keys: ['12', '*'], text: 'setQuantity' },
+  { keys: ['Alt + ↑', 'Alt + ↓'], text: 'lines' },
+  { keys: ['Delete'], text: 'remove' },
   { keys: ['F4'], text: 'customer' },
+  { keys: ['F6'], text: 'park' },
+  { keys: ['F7'], text: 'parked' },
   { keys: ['F8'], text: 'discount' },
   { keys: ['F12', 'F9'], text: 'pay' },
   { keys: ['Esc'], text: 'close' },
@@ -39,7 +44,7 @@ const SHORTCUTS: readonly { keys: readonly string[]; text: string }[] = [
           <div>
             <dt>
               @for (k of s.keys; track k) {
-                <kbd>{{ k }}</kbd>
+                <kbd>{{ k === 'Delete' ? ('pos.shortcuts.deleteKey' | transloco) : k }}</kbd>
               }
             </dt>
             <dd>{{ 'pos.shortcuts.' + s.text | transloco }}</dd>

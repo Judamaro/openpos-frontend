@@ -112,7 +112,20 @@ const BROWSE_PAGE = 60;
         />
       </div>
     } @else if (visible().length === 0) {
-      <p class="hint" data-testid="pos-search-empty">{{ emptyKey() | transloco }}</p>
+      <div class="hint" data-testid="pos-search-empty">
+        <p>{{ emptyKey() | transloco: { term: query().trim() } }}</p>
+        @if (searched() && isCode()) {
+          <p-button
+            type="button"
+            icon="pi pi-barcode"
+            severity="secondary"
+            [outlined]="true"
+            [label]="'pos.search.asCode' | transloco"
+            (onClick)="code.emit(query().trim())"
+            data-testid="pos-search-as-code"
+          />
+        }
+      </div>
     } @else {
       <ul class="grid" data-testid="pos-results">
         @for (v of visible(); track v.id; let i = $index) {
@@ -195,6 +208,10 @@ const BROWSE_PAGE = 60;
       text-align: center;
       padding: 2rem 1rem;
     }
+    /* In the middle of the panel: at its top the messages of the till would cover it. */
+    .hint[role='alert'] {
+      margin-block: auto;
+    }
     .grid {
       list-style: none;
       margin: 0;
@@ -267,6 +284,8 @@ export class ProductSearchComponent implements OnInit {
   private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
 
   readonly pick = output<PosVariant>();
+  /** A code typed by hand (a label the scanner cannot read): names and SKUs do not have it, its barcode may. */
+  readonly code = output<string>();
 
   protected readonly keyboard = hasFinePointer();
   protected readonly query = signal('');
@@ -308,6 +327,7 @@ export class ProductSearchComponent implements OnInit {
       ? this.searchFailed() && 'pos.search.failed'
       : this.catalogFailed() && 'pos.search.catalogFailed',
   );
+  protected readonly isCode = computed(() => looksLikeCode(this.query().trim()));
   protected readonly emptyKey = computed(() =>
     this.searched()
       ? 'pos.search.none'
@@ -429,6 +449,8 @@ export class ProductSearchComponent implements OnInit {
       this.choose(found); // a second Enter does not add it again
     } else if (list.length) {
       afterNextRender(() => this.focusCard(0), { injector: this.injector });
+    } else if (!this.searchFailed() && this.isCode()) {
+      this.code.emit(this.query().trim());
     }
   }
 
@@ -455,6 +477,11 @@ export class ProductSearchComponent implements OnInit {
     else this.focusCard(to);
   }
 
+  focused(): boolean {
+    const el = this.box().nativeElement;
+    return el.ownerDocument.activeElement === el;
+  }
+
   /** The search box has the focus with nothing to keep: empty, or all selected so that typing replaces it. */
   idle(): boolean {
     const el = this.box().nativeElement;
@@ -470,6 +497,11 @@ export class ProductSearchComponent implements OnInit {
     else this.refresh();
   }
 
+  /** What is in the box: a quantity, when `*` follows it. */
+  typed(): string {
+    return this.query().trim();
+  }
+
   focus(): void {
     const el = this.box().nativeElement;
     el.focus();
@@ -479,4 +511,9 @@ export class ProductSearchComponent implements OnInit {
   protected lowStock(v: PosVariant): boolean {
     return Number(v.stock_available ?? 1) <= 0 && !v.allow_negative_stock;
   }
+}
+
+/** One word with digits, long enough to be a barcode: `7702001000015`, not `leche` nor `12`. */
+export function looksLikeCode(text: string): boolean {
+  return /^(?=.*\d)[\w.-]{4,}$/.test(text);
 }

@@ -233,6 +233,14 @@ export class PosStore {
     );
   }
 
+  /** Moves the selection one line up or down, stopping at the ends; with none selected, it starts at the last one. */
+  moveSelection(dir: 1 | -1): void {
+    const lines = this.lines().filter((l) => !l.is_modifier);
+    const at = lines.findIndex((l) => l.id === this.selectedLineId());
+    if (at < 0) return this.selectLast();
+    this.selectedLineId.set(lines[Math.min(lines.length - 1, Math.max(0, at + dir))].id);
+  }
+
   /**
    * Captures the sale on screen when the cashier acts; the returned check fails (with a notice) if another one took its
    * place. A step that asks something first (the modifier picker) captures it when it opens and hands it to the add.
@@ -743,6 +751,15 @@ export class PosStore {
         return false;
       }
     });
+  }
+
+  /** Resumes a parked sale in the place of the one on screen, which is parked; one without products is discarded. */
+  async swap(id: string): Promise<boolean> {
+    if (this.sale()) {
+      const away = this.lines().length ? await this.park(null) : await this.discard();
+      if (!away) return false;
+    }
+    return this.resume(id);
   }
 
   /**

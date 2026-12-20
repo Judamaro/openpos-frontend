@@ -140,6 +140,12 @@ describe('CheckoutDialogComponent', () => {
     expect([CASH, CARD, TRANSFER].map((m) => view.inUse(m))).toEqual([true, true, false]);
   });
 
+  it('sees the whole card number typed as a reference, not its first 12 digits', () => {
+    view.pickMethod(CARD);
+    view.setReference(0, '4111111111111111');
+    expect(view.issueText()).toBe('pos.checkout.issue.pan');
+  });
+
   it('says why it cannot be confirmed', () => {
     view.pickMethod(CARD);
     expect(view.issueText()).toBe('pos.checkout.issue.reference');

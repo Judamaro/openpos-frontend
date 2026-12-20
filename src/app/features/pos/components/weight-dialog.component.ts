@@ -47,8 +47,14 @@ import { quantityProblem } from './line-edit-dialog.component';
             [ngModel]="text()"
             (ngModelChange)="text.set($event)"
             [ngModelOptions]="{ standalone: true }"
+            [attr.aria-invalid]="wrong() ? 'true' : null"
             data-testid="weight-input"
           />
+          @if (wrong()) {
+            <small class="err" role="alert" data-testid="weight-error">{{
+              'pos.cart.qtyError.invalid' | transloco
+            }}</small>
+          }
         </div>
         @if (variant(); as v) {
           <div class="amount">
@@ -75,6 +81,9 @@ import { quantityProblem } from './line-edit-dialog.component';
     </p-dialog>
   `,
   styles: `
+    .err {
+      color: var(--app-danger-text);
+    }
     .amount {
       display: flex;
       justify-content: space-between;
@@ -103,6 +112,8 @@ export class WeightDialogComponent {
   protected readonly breakpoints = DIALOG_BREAKPOINTS;
   protected readonly text = signal('');
   protected readonly valid = computed(() => quantityProblem(this.text(), 'WEIGHT') === null);
+
+  protected readonly wrong = computed(() => !!this.text().trim() && !this.valid());
 
   /** What that weight costs before discounts and extras, as it is typed. */
   protected readonly amount = computed(() => {
