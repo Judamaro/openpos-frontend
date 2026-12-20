@@ -26,6 +26,7 @@ import { SubmitAttempt, isOutcomeUnknown } from '@shared/util/submit-attempt';
 import { fromBig, toBig, toFixedDecimal } from '@shared/util/decimal';
 import { CustomerSearchResult } from '@shared/customers/customer.models';
 import { hasModifiers } from '@shared/catalog/modifiers';
+import { combinedDiscount } from '../data/discount-math';
 import { PosVariant } from '../data/models';
 import { PosApi } from '../data/pos.api';
 
@@ -526,8 +527,22 @@ export class PosStore {
     return formatMoney(value, sale.currency, this.business.minorUnits(), this.business.locale());
   }
 
-  private discountText(d: DiscountRequest, sale: Sale): string {
-    return d.type === 'PERCENT' ? `${Number(d.value)} %` : this.money(d.value, sale);
+  /** For the supervisor; with another discount already there, also what they add up to, which is what needs them. */
+  private discountText(d: DiscountRequest, sale: Sale, line: SaleLine | null): string {
+    const text = d.type === 'PERCENT' ? `${Number(d.value)} %` : this.money(d.value, sale);
+    const both = combinedDiscount(
+      sale,
+      line,
+      d.type,
+      toBig(d.value),
+      this.business.minorUnits(),
+      null,
+    );
+    if (!both) return text;
+    const percent = new Intl.NumberFormat(this.business.locale(), {
+      maximumFractionDigits: 2,
+    }).format(both.percent);
+    return this.i18n.translate('override.detail.combined', { discount: text, percent });
   }
 
   /** Sets the quantity (decimal string, 3 places on the wire); a quantity of 0 or less removes the line. */
@@ -617,7 +632,7 @@ export class PosStore {
               detail: this.i18n.translate('override.detail.lineDiscount', {
                 name: line.name,
                 gross: this.money(line.gross_amount, s),
-                discount: this.discountText(body, s),
+                discount: this.discountText(body, s, line),
               }),
             },
           ),
@@ -644,7 +659,7 @@ export class PosStore {
               context: { sale_id: s.id },
               detail: this.i18n.translate('override.detail.saleDiscount', {
                 subtotal: this.money(grossTotal(s, s.prices_include_tax), s),
-                discount: this.discountText(body, s),
+                discount: this.discountText(body, s, null),
               }),
             },
           ),

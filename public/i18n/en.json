@@ -337,7 +337,8 @@
     "detail": {
       "price": "{{name}}: from {{from}} to {{to}}",
       "lineDiscount": "{{name}} ({{gross}}): {{discount}} discount",
-      "saleDiscount": "Sale of {{subtotal}}: {{discount}} discount"
+      "saleDiscount": "Sale of {{subtotal}}: {{discount}} discount",
+      "combined": "{{discount}} ({{percent}}% in total with the one it already had)"
     },
     "actions": {
       "catalog_prices_update": "Change catalog prices",
@@ -1718,7 +1719,7 @@
     "discard": "Discard",
     "discardConfirm": "All the products in the sale ({{total}}) will be lost. This cannot be undone.",
     "pay": "Pay",
-    "versionConflict": "The sale changed on another device",
+    "versionConflict": "The sale changed and was loaded again: review it",
     "screenChanged": "The sale on screen changed before the action was applied. Check it and try again.",
     "error": "The action could not be completed",
     "noTerminal": {
@@ -1790,11 +1791,11 @@
       "increase": "Increase quantity",
       "edit": "Edit line",
       "discount": "Line discount",
-      "docDiscount": "Discount: -{{amount}}",
-      "docDiscountBtn": "Discount",
+      "docDiscount": "Sale discount: -{{amount}}",
+      "docDiscountBtn": "Sale discount",
       "unitPrice": "Unit price",
       "needsSupervisor": "Needs supervisor authorization",
-      "note": "Note",
+      "note": "Note (printed on the ticket)",
       "qtyError": {
         "invalid": "Invalid quantity (max 99,999, up to 3 decimals).",
         "integer": "This product is sold in whole units."
@@ -1803,7 +1804,9 @@
       "removed": "{{name}} removed",
       "undo": "Undo",
       "announce": "{{name}}: {{quantity}}. Total {{total}}",
-      "priceNotAuthorized": "The changes were not saved: the new price was not authorized. Ask for authorization again or keep the previous price."
+      "priceNotAuthorized": "The changes were not saved: the new price was not authorized. Ask for authorization again or keep the previous price.",
+      "lineDiscountBtn": "Discount",
+      "noteShown": "Note: {{note}}"
     },
     "totals": {
       "subtotal": "Subtotal",
@@ -1828,7 +1831,9 @@
       "needPercent": "Enter the discount percentage.",
       "needAmount": "Enter the discount amount.",
       "percentTooHigh": "The percentage cannot be above 100.",
-      "needReason": "Choose a reason to apply the discount."
+      "needReason": "Choose a reason to apply the discount.",
+      "combined": "Added to the discount already there, it comes to {{percent}}%.",
+      "combinedOver": "Added to the discount already there, it comes to {{percent}}% and your limit is {{max}}%: authorization will be requested."
     },
     "weight": {
       "label": "Quantity",
@@ -1873,7 +1878,9 @@
         "unlikelyChange": "Confirm the change to continue.",
         "customer": "Choose a customer for the layaway.",
         "method": "Store credit is not accepted here: choose another method."
-      }
+      },
+      "unresolved": "We do not know whether the charge was recorded. Confirm again with the same payments: it will not be charged twice.",
+      "changed": "The sale changed and was loaded again. Check the total and confirm again."
     },
     "receipt": {
       "title": "Sale completed",
@@ -1910,10 +1917,10 @@
     "split": {
       "open": "Split",
       "title": "Split bill",
-      "parts": "Parts",
-      "fewer": "Fewer parts",
-      "more": "More parts",
-      "even": "Split evenly",
+      "parts": "Bills",
+      "fewer": "Fewer bills",
+      "more": "More bills",
+      "even": "Share units evenly",
       "line": "Product",
       "part": "Bill {{n}}",
       "assigned": "assigned {{assigned}}",
@@ -1924,7 +1931,8 @@
       "changed": "The sale changed while you were splitting it: it was divided again with its current lines.",
       "progress": "Bill {{part}} of {{total}}",
       "stalled": "The next bill of the split could not be loaded. The bills are still pending.",
-      "retry": "Retry pending bills"
+      "retry": "Retry pending bills",
+      "total": "Total per bill"
     },
     "layaway": {
       "mode": "Checkout type",
@@ -1942,7 +1950,7 @@
       "fullyPaid": "The payments cover the whole sale: charge it as a normal sale.",
       "confirm": "Start layaway with this deposit",
       "depositTooLow": "The deposit is below the layaway minimum ({{minimum}}).",
-      "unresolved": "It is not known whether the previous payment was recorded: confirm again with the same payments (it will not be charged twice).",
+      "unresolved": "We do not know whether the payment was recorded. Confirm again with the same payments: it will not be charged twice.",
       "useMinimum": "Deposit {{minimum}}"
     },
     "layaways": {
@@ -1990,7 +1998,7 @@
       "arrows": "Move through the products",
       "quantity": "Change the quantity of the selected line",
       "customer": "Choose the customer",
-      "discount": "Discount the sale",
+      "discount": "Sale discount",
       "pay": "Pay",
       "close": "Close the open window",
       "help": "Show these shortcuts",

@@ -868,7 +868,10 @@ export class PosPage implements OnInit, OnDestroy {
           item('park', 'pos.park.open', 'pi-pause', () => this.parkOpen.set(true), !this.canPark()),
           {
             ...item('parked', 'pos.parked.open', 'pi-list', () => this.parkedOpen.set(true)),
-            label: this.parkedLabel(),
+            // Next to "Dejar en espera": the short name of the header would read like the same action.
+            label:
+              t('pos.parked.title') +
+              (this.parkedSales().count() ? ` (${this.parkedSales().count()})` : ''),
           },
           item('layaways', 'pos.layaways.open', 'pi-bookmark', () => this.layawaysOpen.set(true)),
         );

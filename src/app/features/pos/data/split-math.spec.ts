@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { SaleLine } from '@shared/sales/sale.models';
-import { equalSplit, splitIssues, toSplitRequest, wholeLineSplit } from './split-math';
+import {
+  SplitGrid,
+  equalSplit,
+  splitIssues,
+  splitTotals,
+  toSplitRequest,
+  wholeLineSplit,
+} from './split-math';
 
 const line = (id: string, quantity: string, sellBy: 'UNIT' | 'WEIGHT' = 'UNIT', mod = false) =>
   ({ id, quantity, sell_by: sellBy, is_modifier: mod }) as SaleLine;
@@ -22,6 +29,16 @@ describe('split math', () => {
   it('splits weights to 3 decimals with the residue on the last part', () => {
     const g = equalSplit([line('w', '1.000', 'WEIGHT')], 3);
     expect(g).toEqual([{ w: '0.333' }, { w: '0.333' }, { w: '0.334' }]);
+  });
+
+  it('gives the total of each part, with the extras of its lines', () => {
+    const lines = [
+      { ...line('a', '3.000'), total: '30000.0000' },
+      { ...line('m', '3.000', 'UNIT', true), parent_line_id: 'a', total: '3000.0000' },
+      { ...line('w', '1.000', 'WEIGHT'), total: '3200.0000' },
+    ];
+    const grid: SplitGrid = [{ a: '2', w: '0.5' }, { a: '1', w: '0,5' }, { a: 'x' }];
+    expect(splitTotals(lines, grid, 0).map(Number)).toEqual([23600, 12600, 0]);
   });
 
   it('ignores modifier sub-lines', () => {

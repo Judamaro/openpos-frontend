@@ -1270,6 +1270,14 @@ export class CheckoutDialogComponent {
   private describe(e: unknown): string {
     this.shortages.set([]);
     this.serverMinimum.set(null);
+    // No answer: charged or not, confirming again is the way to know, and it is the same payment for the server.
+    if (isOutcomeUnknown(e))
+      return this.i18n.translate(
+        this.layaway() || this.installment() ? 'pos.layaway.unresolved' : 'pos.checkout.unresolved',
+      );
+    // Read again by then: the total on screen is the current one.
+    if (isVersionConflict(e) && !this.installment())
+      return this.i18n.translate('pos.checkout.changed');
     if (isApiError(e)) {
       if (e.code === 'INSUFFICIENT_STOCK') this.shortages.set(this.shortagesOf(e));
       if (e.code === 'DEPOSIT_TOO_LOW') {

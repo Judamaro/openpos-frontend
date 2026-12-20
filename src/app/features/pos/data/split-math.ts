@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import Big from 'big.js';
 import { SaleLine, SplitSaleRequest } from '@shared/sales/sale.models';
-import { QTY_DECIMALS, fromBig, parseDecimal } from '@shared/util/decimal';
+import { QTY_DECIMALS, fromBig, parseDecimal, toBig } from '@shared/util/decimal';
 
 /** Backend limits of a split (`Sale.MinSplitParts`, `MaxSplitParts`). */
 export const SPLIT_PARTS = { min: 2, max: 10 } as const;
@@ -93,6 +93,32 @@ export function splitIssues(lines: readonly SaleLine[], grid: SplitGrid): SplitI
     if (!any) issues.push({ kind: 'part', part, code: 'empty' });
   });
   return issues;
+}
+
+/** The total of a line with its modifier sub-lines, which follow it. */
+export function lineWithExtras(lines: readonly SaleLine[], line: SaleLine): Big {
+  return lines
+    .filter((l) => l.id === line.id || (l.is_modifier && l.parent_line_id === line.id))
+    .reduce((sum, l) => sum.plus(toBig(l.total)), new Big(0));
+}
+
+/** The total of each part: the share of every line that its quantity takes. What is not a valid quantity counts as 0. */
+export function splitTotals(
+  lines: readonly SaleLine[],
+  grid: SplitGrid,
+  minorUnits: number,
+): string[] {
+  return grid.map((p) =>
+    fromBig(
+      splittableLines(lines).reduce((sum, l) => {
+        const q = parseDecimal((p[l.id] ?? '').trim());
+        const all = toBig(l.quantity);
+        if (!q || q.lte(0) || all.lte(0)) return sum;
+        const share = lineWithExtras(lines, l).times(q).div(all);
+        return sum.plus(share.round(minorUnits, Big.roundHalfUp));
+      }, new Big(0)),
+    ),
+  );
 }
 
 /** The request body; call only when `splitIssues` found none. Zero quantities are left out. */

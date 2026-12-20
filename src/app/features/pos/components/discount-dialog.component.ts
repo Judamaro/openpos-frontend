@@ -22,7 +22,6 @@ import { DialogModule } from 'primeng/dialog';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SelectButtonModule } from 'primeng/selectbutton';
-import Big from 'big.js';
 import { firstValueFrom } from 'rxjs';
 import { isApiError } from '@core/api/problem';
 import { AuthStore } from '@core/auth/auth.store';
@@ -33,8 +32,8 @@ import { DiscountKind, DiscountReason, SaleLine } from '@shared/sales/sale.model
 import { SalesApi } from '@shared/sales/sales.api';
 import { DIALOG_BREAKPOINTS } from '@shared/ui/dialog';
 import { MoneyInputComponent } from '@shared/ui/money-input/money-input.component';
-import { lineAmount } from '@shared/sales/sale-totals';
-import { fromBig, parseDecimal, toBig, toFixedDecimal } from '@shared/util/decimal';
+import { fromBig, parseDecimal, toFixedDecimal } from '@shared/util/decimal';
+import { combinedDiscount, discountAmount, discountBase } from '../data/discount-math';
 import { PosStore } from '../state/pos.store';
 
 /**
@@ -127,6 +126,14 @@ import { PosStore } from '../state/pos.store';
             <strong>{{ o.result | money }}</strong>
           </p>
         }
+        @if (combined(); as c) {
+          <p class="muted" [class.over]="c.exceeds" data-testid="discount-combined">
+            {{
+              (c.exceeds ? 'pos.discount.combinedOver' : 'pos.discount.combined')
+                | transloco: { percent: percentText(c.percent), max: maxPercent() }
+            }}
+          </p>
+        }
         @if (missing(); as key) {
           <p class="muted" id="dsc-missing" data-testid="discount-missing">{{ key | transloco }}</p>
         }
@@ -165,6 +172,10 @@ import { PosStore } from '../state/pos.store';
     .muted {
       color: var(--p-text-muted-color);
       margin: 0;
+    }
+    .over {
+      color: var(--p-text-color);
+      font-weight: 600;
     }
     .outcome {
       margin: 0;
@@ -226,20 +237,28 @@ export class DiscountDialogComponent implements OnInit {
     const v = parseDecimal(this.value());
     const sale = this.store.sale();
     if (!v || v.lte(0) || !sale) return null;
-    const l = this.line();
-    const base = l
-      ? toBig(l.gross_amount)
-      : sale.lines.reduce((sum, x) => sum.plus(toBig(lineAmount(x))), toBig('0'));
-    const discount =
-      this.kind() === 'PERCENT'
-        ? base.times(v).div(100).round(this.settings.minorUnits(), Big.roundHalfUp)
-        : v;
+    const base = discountBase(sale, this.line());
+    const discount = discountAmount(base, this.kind(), v, this.settings.minorUnits());
     if (discount.gt(base)) return null;
     return {
       base: fromBig(base),
       discount: fromBig(discount),
       result: fromBig(base.minus(discount)),
     };
+  });
+  /** With a discount already on the line or on the sale, what both add up to: the limit is for that, not for this one. */
+  protected readonly combined = computed(() => {
+    const v = parseDecimal(this.value());
+    const sale = this.store.sale();
+    if (!v || v.lte(0) || !sale || !this.outcome()) return null;
+    return combinedDiscount(
+      sale,
+      this.line(),
+      this.kind(),
+      v,
+      this.settings.minorUnits(),
+      this.maxPercent() === null ? null : Number(this.maxPercent()),
+    );
   });
   protected readonly canApply = computed(() => this.missing() === null);
   protected readonly hasCurrent = computed(
@@ -288,6 +307,10 @@ export class DiscountDialogComponent implements OnInit {
     const l = this.line();
     const ok = l ? await this.store.clearLineDiscount(l) : await this.store.clearDocumentDiscount();
     if (ok) this.visible.set(false);
+  }
+
+  protected percentText(n: number): string {
+    return new Intl.NumberFormat(this.settings.locale(), { maximumFractionDigits: 2 }).format(n);
   }
 
   private describe(e: unknown): string | null {

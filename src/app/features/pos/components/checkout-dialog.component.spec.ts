@@ -146,6 +146,15 @@ describe('CheckoutDialogComponent', () => {
     expect(view.issueText()).toBe('pos.checkout.issue.pan');
   });
 
+  it('without an answer it says that confirming again does not charge twice', async () => {
+    complete.mockRejectedValueOnce(new ApiError({ status: 0 }));
+    await view.confirm();
+    expect(view.error()).toBe('pos.checkout.unresolved');
+    complete.mockRejectedValueOnce(new ApiError({ status: 412, code: 'VERSION_MISMATCH' }));
+    await view.confirm();
+    expect(view.error()).toBe('pos.checkout.changed');
+  });
+
   it('says why it cannot be confirmed', () => {
     view.pickMethod(CARD);
     expect(view.issueText()).toBe('pos.checkout.issue.reference');

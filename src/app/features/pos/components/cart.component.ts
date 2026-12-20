@@ -100,6 +100,11 @@ export function stepQuantity(
                   />
                 }
               </div>
+              @if (l.note) {
+                <p class="note" data-testid="line-note">
+                  {{ 'pos.cart.noteShown' | transloco: { note: l.note } }}
+                </p>
+              }
               @if (modifiers().get(l.id); as mods) {
                 <ul class="mods" data-testid="line-modifiers">
                   @for (m of mods; track m.id) {
@@ -156,7 +161,7 @@ export function stepQuantity(
                     [text]="true"
                     size="small"
                     [disabled]="l.no_discount"
-                    [label]="'pos.cart.docDiscountBtn' | transloco"
+                    [label]="'pos.cart.lineDiscountBtn' | transloco"
                     [ariaLabel]="('pos.cart.discount' | transloco) + ': ' + l.name"
                     data-testid="line-discount"
                     (onClick)="discountLine.emit(l)"
@@ -264,6 +269,11 @@ export function stepQuantity(
       gap: 0.5rem;
       min-height: 0;
       height: 100%;
+    }
+    .note {
+      margin: 0.15rem 0 0;
+      font-size: 0.875rem;
+      overflow-wrap: anywhere;
     }
     .uom {
       margin-left: 0.3em;

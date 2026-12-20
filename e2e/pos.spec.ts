@@ -302,7 +302,7 @@ test.describe('pos', () => {
     await expect(menu).toBeInViewport({ ratio: 1 });
     await menu.click();
     await expect(page.getByRole('menuitem', { name: 'Caja' })).toBeInViewport({ ratio: 1 });
-    await page.getByRole('menuitem', { name: 'Aparcadas' }).click();
+    await page.getByRole('menuitem', { name: 'Ventas en espera' }).click();
     await expect(page.getByTestId('parked-dialog').getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -478,6 +478,16 @@ test.describe('pos', () => {
     await expect(page.getByTestId('discount-preview')).toContainText('9.500');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('a charge without an answer says that confirming again does not charge twice', async () => {
+    await page.route('**/complete', (r) => r.abort());
+    await page.keyboard.press('F12');
+    await page.getByTestId('checkout-confirm').click();
+    await expect(page.getByTestId('checkout-error')).toContainText('no se cobrará dos veces');
+    await page.unroute('**/complete');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('checkout-total')).toBeHidden();
   });
 
   test('cash sale with change: 20.000 received for 10.000 gives 10.000 back', async () => {
