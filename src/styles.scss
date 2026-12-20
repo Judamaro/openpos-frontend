@@ -211,3 +211,52 @@
     }
   }
 }
+
+@layer app {
+  /* The till: what the sale comes to and the button that charges it, in one dark block in both themes. */
+  :root {
+    --pos-counter: color-mix(in srgb, var(--p-emerald-900) 7%, var(--p-surface-0));
+    --pos-label: var(--p-emerald-800);
+    --pos-label-text: #fff;
+    --pos-till: color-mix(in srgb, var(--p-emerald-900) 45%, var(--p-emerald-950));
+    --pos-till-text: #fff;
+    --pos-till-muted: var(--p-emerald-100);
+    --pos-till-action: var(--p-emerald-400);
+  }
+  html.app-dark {
+    --pos-counter: var(--p-surface-950);
+  }
+  .pos-till {
+    background: var(--pos-till);
+    color: var(--pos-till-text);
+    --p-text-color: var(--pos-till-text);
+    --p-text-muted-color: var(--pos-till-muted);
+    --p-primary-color: var(--pos-till-action);
+    --p-button-primary-background: var(--pos-till-action);
+    --p-button-primary-border-color: var(--pos-till-action);
+    --p-button-primary-color: var(--p-emerald-950);
+    --p-button-primary-hover-background: var(--p-emerald-300);
+    --p-button-primary-hover-border-color: var(--p-emerald-300);
+    --p-button-primary-hover-color: var(--p-emerald-950);
+    --p-button-primary-active-background: var(--p-emerald-200);
+    --p-button-primary-active-border-color: var(--p-emerald-200);
+    --p-button-primary-active-color: var(--p-emerald-950);
+    --p-button-primary-focus-ring-color: var(--pos-till-text);
+    --p-button-outlined-secondary-color: var(--pos-till-text);
+    --p-button-outlined-secondary-border-color: var(--p-emerald-600);
+    --p-button-outlined-secondary-hover-background: var(--p-emerald-900);
+    --p-button-outlined-secondary-active-background: var(--p-emerald-800);
+    --p-button-secondary-focus-ring-color: var(--pos-till-text);
+    --p-checkbox-checked-background: var(--pos-till-action);
+    --p-checkbox-checked-border-color: var(--pos-till-action);
+    --p-checkbox-checked-hover-background: var(--p-emerald-300);
+    --p-checkbox-checked-hover-border-color: var(--p-emerald-300);
+    --p-checkbox-icon-checked-color: var(--p-emerald-950);
+    --p-checkbox-icon-checked-hover-color: var(--p-emerald-950);
+    /* Solid: its usual tint lets the dark block through and loses contrast. */
+    --p-message-warn-background: light-dark(
+      var(--p-yellow-50),
+      color-mix(in srgb, var(--p-yellow-500) 16%, var(--p-surface-900))
+    );
+  }
+}

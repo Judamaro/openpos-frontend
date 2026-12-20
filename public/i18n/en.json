@@ -1781,7 +1781,8 @@
       "email": "E-mail",
       "create": "Create and use",
       "remove": "Remove customer",
-      "failed": "The search failed. Check the connection and try again."
+      "failed": "The search failed. Check the connection and try again.",
+      "change": "Change"
     },
     "cart": {
       "empty": "The cart is empty. Scan or search a product.",

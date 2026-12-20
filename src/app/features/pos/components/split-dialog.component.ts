@@ -169,7 +169,7 @@ import { PosStore } from '../state/pos.store';
           <p-button
             type="button"
             severity="secondary"
-            [text]="true"
+            [outlined]="true"
             [label]="'common.cancel' | transloco"
             [disabled]="saving()"
             (onClick)="visible.set(false)"
@@ -244,6 +244,11 @@ import { PosStore } from '../state/pos.store';
       background: var(--p-inputtext-background, transparent);
       color: var(--p-text-color);
       font: inherit;
+    }
+    /* As the other fields. */
+    .qty:focus {
+      outline: none;
+      border-color: var(--p-inputtext-focus-border-color);
     }
     .error-text {
       color: var(--app-danger-text);

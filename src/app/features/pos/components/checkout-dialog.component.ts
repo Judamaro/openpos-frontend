@@ -147,7 +147,7 @@ export type CheckoutMode = 'sale' | 'layaway';
                 data-testid="checkout-mode"
               />
             }
-            <div class="due">
+            <div class="due pos-till">
               <span>{{
                 (installment()
                   ? 'pos.layaway.balance'
@@ -418,7 +418,7 @@ export type CheckoutMode = 'sale' | 'layaway';
 
           <p class="sr-only" role="status" data-testid="checkout-status">{{ spoken() }}</p>
 
-          <div class="foot">
+          <div class="foot pos-till">
             @if (unlikelyChange()) {
               <p-message severity="warn" data-testid="checkout-unlikely-change">
                 <label class="unlikely" for="pos-unlikely">
@@ -523,9 +523,13 @@ export type CheckoutMode = 'sale' | 'layaway';
       align-items: baseline;
       column-gap: 0.75rem;
       font-size: 1.1rem;
+      padding: 0.5rem 0.75rem;
+      border-radius: var(--p-border-radius-md, 8px);
     }
     .due strong {
-      font-size: 2.25rem;
+      margin-left: auto;
+      font-size: 2.5rem;
+      letter-spacing: -0.02em;
       line-height: 1.1;
       font-variant-numeric: tabular-nums;
     }
@@ -666,8 +670,8 @@ export type CheckoutMode = 'sale' | 'layaway';
     }
     .summary dd {
       margin: 0;
-      font-size: 1.75rem;
-      line-height: 1.2;
+      font-size: 2rem;
+      line-height: 1.15;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
     }
@@ -710,10 +714,10 @@ export type CheckoutMode = 'sale' | 'layaway';
       position: sticky;
       bottom: calc(-1 * var(--pad)); /* over the padding of the dialog, too */
       z-index: 1;
-      margin-bottom: calc(-1 * var(--pad));
-      padding-block: 0.75rem var(--pad);
-      background: var(--p-dialog-background);
-      border-top: 1px solid var(--p-content-border-color);
+      margin: 0 calc(-1 * var(--pad)) calc(-1 * var(--pad));
+      padding: 0.75rem var(--pad) var(--pad);
+      border-radius: 0 0 calc(var(--p-dialog-border-radius) - 1px)
+        calc(var(--p-dialog-border-radius) - 1px);
     }
     @media (max-height: 28rem) {
       .foot {
