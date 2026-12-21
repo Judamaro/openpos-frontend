@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { Observable, firstValueFrom } from 'rxjs';
 import { ApiClient } from '@core/api/api-client';
 import { isApiError } from '@core/api/problem';
 import { AuthStore } from '@core/auth/auth.store';
+import { OverrideService } from '@core/override/override.service';
 import { TerminalStore } from '@core/terminal/terminal.store';
 import { CashSession } from './cash-session.models';
 
@@ -17,6 +18,7 @@ export class CurrentCashSessionStore {
   private readonly api = inject(ApiClient);
   private readonly terminal = inject(TerminalStore);
   private readonly auth = inject(AuthStore);
+  private readonly overrides = inject(OverrideService);
 
   private readonly chosen = signal<string | null>(null);
 
@@ -42,18 +44,30 @@ export class CurrentCashSessionStore {
    * supervisor can see or use it. Distinct from a missing session, which is a 404.
    */
   readonly takenByOther = computed(() => isSessionOfOther(this.error()));
+  /** The OPEN session was released from its cashier: nobody sells in it until someone takes it (`claim()`). */
+  readonly released = computed(() => this.hasOpenSession() && this.session()?.holder_id === null);
   /**
-   * The session on screen was opened by someone else and is not shared with this user. A supervisor sees and closes it,
-   * but the backend refuses his sales in it (`EnsureCanSellAsync`: only its opener, or a shared session).
+   * The session on screen belongs to someone else (its holder: the opener, or who took it after a release) and is not
+   * shared with this user. A supervisor sees and closes it, but the backend refuses his sales in it
+   * (`EnsureCanSellAsync`: only its holder, or a shared session).
    */
   readonly openedByOther = computed(() => {
     const session = this.session();
     const user = this.auth.user();
-    if (!session?.opened_by || !user || session.opened_by === user.id) return false;
+    if (!session || this.released()) return false;
+    const holder = session.holder_id === undefined ? session.opened_by : session.holder_id;
+    if (!holder || !user || holder === user.id) return false;
     return !(session.allow_shared && this.auth.hasPermission('cash.session.use_shared'));
   });
+  /** Name of whoever holds the session on screen (falls back to its opener). */
+  readonly holderName = computed(() => {
+    const session = this.session();
+    return session?.holder_name ?? session?.opened_by_name ?? null;
+  });
   /** This user can sell in the session of the register. */
-  readonly canSell = computed(() => this.hasOpenSession() && !this.openedByOther());
+  readonly canSell = computed(
+    () => this.hasOpenSession() && !this.released() && !this.openedByOther(),
+  );
 
   choose(registerId: string | null): void {
     this.chosen.set(registerId);
@@ -91,6 +105,36 @@ export class CurrentCashSessionStore {
       this.loading.set(false);
       this.loaded.set(true);
     }
+  }
+
+  /**
+   * Frees the OPEN session of the register from its cashier without closing it (`cash.session.release`; whoever lacks it
+   * is asked for the PIN of an admin). Works by register, since the caller may not see the session of someone else.
+   */
+  async release(): Promise<void> {
+    const id = this.registerId();
+    if (!id) return;
+    const session = await firstValueFrom(
+      this.overrides.run(
+        (token): Observable<CashSession> =>
+          this.api.post<CashSession>(`/registers/${id}/current-session/release`, null, {
+            skipErrorToast: true,
+            ...(token ? { overrideToken: token } : {}),
+          }),
+        { permission: 'cash.session.release', context: { register_id: id } },
+      ),
+    );
+    this.error.set(null);
+    this.set(session);
+  }
+
+  /** This user takes the released session and sells in it from now on. */
+  async claim(): Promise<void> {
+    const session = this.session();
+    if (!session) return;
+    this.set(
+      await firstValueFrom(this.api.post<CashSession>(`/cash-sessions/${session.id}/claim`)),
+    );
   }
 
   /** Used right after a mutation returned the new session state (open, start/cancel closing). */

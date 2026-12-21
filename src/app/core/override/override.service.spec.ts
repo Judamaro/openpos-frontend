@@ -150,7 +150,8 @@ describe('withOverride', () => {
   });
 
   it('keeps a fallback sensitive list in sync with the backend', () => {
-    expect(FALLBACK_SENSITIVE_PERMISSIONS.size).toBe(22);
+    expect(FALLBACK_SENSITIVE_PERMISSIONS.size).toBe(23);
     expect(FALLBACK_SENSITIVE_PERMISSIONS.has('sales.void')).toBe(true);
+    expect(FALLBACK_SENSITIVE_PERMISSIONS.has('cash.session.release')).toBe(true);
   });
 });

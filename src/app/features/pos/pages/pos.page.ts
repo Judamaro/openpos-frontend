@@ -29,6 +29,7 @@ import { BusinessSettingsStore } from '@core/settings/business-settings.store';
 import { TerminalStore } from '@core/terminal/terminal.store';
 import { ThemeToggleComponent } from '@core/theme/theme-toggle.component';
 import { CurrentCashSessionStore } from '@shared/cash/current-cash-session.store';
+import { SessionHolderActionsComponent } from '@shared/cash/session-holder-actions.component';
 import { hasModifiers } from '@shared/catalog/modifiers';
 import { MoneyPipe, formatMoney } from '@shared/pipes/money.pipe';
 import { groupModifierLines } from '@shared/sales/modifier-lines';
@@ -85,6 +86,7 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
     MoneyPipe,
     ThemeToggleComponent,
     EmptyStateComponent,
+    SessionHolderActionsComponent,
     StatusTagComponent,
     CartComponent,
     CheckoutDialogComponent,
@@ -232,20 +234,32 @@ import { ScannerMode, ScannerService } from '../state/scanner.service';
           (onClick)="signInHere()"
           data-testid="pos-switch-user"
         />
+        <app-session-holder-actions action="release" [outlined]="true" />
+      </app-empty-state>
+    } @else if (cash.released()) {
+      <app-empty-state
+        icon="pi-unlock"
+        [title]="'cash.released.title' | transloco"
+        [description]="
+          'cash.released.description' | transloco: { name: cash.session()?.opened_by_name ?? '—' }
+        "
+        data-testid="pos-released"
+      >
+        <app-session-holder-actions action="claim" (changed)="onSessionTaken()" />
       </app-empty-state>
     } @else if (cash.hasOpenSession() && cash.openedByOther()) {
       <app-empty-state
         icon="pi-users"
         [title]="'cash.takenByOther.title' | transloco"
         [description]="
-          'pos.openedByOther.description'
-            | transloco: { name: cash.session()?.opened_by_name ?? '—' }
+          'pos.openedByOther.description' | transloco: { name: cash.holderName() ?? '—' }
         "
         data-testid="pos-opened-by-other"
       >
         <a routerLink="/cash" data-testid="pos-go-to-cash">
           <p-button icon="pi pi-wallet" [label]="'pos.openedByOther.cta' | transloco" />
         </a>
+        <app-session-holder-actions action="release" [outlined]="true" />
         <p-button
           icon="pi pi-sign-in"
           severity="secondary"
@@ -1092,6 +1106,11 @@ export class PosPage implements OnInit, OnDestroy {
   }
 
   // ---- actions -----------------------------------------------------------------------------------------------------
+
+  /** This user took the released session: bring back the sale it left on the till. */
+  protected async onSessionTaken(): Promise<void> {
+    if (this.cash.canSell()) await this.store.restore();
+  }
 
   /** Signs out and opens the PIN screen, so the next session is bound to this terminal. */
   protected signInHere(): Promise<void> {

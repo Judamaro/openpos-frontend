@@ -1601,7 +1601,8 @@
     "session": {
       "number": "Sesión n.º {{n}}",
       "openedBy": "Abierta por",
-      "openingNote": "Nota de apertura"
+      "openingNote": "Nota de apertura",
+      "heldBy": "· La tiene"
     },
     "summary": {
       "openingFloat": "Fondo inicial",
@@ -1712,6 +1713,20 @@
       "voids": "Anuladas",
       "tickets": "Rango de tiquetes",
       "byCashier": "Por cajero"
+    },
+    "release": {
+      "title": "Liberar caja",
+      "cta": "Liberar caja",
+      "confirm": "La sesión de {{name}} seguirá abierta, con su dinero y sus ventas, pero {{name}} dejará de vender en ella y otro cajero podrá tomarla. ¿Liberar la caja?",
+      "confirmAnon": "La sesión seguirá abierta, con su dinero y sus ventas, pero quien la tiene dejará de vender en ella y otro cajero podrá tomarla. ¿Liberar la caja?",
+      "done": "Caja liberada: otro cajero ya puede tomarla"
+    },
+    "released": {
+      "title": "Caja liberada",
+      "description": "La sesión que abrió {{name}} sigue abierta pero no tiene cajero. Tómala para vender en ella; el arqueo y el cierre serán los de esa misma sesión.",
+      "claim": "Tomar caja",
+      "claimed": "Ahora vendes en esta caja",
+      "badge": "· Liberada, sin cajero"
     }
   },
   "pos": {
