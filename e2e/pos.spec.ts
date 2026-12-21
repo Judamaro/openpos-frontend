@@ -726,4 +726,53 @@ test.describe('pos', () => {
     await expect(p.getByTestId('cash-close')).toBeVisible({ timeout: 15_000 });
     await other.close();
   });
+
+  test('an admin releases the session of the cashier without closing it, and takes it to sell', async ({
+    browser,
+    request,
+  }) => {
+    const other = await browser.newContext({ locale: 'es-CO' });
+    await other.addInitScript((device) => {
+      localStorage.setItem('openpos.device', JSON.stringify(device));
+    }, ready.device);
+    const p = await other.newPage();
+    await p.goto('/auth/login');
+    await p.locator('#username').fill(ADMIN.username);
+    await p.locator('#password').fill(ADMIN.password);
+    await p.getByTestId('login-submit').click();
+    await expect(p).not.toHaveURL(/login/, { timeout: 30_000 });
+    await p.goto('/pos');
+    await expect(p.getByTestId('pos-opened-by-other')).toContainText(CASHIER.username, {
+      timeout: 15_000,
+    });
+
+    await p.getByTestId('cash-release').click();
+    await p.getByRole('alertdialog').getByRole('button', { name: 'Liberar caja' }).click();
+    await expect(p.getByTestId('pos-released')).toBeVisible({ timeout: 15_000 });
+    await expect(p.getByTestId('pos-search')).toHaveCount(0);
+
+    await p.getByTestId('cash-claim').click();
+    await expect(p.getByTestId('pos-search')).toBeVisible({ timeout: 15_000 });
+    await other.close();
+
+    // Give the session back to the cashier, so the cleanup can close it.
+    const admin = await api<{ access_token: string }>(request, 'post', '/auth/login', null, ADMIN);
+    const headers = { 'X-Device-Token': ready.device.device_token };
+    const released = await api<{ id: string }>(
+      request,
+      'post',
+      `/registers/${ready.device.register_id}/current-session/release`,
+      admin.access_token,
+      null,
+      headers,
+    );
+    await api(
+      request,
+      'post',
+      `/cash-sessions/${released.id}/claim`,
+      cashier!.access_token,
+      null,
+      headers,
+    );
+  });
 });

@@ -5,11 +5,13 @@ import { Subject, of, throwError } from 'rxjs';
 import { ApiClient } from '@core/api/api-client';
 import { ApiError } from '@core/api/problem';
 import { AuthStore } from '@core/auth/auth.store';
+import { OverrideService } from '@core/override/override.service';
 import { TerminalStore } from '@core/terminal/terminal.store';
 import { CurrentCashSessionStore } from './current-cash-session.store';
 
 describe('CurrentCashSessionStore', () => {
-  const api = { get: vi.fn() };
+  const api = { get: vi.fn(), post: vi.fn() };
+  const overrides = { run: vi.fn((fn: (token?: string) => unknown, _opts?: object) => fn()) };
   const terminal = { registerId: signal<string | null>('r1') };
   const auth = {
     registerId: signal<string | null>(null),
@@ -20,6 +22,8 @@ describe('CurrentCashSessionStore', () => {
 
   beforeEach(() => {
     api.get.mockReset();
+    api.post.mockReset();
+    overrides.run.mockClear();
     terminal.registerId.set('r1');
     auth.registerId.set(null);
     TestBed.configureTestingModule({
@@ -27,6 +31,7 @@ describe('CurrentCashSessionStore', () => {
         { provide: ApiClient, useValue: api },
         { provide: TerminalStore, useValue: terminal },
         { provide: AuthStore, useValue: auth },
+        { provide: OverrideService, useValue: overrides },
       ],
     });
     store = TestBed.inject(CurrentCashSessionStore);
@@ -138,5 +143,45 @@ describe('CurrentCashSessionStore', () => {
     await store.refresh();
     expect(api.get.mock.calls[0][0]).toBe('/registers/r9/current-session');
     expect(store.fromTerminal()).toBe(false);
+  });
+
+  it('the holder, not the opener, decides who sells in the session', async () => {
+    const session = { id: 's1', status: 'OPEN', opened_by: 'u2', allow_shared: false };
+    api.get.mockReturnValue(of({ ...session, holder_id: 'u1', holder_name: 'Me' }));
+    await store.refresh();
+    expect(store.canSell()).toBe(true);
+    expect(store.holderName()).toBe('Me');
+
+    api.get.mockReturnValue(of({ ...session, opened_by: 'u1', holder_id: 'u3' }));
+    await store.refresh();
+    expect(store.openedByOther()).toBe(true);
+    expect(store.canSell()).toBe(false);
+  });
+
+  it('a released session sells for nobody until someone takes it', async () => {
+    api.get.mockReturnValue(of({ id: 's1', status: 'OPEN', opened_by: 'u1', holder_id: null }));
+    await store.refresh();
+    expect(store.released()).toBe(true);
+    expect(store.openedByOther()).toBe(false);
+    expect(store.canSell()).toBe(false);
+
+    api.post.mockReturnValue(of({ id: 's1', status: 'OPEN', opened_by: 'u1', holder_id: 'u1' }));
+    await store.claim();
+    expect(api.post.mock.calls[0][0]).toBe('/cash-sessions/s1/claim');
+    expect(store.released()).toBe(false);
+    expect(store.canSell()).toBe(true);
+  });
+
+  it('releases the session of the register, even one this user cannot see, through an override', async () => {
+    api.get.mockReturnValue(throwError(() => new ApiError({ status: 403, code: 'FORBIDDEN' })));
+    await store.refresh();
+    expect(store.takenByOther()).toBe(true);
+
+    api.post.mockReturnValue(of({ id: 's1', status: 'OPEN', opened_by: 'u2', holder_id: null }));
+    await store.release();
+    expect(api.post.mock.calls[0][0]).toBe('/registers/r1/current-session/release');
+    expect(overrides.run.mock.calls[0][1]).toMatchObject({ permission: 'cash.session.release' });
+    expect(store.takenByOther()).toBe(false);
+    expect(store.released()).toBe(true);
   });
 });

@@ -1601,7 +1601,8 @@
     "session": {
       "number": "Session #{{n}}",
       "openedBy": "Opened by",
-      "openingNote": "Opening note"
+      "openingNote": "Opening note",
+      "heldBy": "· Held by"
     },
     "summary": {
       "openingFloat": "Opening float",
@@ -1712,6 +1713,20 @@
       "voids": "Voided",
       "tickets": "Ticket range",
       "byCashier": "By cashier"
+    },
+    "release": {
+      "title": "Release register",
+      "cta": "Release register",
+      "confirm": "The session of {{name}} stays open, with its cash and its sales, but {{name}} stops selling in it and another cashier can take it. Release the register?",
+      "confirmAnon": "The session stays open, with its cash and its sales, but whoever holds it stops selling in it and another cashier can take it. Release the register?",
+      "done": "Register released: another cashier can take it now"
+    },
+    "released": {
+      "title": "Register released",
+      "description": "The session {{name}} opened is still open but has no cashier. Take it to sell in it; the count and the closing stay those of that same session.",
+      "claim": "Take register",
+      "claimed": "You now sell in this register",
+      "badge": "· Released, no cashier"
     }
   },
   "pos": {

@@ -14,6 +14,7 @@ export const FALLBACK_SENSITIVE_PERMISSIONS: ReadonlySet<string> = new Set([
   'sales.line.remove_after_print',
   'sales.void',
   'sales.void.closed_session',
+  'cash.session.release',
   'cash.movement.approve',
   'cash.difference.approve',
   'customers.delete',

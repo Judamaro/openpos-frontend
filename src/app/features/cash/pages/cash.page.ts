@@ -24,6 +24,7 @@ import { OverrideService } from '@core/override/override.service';
 import { BusinessSettingsStore } from '@core/settings/business-settings.store';
 import { CashSession } from '@shared/cash/cash-session.models';
 import { CurrentCashSessionStore } from '@shared/cash/current-cash-session.store';
+import { SessionHolderActionsComponent } from '@shared/cash/session-holder-actions.component';
 import { apiErrorMessage } from '@shared/forms/api-error-message';
 import { DateTzPipe } from '@shared/pipes/date-tz.pipe';
 import { MoneyPipe } from '@shared/pipes/money.pipe';
@@ -63,6 +64,7 @@ const LAST_CLOSED_KEY = 'openpos.cash.lastClosed';
     MoneyPipe,
     BranchSelectComponent,
     EmptyStateComponent,
+    SessionHolderActionsComponent,
     PageHeaderComponent,
     StatusTagComponent,
     ClosingPanelComponent,
@@ -119,6 +121,7 @@ const LAST_CLOSED_KEY = 'openpos.cash.lastClosed';
           (onClick)="switchUser()"
           data-testid="cash-switch-user"
         />
+        <app-session-holder-actions action="release" [outlined]="true" />
       </app-empty-state>
     } @else if (store.error()) {
       <p-message severity="error" data-testid="cash-load-error">{{ loadError() }}</p-message>
@@ -154,8 +157,22 @@ const LAST_CLOSED_KEY = 'openpos.cash.lastClosed';
               {{ 'cash.session.openedBy' | transloco }} {{ s.opened_by_name ?? '—' }} ·
               {{ s.opened_at | dateTz }}
             </span>
+            @if (store.released()) {
+              <span class="muted" data-testid="cash-released">{{
+                'cash.released.badge' | transloco
+              }}</span>
+            } @else if (s.holder_id && s.holder_id !== s.opened_by) {
+              <span class="muted" data-testid="cash-holder">
+                {{ 'cash.session.heldBy' | transloco }} {{ s.holder_name ?? '—' }}
+              </span>
+            }
           </div>
           <div class="row-actions">
+            @if (store.released()) {
+              <app-session-holder-actions action="claim" />
+            } @else if (s.status === 'OPEN' && canRelease()) {
+              <app-session-holder-actions action="release" [outlined]="true" />
+            }
             @if (s.status === 'OPEN' && canMove()) {
               <p-button
                 icon="pi pi-arrow-up"
@@ -440,6 +457,10 @@ export class CashPage implements OnInit {
 
   protected readonly canOpen = computed(() => this.auth.hasPermission('cash.session.open'));
   protected readonly canClose = computed(() => this.auth.hasPermission('cash.session.close'));
+  /** Releasing is offered to whoever holds the permission, and on a session of someone else (an admin's PIN authorizes it). */
+  protected readonly canRelease = computed(
+    () => this.auth.hasPermission('cash.session.release') || this.store.openedByOther(),
+  );
   protected readonly canMove = computed(() => this.auth.hasPermission('cash.movement.create'));
   protected readonly canChooseRegister = computed(
     () => !this.store.fromTerminal() && this.auth.hasPermission('settings.branches.manage'),

@@ -33,6 +33,12 @@ export interface CashSession {
   opened_by: string;
   opened_by_name: string | null;
   opened_at: string;
+  /**
+   * Who sells in the session now: the opener until it is released, `null` while released (waiting for a cashier to
+   * take it), then whoever took it. Missing from backends older than the release of sessions.
+   */
+  holder_id?: string | null;
+  holder_name?: string | null;
   opening_float: string;
   opening_breakdown: Record<string, number> | null;
   suggested_float: string | null;
