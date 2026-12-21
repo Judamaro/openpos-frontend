@@ -37,7 +37,14 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       max-width: 32rem;
     }
     .empty__actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.75rem;
       margin-top: 0.75rem;
+    }
+    .empty__actions:empty {
+      display: none;
     }
   `,
 })
